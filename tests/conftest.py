@@ -1,4 +1,3 @@
-import asyncio
 import sys
 from pathlib import Path
 
@@ -82,7 +81,7 @@ async def fresh_db():
     # concurrency would bind the lock and make the next such test fail with
     # "bound to a different event loop". A new lock per test keeps that
     # module-level state from leaking across loops.
-    db._write_lock = asyncio.Lock()
+    db._write_lock = db._WriteLock()
     await db.init_db(":memory:")
     try:
         yield db
