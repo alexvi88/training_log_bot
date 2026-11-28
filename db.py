@@ -1459,7 +1459,41 @@ CREATE INDEX IF NOT EXISTS idx_ai_coach_client_chats_client ON ai_coach_client_c
 """
 
 _conn: Optional[aiosqlite.Connection] = None
-_write_lock = asyncio.Lock()
+
+
+class _WriteLock:
+    """Замок записи — asyncio.Lock, который на выходе с ошибкой откатывает
+    недописанную транзакцию общего соединения.
+
+    sqlite3 сам открывает транзакцию перед UPDATE/INSERT. Упала запись внутри
+    (`database is locked`, пока Litestream чекпойнтит) — транзакция оставалась
+    открытой: никто не звал rollback. Соединение одно на весь процесс, и
+    следующие записи шли уже внутри этой зависшей транзакции на старом
+    снимке — сыпались той же ошибкой пачкой (28.11.2026, 20:22: install id,
+    /push/register, /events разом). Откат тут — под тем же замком, так что
+    чужую транзакцию он не заденет: пока замок наш, пишем только мы."""
+
+    def __init__(self) -> None:
+        self._lock = asyncio.Lock()
+
+    def locked(self) -> bool:
+        return self._lock.locked()
+
+    async def __aenter__(self) -> "_WriteLock":
+        await self._lock.acquire()
+        return self
+
+    async def __aexit__(self, exc_type, exc, tb) -> bool:
+        try:
+            if exc_type is not None and _conn is not None and _conn.in_transaction:
+                with suppress(Exception):
+                    await _conn.rollback()
+        finally:
+            self._lock.release()
+        return False
+
+
+_write_lock = _WriteLock()
 
 
 # Чистка ретеншна удаляет порциями, а не одним DELETE на всю таблицу. Один

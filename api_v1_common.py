@@ -252,8 +252,10 @@ async def _remember_install(request: Request, user_id: int) -> None:
     try:
         await db.set_user_install_id(user_id, install)
         _INSTALL_SEEN[user_id] = install
-    except Exception:
-        logger.exception("install id not saved for user %s", user_id)
+    except Exception as exc:
+        # Склейка — попутная запись: не легла сейчас, ляжет следующим запросом
+        # (`_INSTALL_SEEN` не обновился). Не тревога админу, а строка в журнал.
+        logger.warning("install id not saved for user %s: %s", user_id, exc)
 
 
 async def authed_user_id(request: Request) -> int:
