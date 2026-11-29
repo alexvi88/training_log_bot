@@ -330,6 +330,8 @@ async def test_standing_in_rewards_only_on_record_above_median(fresh_db, lang):
     assert st is not None and st["exercise_id"] == ex and 5 <= st["top"] <= 50
     assert st["stronger_than"] == 100 - st["top"] and 0 <= st["crowd_index"] <= 19
     assert st["value_text"].startswith("e1RM") and isinstance(st["best"], bool)
+    if st["best"]:
+        assert st["headline"] == i18n.t_in(lang, "standing.finish.headline_best", set=st["headline"].split(" — ")[0])
     assert st["gained"] is None or st["gained"] > 0
     assert set(st) >= {"name", "eyebrow", "headline", "hint", "footnote"}
     obj = rewards["tonnage_object"]
@@ -404,3 +406,18 @@ async def test_backfill_shows_only_the_workout(fresh_db):
     await client.post(f"/workouts/{bf['id']}/sets", json={"exercise_id": ex, "weight": 200, "reps": 10})
     obj = (await client.post(f"/workouts/{bf['id']}/finish", json={})).json()["rewards"]["tonnage_object"]
     assert obj["period"] == "workout"
+
+
+async def test_finish_headline_for_the_strongest_says_number_one(fresh_db):
+    # Сильнейший в корзине: под толпой не «сильнее 95%» (спорит с «№1 в
+    # дневнике»), а «больше тебя не поднимает никто».
+    k = config.STANDING_MIN_ATHLETES
+    await crowd(fresh_db, BENCH, _spread(k * 2))
+    client = await _me(fresh_db, "en")
+    ex = await athlete(fresh_db, ME, BENCH, 90, days_ago=10, name=seed_data.localized_exercise_name(BENCH, "en"))
+    await crowd_standing.refresh(force=True)
+    st = (await _finish(client, fresh_db, ex, 400, 5))["rewards"]["standing"]
+    assert st["best"] is True and st["best_label"] == i18n.t_in("en", "standing.label.best")
+    assert "nobody in the diary lifts more" in st["headline"] and "%" not in st["headline"]
+    row = (await client.get(f"/exercises/{ex}/standing")).json()
+    assert row["best"] is True and row["label"] == st["best_label"]

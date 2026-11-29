@@ -6190,6 +6190,7 @@
   "standing.axis.median": "середина {value}",
   "standing.finish.eyebrow": "НОВЫЙ РЕКОРД · {name}",
   "standing.finish.headline": "{set} — ты сильнее {stronger}% атлетов",
+  "standing.finish.headline_best": "{set} — больше тебя в дневнике не поднимает никто",
   "standing.finish.headline_gained": "{set} — ещё {gained}% атлетов позади",
   "standing.finish.footnote.all": "Сравниваю с атлетами дневника по лучшему подходу за {days, plural, one{# день} few{# дня} many{# дней} other{# дня}}.",
   "standing.finish.footnote.male": "Сравниваю с мужчинами дневника по лучшему подходу за {days, plural, one{# день} few{# дня} many{# дней} other{# дня}}.",

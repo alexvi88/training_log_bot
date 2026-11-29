@@ -6189,6 +6189,7 @@
   "standing.axis.median": "middle {value}",
   "standing.finish.eyebrow": "NEW RECORD · {name}",
   "standing.finish.headline": "{set} — stronger than {stronger}% of athletes",
+  "standing.finish.headline_best": "{set} — nobody in the diary lifts more",
   "standing.finish.headline_gained": "{set} — another {gained}% of athletes behind you",
   "standing.finish.footnote.all": "I compare you with athletes in the diary by best set over {days, plural, one{# day} other{# days}}.",
   "standing.finish.footnote.male": "I compare you with men in the diary by best set over {days, plural, one{# day} other{# days}}.",

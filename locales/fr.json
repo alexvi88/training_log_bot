@@ -6189,6 +6189,7 @@
   "standing.axis.median": "milieu {value}",
   "standing.finish.eyebrow": "NOUVEAU RECORD · {name}",
   "standing.finish.headline": "{set} — plus fort que {stronger} % des athlètes",
+  "standing.finish.headline_best": "{set} — personne dans le journal ne soulève plus",
   "standing.finish.headline_gained": "{set} — encore {gained} % des athlètes derrière toi",
   "standing.finish.footnote.all": "Je te compare aux athlètes du journal sur la meilleure série en {days, plural, one{# jour} other{# jours}}.",
   "standing.finish.footnote.male": "Je te compare aux hommes du journal sur la meilleure série en {days, plural, one{# jour} other{# jours}}.",
