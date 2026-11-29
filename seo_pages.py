@@ -76,6 +76,7 @@ import exercise_media
 import i18n
 import keyboards
 import legal_pages
+import play_page
 import qr_code
 import seed_data
 import seo_design
@@ -3073,6 +3074,7 @@ def register_routes(server: Any) -> None:
     server.custom_route(OG_IMAGE_PATH, methods=["GET"])(og_image_route)
     server.custom_route("/og/{lang}/{key}.png", methods=["GET"])(og_page_route)
     server.custom_route("/site/{path:path}", methods=["GET"])(seo_static.site_route)
+    play_page.register_routes(server)  # браузерная игра «С НУЛЯ»
     server.custom_route("/favicon.ico", methods=["GET"])(seo_static.root_file("icons/favicon.ico"))
     server.custom_route("/apple-touch-icon.png", methods=["GET"])(seo_static.root_file("icons/apple-touch-icon.png"))
     server.custom_route("/site.webmanifest", methods=["GET"])(manifest_route)
