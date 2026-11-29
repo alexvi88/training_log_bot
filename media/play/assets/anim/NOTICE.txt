@@ -1,0 +1,23 @@
+Motion data in this game (src/anim/clips.js) is baked by tools/anim/bake.mjs from
+the CMU Graphics Lab Motion Capture Database:
+
+  http://mocap.cs.cmu.edu/
+  "The data used in this project was obtained from mocap.cs.cmu.edu.
+   The database was created with funding from NSF EIA-0196217."
+
+License (CMU, mocap.cs.cmu.edu FAQ): "This data is free for use in research
+projects. You may include this data in commercially-sold products, but you may
+not resell this data directly, even in converted form." The game ships only
+baked joint angles inside its own code, not the data set. The cgspeed BVH
+conversion is released under the same terms.
+
+BVH files: Bruce Hahne's "cgspeed" conversion of the CMU database, fetched from
+the mirror https://github.com/una-dinosauria/cmu-mocap
+(raw.githubusercontent.com/una-dinosauria/cmu-mocap/master/data/<subject>/<trial>.bvh).
+They are downloaded on demand into assets/anim/cmu/ (git-ignored).
+
+Clips used (tools/anim/clips.json):
+  walk   35_01  "walk"            Subject #35 (walk, run)       frames 128-263, one two-step cycle
+  idle   77_02  "standing"        Subject #77 (careful actions) frames 60-880, loop
+  idle2  82_08  "stand still"     Subject #82                   frames 100-1000, loop
+  squat  13_30  "jumping jacks, side twists, squats, jog"  Subject #13  frames 1565-1700, one ascent
