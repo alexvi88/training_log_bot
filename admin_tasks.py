@@ -511,8 +511,18 @@ def _format_trained_users(rows) -> str:
     for row in rows:
         who = f"@{row['username']}" if row["username"] else str(row["telegram_id"])
         count = row["workouts"]
-        lines.append(f"  └ {who}" + (f" ({count})" if count > 1 else ""))
+        lines.append(f"  └ {who}" + (f" ({count})" if count > 1 else "") + _ordinal_tail(row["ordinal"], count))
     return "\n".join(lines)
+
+
+def _ordinal_tail(last: int, count: int) -> str:
+    """Какая по счёту тренировка у атлета (среди закрытых у нас): «— №5»,
+    за день несколько — «— №4–5», самая первая — «— №1 🆕»."""
+    if last <= 0:
+        return ""
+    first = max(1, last - count + 1)
+    number = f"№{last}" if first == last else f"№{first}–{last}"
+    return f" — {number}" + (" 🆕" if first == 1 else "")
 
 
 async def _send_daily_report(bot: Bot, backup_path: Optional[str]) -> None:
