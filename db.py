@@ -13035,7 +13035,15 @@ async def site_confirmed_since() -> Optional[str]:
     считаются только подтверждённые просмотры. None — маячков ещё не было."""
     cur = await conn().execute("SELECT MIN(created_at) FROM site_events WHERE kind = 'seen'")
     row = await cur.fetchone()
-    return row[0] if row else None
+    if not row or not row[0]:
+        return None
+    # Переключение — за минуту до первого маячка: серверный просмотр той же страницы,
+    # чей маячок пришёл секундой позже (время — до секунды), уже не считается вторым
+    # человеком. Старая история до запуска маячков не задета.
+    try:
+        return (dt.datetime.fromisoformat(row[0]) - dt.timedelta(minutes=1)).isoformat(timespec="seconds")
+    except ValueError:
+        return row[0]
 
 
 async def site_stats(days: int = 30, *, day: Optional[str] = None, top: int = 10) -> dict[str, Any]:
