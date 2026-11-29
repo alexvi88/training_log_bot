@@ -6189,6 +6189,7 @@
   "standing.axis.median": "Mitte {value}",
   "standing.finish.eyebrow": "NEUER REKORD · {name}",
   "standing.finish.headline": "{set} — stärker als {stronger} % der Athleten",
+  "standing.finish.headline_best": "{set} — niemand im Tagebuch hebt mehr",
   "standing.finish.headline_gained": "{set} — weitere {gained} % der Athleten hinter dir",
   "standing.finish.footnote.all": "Ich vergleiche dich mit Athleten im Tagebuch nach dem besten Satz in {days, plural, one{# Tag} other{# Tagen}}.",
   "standing.finish.footnote.male": "Ich vergleiche dich mit Männern im Tagebuch nach dem besten Satz in {days, plural, one{# Tag} other{# Tagen}}.",

@@ -6189,6 +6189,7 @@
   "standing.axis.median": "orta {value}",
   "standing.finish.eyebrow": "YENİ REKOR · {name}",
   "standing.finish.headline": "{set} — sporcuların %{stronger} kadarından güçlüsün",
+  "standing.finish.headline_best": "{set} — günlükte kimse daha fazlasını kaldırmıyor",
   "standing.finish.headline_gained": "{set} — sporcuların %{gained} kadarını daha geride bıraktın",
   "standing.finish.footnote.all": "Seni günlükteki sporcular ile son {days, plural, one{# gün} other{# gün}} içindeki en iyi sete göre kıyaslıyorum.",
   "standing.finish.footnote.male": "Seni günlükteki erkekler ile son {days, plural, one{# gün} other{# gün}} içindeki en iyi sete göre kıyaslıyorum.",

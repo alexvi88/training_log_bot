@@ -512,6 +512,9 @@ def standing_json(
         "metric": metric, "basis": used_basis, "above_median": placement.above_median,
         "top": placement.top,
         "stronger_than": None if placement.top is None else 100 - placement.top,
+        # Сильнейший в корзине: экран пишет «№1 в дневнике» (`label`), и сторис
+        # из меню рисует его же, а не «95%» — потолок процента до 200 атлетов.
+        "best": placement.best,
         "label": label,
         "value_text": _value_text(best, used_basis, unit, bw_kg),
         "cohort_text": i18n.t(f"standing.cohort.{placement.cohort}"),
@@ -639,8 +642,14 @@ async def finish_standing_json(workout: Any, user: Any) -> Optional[dict[str, An
         hint = i18n.t("standing.hint.next", top=after.next_top,
                       delta=_delta_text(after.to_next, best.metric, "abs", unit, best, None))
     shown = set_text(best, unit)
-    headline = (i18n.t("standing.finish.headline_gained", set=shown, gained=gained) if gained
-                else i18n.t("standing.finish.headline", set=shown, stronger=100 - after.top))
+    # Сильнейший в корзине: над толпой «№1 в дневнике», и строка под ней не
+    # спорит с ним процентом («сильнее 95%» — потолок, пока атлетов меньше 200).
+    if after.best:
+        headline = i18n.t("standing.finish.headline_best", set=shown)
+    elif gained:
+        headline = i18n.t("standing.finish.headline_gained", set=shown, gained=gained)
+    else:
+        headline = i18n.t("standing.finish.headline", set=shown, stronger=100 - after.top)
     stronger = 100 - after.top
     return {
         "exercise_id": best.exercise_id,
