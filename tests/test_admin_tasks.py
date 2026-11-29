@@ -120,8 +120,18 @@ async def test_daily_trained_users_lists_who_and_how_many(fresh_db, user_id):
     rows = await db.daily_trained_users(today)
 
     report = admin_tasks._format_trained_users(rows)
-    assert "@tester (2)" in report
-    assert "└ 222\n" in report or report.endswith("└ 222")
+    assert "@tester (2) — №1–2 🆕" in report
+    assert "└ 222 — №1 🆕" in report
+
+
+async def test_daily_trained_users_counts_workout_number(fresh_db, user_id):
+    db = fresh_db
+    for day in ("2026-11-01", "2026-11-05", "2026-11-10"):
+        await db.create_finished_workout(user_id, f"{day}T09:00:00", f"{day}T10:00:00")
+    rows = await db.daily_trained_users("2026-11-10")
+    assert admin_tasks._format_trained_users(rows).endswith("@tester — №3")
+    rows = await db.daily_trained_users("2026-11-05")
+    assert admin_tasks._format_trained_users(rows).endswith("@tester — №2")
 
 
 async def test_build_cost_report_includes_llm_and_transcription_lines(fresh_db, user_id):

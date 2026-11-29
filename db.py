@@ -11943,11 +11943,17 @@ async def daily_trained_users(date_str: str) -> list[dict]:
     отчёта админу: одних цифр недостаточно, чтобы узнать своих людей в лицо."""
     cur = await conn().execute(
         "SELECT u.telegram_id AS telegram_id, u.username AS username, "
-        "COUNT(*) AS workouts "
+        "COUNT(*) AS workouts, "
+        # Какая по счёту у атлета последняя тренировка дня — среди закрытых у
+        # нас, без перенесённой истории: «первая» в отчёте — новичок, а не
+        # переехавший из Hevy с сотней тренировок.
+        "(SELECT COUNT(*) FROM workouts w2 WHERE w2.user_id = u.telegram_id "
+        f"AND w2.status = 'finished' AND NOT {IMPORTED_WORKOUT_SQL.replace('import_batch_id', 'w2.import_batch_id').replace('source', 'w2.source')} "
+        "AND date(w2.finished_at) <= ?) AS ordinal "
         "FROM workouts w JOIN users u ON u.telegram_id = w.user_id "
         "WHERE w.status = 'finished' AND date(w.finished_at) = ? "
         "GROUP BY u.telegram_id ORDER BY workouts DESC, u.telegram_id",
-        (date_str,),
+        (date_str, date_str),
     )
     return await cur.fetchall()
 
