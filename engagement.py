@@ -613,7 +613,10 @@ async def build_weekly_digest_push(
         # /v1/weekly-summary): за него уже заплачено, второй вызов модели
         # не нужен. Язык — тот, на котором текст написан (weekly_digest
         # пишет на users.lang); сменят язык — экран текст спрячет.
-        await _save_weekly_digest(telegram_id, week_start.isoformat(), digest_user, ai_text)
+        await _save_weekly_digest(
+            telegram_id, week_start.isoformat(), digest_user, ai_text,
+            workouts=sum(1 for d in dates if week_start <= d <= week_end),
+        )
         # with_cta=False — как у статического дайджеста ниже: это один и
         # тот же слот, и кнопка «начать тренировку» под аналитикой то
         # появлялась, то нет — в зависимости от того, ответила ли модель.
@@ -645,12 +648,14 @@ async def build_weekly_digest_push(
     )
 
 
-async def _save_weekly_digest(telegram_id: int, week_start: str, user, text: str) -> None:
+async def _save_weekly_digest(
+    telegram_id: int, week_start: str, user, text: str, *, workouts: Optional[int] = None
+) -> None:
     """Запомнить разбор прошлой недели для экрана «Итог недели». Сбой записи пуш
     не отменяет: текст уже готов и оплачен, атлет получит его хотя бы пушем."""
     lang = user["lang"] if user is not None and user["lang"] in i18n.SUPPORTED else i18n.get_lang()
     try:
-        await db.save_weekly_digest(telegram_id, week_start, lang, text)
+        await db.save_weekly_digest(telegram_id, week_start, lang, text, workouts)
     except Exception:
         logger.exception("weekly digest save failed for user %s", telegram_id)
 
