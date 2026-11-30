@@ -270,6 +270,48 @@ async def test_v1_set_source_from_body_and_platform_ios(fresh_db, user_id):
     assert [e[0] for e in lifecycle].count("first_set") == 1
 
 
+@pytest.mark.asyncio
+async def test_set_input_marks_how_the_set_was_entered(fresh_db, user_id):
+    """`input` у `set_logged`: бот — по тому, что звал обработчик; приложение —
+    по телу запроса и ручке (строка — typed, голос — voice, старая сборка — tap)."""
+    with le.using(TG):
+        ex = await _exercise(user_id)
+        workout_id, _ = await db.get_or_create_active_workout(user_id)
+        block = await _block(workout_id, ex)
+        with le.set_input("typed"):
+            await db.append_set(block, ex, 0, 100, 8)
+        with le.set_input("reps_button"):
+            await db.append_set(block, ex, 0, 100, 7)
+        with le.set_input("bogus"):
+            await db.append_set(block, ex, 0, 100, 6)
+        await db.finish_workout(workout_id)
+    bot = [e[1].get("input") for e in await _events(user_id) if e[0] == "set_logged"]
+    assert bot == ["typed", "reps_button", None]
+
+    await db.conn().execute("DELETE FROM analytics_events")
+    await db.conn().commit()
+    token = await db.issue_api_token(user_id)
+    headers = {"authorization": f"Bearer {token}", "x-app-version": "2.1 (90)"}
+    transport = httpx.ASGITransport(app=api_v1.build_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        workout_id = (await client.post("/workouts/active", headers=headers, json={})).json()["id"]
+        for extra in ({"input": "wheel"}, {"input": "reps_button"}, {}, {"source": "lock_screen"}, {"input": "hack"}):
+            body = {"exercise_id": ex, "weight": 100, "reps": 8, **extra}
+            resp = await client.post(f"/workouts/{workout_id}/sets", headers=headers, json=body)
+            assert resp.status_code == 201, resp.text
+        resp = await client.post(
+            f"/workouts/{workout_id}/sets/parse", headers=headers, json={"exercise_id": ex, "text": "100 8, 100 7"}
+        )
+        assert resp.status_code in (200, 201), resp.text
+    app = [e[1].get("input") for e in await _events(user_id) if e[0] == "set_logged"]
+    assert app == ["wheel", "reps_button", "tap", "lock_screen", "tap", "typed", "typed"]
+
+    counts = await db.set_input_counts(db.now_iso()[:10], set())
+    assert counts["typed"] == (2, 1) and counts["tap"][0] == 2
+    metrics = product_metrics.set_input_metrics(counts)
+    assert metrics["sets_input:wheel"] == 1 and metrics["sets_input_users:typed"] == 1
+
+
 # --- события приложения ------------------------------------------------------------
 
 

@@ -43,6 +43,7 @@ import finish_slides
 import formatting
 import i18n
 import keyboards
+import lifecycle_events
 import progression_data
 import seed_data
 import set_sanity
@@ -2985,7 +2986,8 @@ async def _repeat_last_set(
     if not sets:
         return None
     last = sets[-1]
-    await _log_one(block_id, active, last["weight"], last["reps"], last["rpe"])
+    with lifecycle_events.set_input("repeat"):
+        await _log_one(block_id, active, last["weight"], last["reps"], last["rpe"])
     last_by = dict(data.get("last_by_exercise") or {})
     last_by[active] = (last["weight"], last["reps"])
     await state.update_data(last_by_exercise=last_by)
@@ -3255,7 +3257,8 @@ async def log_set_text(message: Message, state: FSMContext):
         return
 
     try:
-        logged = await _store_parsed_sets(state, data, active, parsed)
+        with lifecycle_events.set_input("typed"):
+            logged = await _store_parsed_sets(state, data, active, parsed)
     except WorkoutClosedError:
         await _explain_workout_closed(message, state)
         return
@@ -3328,7 +3331,8 @@ async def log_set_voice(message: Message, state: FSMContext):
         return
 
     try:
-        logged = await _store_parsed_sets(state, data, active, parsed)
+        with lifecycle_events.set_input("voice"):
+            logged = await _store_parsed_sets(state, data, active, parsed)
     except WorkoutClosedError:
         await _explain_workout_closed(message, state)
         return
@@ -3373,7 +3377,8 @@ async def live_weight_confirm(callback: CallbackQuery, state: FSMContext):
         active = pending["exercise_id"]
         parsed = [ParsedSet(weight=w, reps=r, rpe=rpe) for w, r, rpe in pending["sets"]]
         try:
-            logged = await _store_parsed_sets(state, data, active, parsed)
+            with lifecycle_events.set_input("typed"):
+                logged = await _store_parsed_sets(state, data, active, parsed)
         except WorkoutClosedError:
             await _explain_workout_closed(callback, state)
             return
@@ -3469,7 +3474,8 @@ async def live_reps_button(callback: CallbackQuery, state: FSMContext):
 
     user = await db.get_user(callback.from_user.id)
     try:
-        await _log_one(block_id, active, weight, reps, None)
+        with lifecycle_events.set_input("reps_button"):
+            await _log_one(block_id, active, weight, reps, None)
     except WorkoutClosedError:
         await _explain_workout_closed(callback, state)
         return

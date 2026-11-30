@@ -525,6 +525,27 @@ def _ordinal_tail(last: int, count: int) -> str:
     return f" — {number}" + (" 🆕" if first == 1 else "")
 
 
+_SET_INPUT_LABELS = {
+    "typed": "строкой", "reps_button": "кнопкой повторов", "wheel": "барабаном",
+    "voice": "голосом", "repeat": "повтором", "edit": "в истории", "tap": "тапом (старая сборка)",
+    "lock_screen": "с локскрина", "watch": "с часов", "unknown": "без пометки",
+}
+
+
+async def _build_set_input_line(day: str) -> str:
+    """«✍️ Подходы: строкой 61% (40) · кнопкой повторов 30% (20) …» — как
+    набирают подходы, без своих аккаунтов. Нет подходов — нет строки."""
+    counts = await db.set_input_counts(day, await db.own_account_ids())
+    total = sum(sets for sets, _users in counts.values())
+    if not total:
+        return ""
+    parts = [
+        f"{_SET_INPUT_LABELS.get(how, how)} {round(sets * 100 / total)}% ({sets})"
+        for how, (sets, _users) in sorted(counts.items(), key=lambda kv: -kv[1][0])
+    ]
+    return "\n✍️ Подходы: " + " · ".join(parts)
+
+
 async def _send_daily_report(bot: Bot, backup_path: Optional[str]) -> None:
     yesterday = dt.date.today() - dt.timedelta(days=1)
     yesterday_str = yesterday.isoformat()
@@ -534,6 +555,7 @@ async def _send_daily_report(bot: Bot, backup_path: Optional[str]) -> None:
     who_report = _format_trained_users(trained)
     push_report = await _build_push_report(yesterday)
     invite_line = await _build_invite_line(yesterday)
+    set_input_line = await _build_set_input_line(yesterday_str)
     await bot.send_message(
         chat_id=config.ADMIN_ID,
         text=(
@@ -541,6 +563,7 @@ async def _send_daily_report(bot: Bot, backup_path: Optional[str]) -> None:
             f"Потренировалось пользователей: {stats['users']}\n"
             f"Завершено тренировок: {stats['workouts']}"
             f"{who_report}"
+            f"{set_input_line}"
             f"{push_report}"
             f"{invite_line}"
             f"{cost_report}"

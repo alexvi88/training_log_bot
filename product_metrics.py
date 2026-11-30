@@ -32,8 +32,9 @@
   `signup` (`source` — метка deep link'а, если пришёл по ней; ios — app-only
   аккаунт; `guest=yes` — гостевой, «Начать без аккаунта», POST /v1/auth/guest), `program_created` (`origin` ai|catalog|manual|coach|import|workout),
   `workout_started` (`kind` live|backfill, `plan` yes|no), `set_logged`
-  (`source` bot|app|lock_screen|watch, `workout` live|backfill|edit — по одному
-  на подход), `workout_finished` (`kind`, `plan`, `sets` и `duration` —
+  (`source` bot|app|lock_screen|watch, `workout` live|backfill|edit, `input` —
+  как набран: typed|reps_button|wheel|voice|repeat|edit|lock_screen|watch|tap —
+  по одному на подход; в сводке `sets_input:<способ>`/`sets_input_users:<способ>`), `workout_finished` (`kind`, `plan`, `sets` и `duration` —
   корзины; `by=auto` — закрыл сервер, workout_autoclose, — у вехи тоже),
   вехи по разу на человека `first_set`, `first_workout_finished`,
   `second_workout_finished` (импорт не в счёт), `coach_linked` (под атлетом),
@@ -555,6 +556,16 @@ def push_metrics(stats: dict[str, Any]) -> dict[str, float]:
     return out
 
 
+def set_input_metrics(counts: dict[str, tuple[int, int]]) -> dict[str, float]:
+    """Как набирают подходы: `sets_input:<способ>` — подходов, `sets_input_users:<способ>`
+    — людей (способы — lifecycle_events.SET_INPUTS, `unknown` — без пометки)."""
+    out: dict[str, float] = {}
+    for how, (sets, users) in counts.items():
+        out[f"sets_input:{how}"] = sets
+        out[f"sets_input_users:{how}"] = users
+    return out
+
+
 async def push_to_workout(day: dt.date, own: set[int]) -> tuple[int, int]:
     """(сколько начали или закончили тренировку в 24 часа после любого своего
     пуша суток `day`, сколько вообще получили пуш в эти сутки).
@@ -681,6 +692,7 @@ async def rollup_day(
 
     metrics.update(push_metrics(await push_stats(day, own)))
     metrics.update(invite_metrics(await invite_stats(day, own)))
+    metrics.update(set_input_metrics(await db.set_input_counts(_day(day), own)))
 
     await db.upsert_daily_metrics(_day(day), metrics)
     await _recount_late_referrals(day, own)

@@ -1487,14 +1487,22 @@ async def log_set(request: Request) -> JSONResponse:
     exercise = await _owned_exercise(exercise_id, user_id)
     common.reject_weight_on_reps_only(exercise, weight)
     block_id = await _block_for_exercise(workout_id, exercise_id)
-    set_id = await db.append_set(
-        block_id, exercise_id, 0, weight, reps, rpe,
-        user_id=user_id, idempotency_key=idempotency_key, created_at=created_at,
-        # Откуда подход — для события `set_logged`: кнопка повторов на экране
-        # блокировки шлёт `lock_screen` (и её досылка из очереди тоже).
-        # Необязательное: старые сборки не шлют, тогда `app`.
-        analytics_source=lifecycle_events.client_set_source(body.get("source")),
-    )
+    # Откуда подход — для события `set_logged`: кнопка повторов на экране
+    # блокировки шлёт `lock_screen` (и её досылка из очереди тоже).
+    # Необязательное: старые сборки не шлют, тогда `app`.
+    source = lifecycle_events.client_set_source(body.get("source"))
+    # Как набран: приложение говорит само (reps_button | wheel | typed);
+    # старая сборка не говорит — кнопка или барабан, «tap». Экран блокировки и
+    # часы база помечает сама, по `source`.
+    how = lifecycle_events.client_set_input(body.get("input"))
+    if how is None and source not in ("lock_screen", "watch"):
+        how = "tap"
+    with lifecycle_events.set_input(how):
+        set_id = await db.append_set(
+            block_id, exercise_id, 0, weight, reps, rpe,
+            user_id=user_id, idempotency_key=idempotency_key, created_at=created_at,
+            analytics_source=source,
+        )
     cur = await db.conn().execute("SELECT * FROM sets WHERE id = ?", (set_id,))
     row = await cur.fetchone()
     user = await db.get_user(user_id)
@@ -1588,10 +1596,12 @@ async def log_sets_from_text(request: Request) -> JSONResponse:
         if answer is not None:
             return JSONResponse(answer, status_code=200)
 
-    created = await _store_parsed_sets(
-        workout_id, exercise_id, parsed, user_id=user_id, idempotency_key=idempotency_key,
-        created_at=common.set_created_at(body, workout),
-    )
+    # Строка «100 8» из поля приложения; кнопки, собирающие строку, назовут себя сами.
+    with lifecycle_events.set_input(lifecycle_events.client_set_input(body.get("input")) or "typed"):
+        created = await _store_parsed_sets(
+            workout_id, exercise_id, parsed, user_id=user_id, idempotency_key=idempotency_key,
+            created_at=common.set_created_at(body, workout),
+        )
     return JSONResponse(
         {"sets": created, "bodyweight_prompt": await db.bodyweight_prompt_for(user_id, workout_id)},
         status_code=201,
@@ -1760,10 +1770,11 @@ async def log_set_from_voice(request: Request) -> JSONResponse:
             raise ApiError(400, "unparsed_input", "empty transcript", key="ai.screen.voice_empty")
         parsed = _reps_only_parsed(exercise, parsed)
 
-    created = await _store_parsed_sets(
-        workout_id, exercise_id, parsed, user_id=user_id, idempotency_key=idempotency_key,
-        created_at=common.set_created_at(body, workout),
-    )
+    with lifecycle_events.set_input("voice"):
+        created = await _store_parsed_sets(
+            workout_id, exercise_id, parsed, user_id=user_id, idempotency_key=idempotency_key,
+            created_at=common.set_created_at(body, workout),
+        )
     return JSONResponse(
         {
             "sets": created, "transcript": transcript, "dropped_sets": dropped_sets,
