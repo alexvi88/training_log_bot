@@ -379,6 +379,26 @@ async def test_coach_text_shown_in_own_language_hidden_otherwise_and_marked_stal
     assert "," not in body["verdict"]["greeting"] and body["verdict"]["greeting"] == "HEY ATHLETE!"
 
 
+async def test_coach_text_hidden_after_a_week_workout_is_deleted(fresh_db, client_factory):
+    # Разбор видел 2 тренировки недели, одну потом удалили: текст про «2» рядом
+    # с плиткой «1» — неправда, блок прячем (владелец 30.11: «5» против «4»).
+    client = await _client(fresh_db, client_factory)
+    ex = await _exercise(fresh_db)
+    week = weekly_summary.default_week(await _today(fresh_db))
+    await _train(fresh_db, week, ex)
+    await _train(fresh_db, week + dt.timedelta(days=2), ex)
+    await fresh_db.save_weekly_digest(111, week.isoformat(), "ru", "Две тренировки.", 2)
+    body = (await client.get(f"/weekly-summary?week={week.isoformat()}")).json()
+    assert body["workouts"]["this"] == 2 and body["coach_text"]["text"] == "Две тренировки."
+    cur = await fresh_db.conn().execute(
+        "SELECT id FROM workouts WHERE user_id = 111 ORDER BY started_at DESC LIMIT 1"
+    )
+    wid = (await cur.fetchone())[0]
+    await fresh_db.discard_workout(wid)
+    body = (await client.get(f"/weekly-summary?week={week.isoformat()}")).json()
+    assert body["workouts"]["this"] == 1 and body["coach_text"] is None
+
+
 async def test_hint_names_the_most_lagging_group_that_has_sets(fresh_db, client_factory):
     client = await _client(fresh_db, client_factory)
     ex = await _exercise(fresh_db)

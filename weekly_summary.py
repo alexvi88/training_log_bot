@@ -412,7 +412,8 @@ async def _next_day(user_id: int) -> Optional[dict[str, Any]]:
 
 
 async def _coach_text(
-    user_id: int, user: Any, week_start: dt.date, week_end: dt.date, tz: int
+    user_id: int, user: Any, week_start: dt.date, week_end: dt.date, tz: int,
+    workouts: Optional[int] = None,
 ) -> Optional[dict[str, Any]]:
     """Сохранённый разбор тренера за эту неделю (его пишет дайджест утра
     следующего понедельника), если он есть и написан на языке
@@ -425,6 +426,12 @@ async def _coach_text(
     later = await db.count_workouts_finished_after(
         user_id, week_start.isoformat(), week_end.isoformat(), row["created_at"], tz_offset=tz
     )
+    # После разбора тренировку недели удалили (или убрали импортом): текст
+    # называет число, которого на экране уже нет («5 тренировок» при плитке
+    # «4», владелец 30.11) — прячем, а не показываем неправду.
+    seen = row["workouts"]
+    if seen is not None and workouts is not None and later == 0 and workouts != seen:
+        return None
     return {"text": row["text"], "written_at": row["created_at"], "stale": later > 0}
 
 
@@ -526,7 +533,7 @@ async def collect(user_id: int, week_start: dt.date, user: Any = None) -> Option
         streak_weeks=streak,
         hint=_hint(volume_rows) if this_dates else None,
         next_day=await _next_day(user_id),
-        coach_text=await _coach_text(user_id, user, week_start, week_end, tz),
+        coach_text=await _coach_text(user_id, user, week_start, week_end, tz, len(this_dates)),
         comic=await weekly_comic.collect(
             user_id, week_start, facts=facts, records=records, this_dates=this_dates,
             today=today, unit=unit, formula=formula, tz=tz,

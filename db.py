@@ -2320,6 +2320,12 @@ async def _migrate_schema() -> None:
         # неоткуда, остаются NULL.
         await _conn.execute("ALTER TABLE site_events ADD COLUMN ua_family TEXT")
 
+    if "workouts" not in await _column_names("weekly_digests"):
+        # Сколько тренировок недели видел разбор тренера: удалили одну после
+        # него — текст спорит с цифрами экрана, и «Итог недели» его прячет
+        # (weekly_summary._coach_text). Старым разборам взять неоткуда — NULL.
+        await _conn.execute("ALTER TABLE weekly_digests ADD COLUMN workouts INTEGER")
+
     await _conn.commit()
 
 
@@ -12687,7 +12693,9 @@ async def prune_old_behaviour_digests(retention_days: int) -> int:
     return cur.rowcount
 
 
-async def save_weekly_digest(user_id: int, week_start: str, lang: str, text: str) -> None:
+async def save_weekly_digest(
+    user_id: int, week_start: str, lang: str, text: str, workouts: Optional[int] = None
+) -> None:
     """Запомнить разбор тренера за неделю (см. таблицу weekly_digests) — его
     пишет дайджест утра понедельника про прошлую неделю, ключ — её понедельник.
 
@@ -12696,18 +12704,18 @@ async def save_weekly_digest(user_id: int, week_start: str, lang: str, text: str
     тот, что дошёл пушем."""
     async with _write_lock:
         await conn().execute(
-            "INSERT INTO weekly_digests (user_id, week_start, lang, text, created_at) "
-            "VALUES (?, ?, ?, ?, ?) "
+            "INSERT INTO weekly_digests (user_id, week_start, lang, text, created_at, workouts) "
+            "VALUES (?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(user_id, week_start) DO UPDATE SET lang = excluded.lang, "
-            "text = excluded.text, created_at = excluded.created_at",
-            (user_id, week_start, lang, text, now_iso()),
+            "text = excluded.text, created_at = excluded.created_at, workouts = excluded.workouts",
+            (user_id, week_start, lang, text, now_iso(), workouts),
         )
         await conn().commit()
 
 
 async def get_weekly_digest(user_id: int, week_start: str) -> Optional[aiosqlite.Row]:
     cur = await conn().execute(
-        "SELECT user_id, week_start, lang, text, created_at FROM weekly_digests "
+        "SELECT user_id, week_start, lang, text, created_at, workouts FROM weekly_digests "
         "WHERE user_id = ? AND week_start = ?",
         (user_id, week_start),
     )
