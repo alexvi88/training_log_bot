@@ -4684,6 +4684,11 @@
      "optional": true,
      "lenient": true
     },
+    "best": {
+     "type": "Bool",
+     "optional": true,
+     "lenient": true
+    },
     "label": {
      "type": "String",
      "optional": true,
@@ -5443,6 +5448,21 @@
     "crowdIndex": {
      "type": "Int",
      "optional": false
+    },
+    "valueText": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "best": {
+     "type": "Bool",
+     "optional": true,
+     "default": true
+    },
+    "bestLabel": {
+     "type": "String",
+     "optional": true,
+     "default": true
     }
    }
   },
@@ -6808,5 +6828,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "e10e67f85a4922d49a1844c7eca14beafd0bf3a2"
+ "_ios_commit": "7af6a7fcfc4548dc2aa4264e0c941cce28a321b2"
 }

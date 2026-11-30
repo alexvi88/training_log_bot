@@ -12846,6 +12846,14 @@ async def _emit_set_logged(block_id: int, set_ids: list[int], source: Optional[s
             else lifecycle_events.default_set_source(),
             "workout": kind,
         }
+        # Как набран: строка, кнопка повторов, барабан, голос… — ставит
+        # обработчик (lifecycle_events.set_input). Экран блокировки и часы —
+        # сами по себе способ ввода.
+        how = lifecycle_events.current_set_input()
+        if how is None and props["source"] in ("lock_screen", "watch"):
+            how = props["source"]
+        if how is not None:
+            props["input"] = how
         for _ in set_ids:
             await _emit_event(user_id, lifecycle_events.SET_LOGGED, props)
         if await _has_event(user_id, lifecycle_events.FIRST_SET):
@@ -13351,6 +13359,21 @@ async def event_counts(
         f"WHERE event IN ({names}) AND created_at >= ? AND created_at < ? "
         f"AND user_id NOT IN ({marks}) GROUP BY event",
         (*events, start, end, *skip),
+    )
+    return {row[0]: (int(row[1]), int(row[2])) for row in await cur.fetchall()}
+
+
+async def set_input_counts(day: str, exclude: set[int]) -> dict[str, tuple[int, int]]:
+    """Способ ввода подхода (`input` у `set_logged`) → (подходов, людей) за
+    сутки без своих аккаунтов. Без `input` (старые события, фон) — `unknown`."""
+    start, end = _day_bounds(day)
+    skip = sorted(exclude) or [-1]
+    marks = ",".join("?" * len(skip))
+    cur = await conn().execute(
+        "SELECT COALESCE(json_extract(props, '$.input'), 'unknown'), COUNT(*), COUNT(DISTINCT user_id) "
+        "FROM analytics_events WHERE event = 'set_logged' "
+        f"AND created_at >= ? AND created_at < ? AND user_id NOT IN ({marks}) GROUP BY 1",
+        (start, end, *skip),
     )
     return {row[0]: (int(row[1]), int(row[2])) for row in await cur.fetchall()}
 

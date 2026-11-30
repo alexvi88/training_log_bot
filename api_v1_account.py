@@ -26,6 +26,7 @@ import config
 import db
 import fsm_unit_rescale
 import i18n
+import lifecycle_events
 from api_v1_common import JSONResponse
 from workout_edit_data import move_workout_to_date, on_workout_edited
 
@@ -621,10 +622,11 @@ async def add_workout_set(request: Request) -> JSONResponse:
             (be["order_in_block"] for be in block_exs if be["exercise_id"] == exercise_id), 0
         )
 
-    set_id = await db.append_set(
-        block_id, exercise_id, order_in_round, weight, reps, rpe,
-        user_id=user_id, idempotency_key=idempotency_key,
-    )
+    with lifecycle_events.set_input("edit"):
+        set_id = await db.append_set(
+            block_id, exercise_id, order_in_round, weight, reps, rpe,
+            user_id=user_id, idempotency_key=idempotency_key,
+        )
     await on_workout_edited(workout_id)
     created = await db.get_set(set_id)
     return JSONResponse(_set_json(created), status_code=201)

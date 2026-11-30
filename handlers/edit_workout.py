@@ -15,6 +15,7 @@ import db
 import formatting
 import i18n
 import keyboards
+import lifecycle_events
 import timeutil
 import ui
 from fsm import EditWorkoutFlow
@@ -314,7 +315,8 @@ async def editw_addset_entered(message: Message, state: FSMContext):
             prev_weight = existing_sets[-1]["weight"]
     for ps in parsed:
         weight = prev_weight if (ps.weight_omitted and prev_weight) else ps.weight
-        await db.append_set(block_id, ex_id, order_in_round, weight, ps.reps, ps.rpe)
+        with lifecycle_events.set_input("edit"):
+            await db.append_set(block_id, ex_id, order_in_round, weight, ps.reps, ps.rpe)
         prev_weight = weight
     await _on_workout_edited(data["edit_workout_id"])
     await _delete_message(message)
@@ -347,7 +349,8 @@ async def editw_typed_set(message: Message, state: FSMContext):
     block_exs = await db.get_block_exercises(block_id)
     order_in_round = next((be["order_in_block"] for be in block_exs if be["exercise_id"] == ex_id), 0)
     for ps in parsed:
-        await db.append_set(block_id, ex_id, order_in_round, ps.weight, ps.reps, ps.rpe)
+        with lifecycle_events.set_input("edit"):
+            await db.append_set(block_id, ex_id, order_in_round, ps.weight, ps.reps, ps.rpe)
     await _on_workout_edited(workout_id)
     await _delete_message(message)
     await show_exercise_screen(message, state, workout_id, block_id, ex_id)

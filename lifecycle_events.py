@@ -74,6 +74,18 @@ SET_SOURCES = frozenset({SET_SOURCE_BOT, SET_SOURCE_APP, "lock_screen", "watch"}
 # Что приложение вправе назвать само.
 CLIENT_SET_SOURCES = frozenset({SET_SOURCE_APP, "lock_screen", "watch"})
 
+# Как набран подход (`input` у `set_logged`) — отдельно от канала (`source`):
+# typed — строкой «100 8» (бот или поле приложения), reps_button — кнопкой
+# повторов (ряд под весом), wheel — барабанами приложения, voice — голосом,
+# repeat — «повторить подход» бота, edit — правкой уже законченной тренировки,
+# lock_screen/watch — с экрана блокировки и часов, tap — кнопкой или барабаном
+# старой сборки приложения, которая ещё не говорит, чем именно.
+SET_INPUTS = frozenset({
+    "typed", "reps_button", "wheel", "voice", "repeat", "edit", "lock_screen", "watch", "tap",
+})
+# Что приложение вправе назвать само в теле запроса.
+CLIENT_SET_INPUTS = frozenset({"typed", "reps_button", "wheel"})
+
 # Откуда программа (`programs.source` → origin).
 PROGRAM_ORIGINS = {
     "ai": "ai",
@@ -96,6 +108,30 @@ _platform: ContextVar[Optional[str]] = ContextVar("lifecycle_platform", default=
 _app_version: ContextVar[Optional[str]] = ContextVar("lifecycle_app_version", default=None)
 
 _MAX_VERSION_LEN = 32
+
+_set_input: ContextVar[Optional[str]] = ContextVar("lifecycle_set_input", default=None)
+
+
+@contextlib.contextmanager
+def set_input(value: Optional[str]) -> Iterator[None]:
+    """Способ ввода подходов, записанных внутри блока (`input` у `set_logged`).
+    Ставит обработчик вокруг записи: путей к подходу много, а событие пишет база."""
+    token = _set_input.set(value if value in SET_INPUTS else None)
+    try:
+        yield
+    finally:
+        _set_input.reset(token)
+
+
+def current_set_input() -> Optional[str]:
+    return _set_input.get()
+
+
+def client_set_input(value: object) -> Optional[str]:
+    """`input` из тела запроса приложения: только известные токены."""
+    if isinstance(value, str) and value.strip().lower() in CLIENT_SET_INPUTS:
+        return value.strip().lower()
+    return None
 
 
 def enter(platform: str, app_version: Optional[str] = None) -> None:

@@ -69,6 +69,10 @@ Telegram-бот — дневник тренировок с AI-тренером (
 Новое событие из приложения — сначала в `product_metrics.CLIENT_EVENTS`
 (имя и белый список свойств), иначе `POST /v1/events` его молча пропустит.
 Текст, который ввёл человек, в события не кладётся никогда.
+Как набран подход — свойство `input` у `set_logged` (`lifecycle_events.set_input`: бот
+ставит в обработчике — typed/reps_button/voice/repeat/edit; приложение шлёт `input`
+typed|reps_button|wheel в теле, старая сборка — `tap`); в сводке `sets_input:<способ>`,
+строкой «✍️ Подходы» — в утреннем отчёте.
 
 События жизненного цикла (`signup`, `workout_started`, `set_logged`,
 `workout_finished`, вехи `first_*`, `program_created`, `ai_question`,
