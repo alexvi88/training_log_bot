@@ -1854,9 +1854,15 @@ def onboarding_language_keyboard(current: str) -> InlineKeyboardMarkup:
     человека: он всё ещё может её поправить, нажав другую кнопку.
 
     Без «⬅️ Назад»: до выбора языка идти ещё некуда, это первый экран из
-    всех."""
+    всех.
+
+    Угаданный язык — первой кнопкой, остальные в прежнем порядке: человек
+    почти всегда просто подтверждает догадку, и палец должен попадать в неё
+    сразу, а не искать «• English •» второй строкой под «Русский»."""
     b = InlineKeyboardBuilder()
-    for code in LANG_NAMES:
+    order = [current] if current in LANG_NAMES else []
+    order += [code for code in LANG_NAMES if code != current]
+    for code in order:
         label = LANG_NAMES[code]
         b.button(text=f"• {label} •" if code == current else label, callback_data=f"onboarding:lang:{code}")
     b.adjust(1)

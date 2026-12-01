@@ -80,7 +80,7 @@ async def test_typed_sets_never_pitch_voice(fresh_db, user_id):
 
 @pytest.mark.parametrize("lang", ["ru", "en"])
 @pytest.mark.parametrize("key", [
-    "workout.instruction_base", "workout.instruction_reps_only",
+    "workout.instruction_base",
     "workout.help_full", "workout.help_short", "ai.screen.intro",
 ])
 def test_screens_do_not_mention_voice(lang, key):

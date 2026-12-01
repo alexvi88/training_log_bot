@@ -834,3 +834,128 @@ async def test_feedback_contact_texts():
     for ann in (ru, en):
         assert "@lexbp8" in ann.text and ann.telegram_only and not ann.pin
         assert ann.buttons[0][1] == "https://t.me/lexbp8"
+
+
+# ---------- новичок: анонс приложения сразу после выбора языка ----------
+
+
+@pytest.fixture
+def _app_store(monkeypatch):
+    monkeypatch.setattr(config, "APP_STORE_URL", "https://apps.apple.com/app/id123")
+
+
+async def test_newcomer_gets_the_app_message_pinned_once(fresh_db, _app_store):
+    await _users(fresh_db, 1)
+    bot = PinningBot()
+    assert await announcements.send_app_to_newcomer(bot, 1, "en") is True
+    assert bot.texts_to(1) == [announcements.RELEASE_IOS_APP_EN.text]
+    assert bot.pinned == [(1, 101)]
+    assert await fresh_db.has_announcement_push(1, announcements.RELEASE_IOS_APP_EN.key)
+
+    # Второй раз — ни сообщения, ни закрепа: и от повторного вызова, и от
+    # рассылки (та же отметка в pushes).
+    again = PinningBot()
+    assert await announcements.send_app_to_newcomer(again, 1, "en") is False
+    assert again.sent == [] and again.pinned == []
+    assert await announcements.send_announcement(again, announcements.RELEASE_IOS_APP_EN) == (0, 0, 0)
+
+
+async def test_newcomer_language_picks_the_text(fresh_db, _app_store):
+    await _users(fresh_db, 1, 2)
+    bot = PinningBot()
+    await announcements.send_app_to_newcomer(bot, 1, "ru")
+    await announcements.send_app_to_newcomer(bot, 2, "de")
+    assert bot.texts_to(1) == [announcements.RELEASE_IOS_APP_RU.text]
+    # Своего текста у рассылки нет — нерусским английский, как у _recipients.
+    assert bot.texts_to(2) == [announcements.RELEASE_IOS_APP_EN.text]
+
+
+async def test_newcomer_who_already_got_the_other_language_is_skipped(fresh_db, _app_store):
+    await _users(fresh_db, 1)
+    await fresh_db.record_push(1, announcements.RELEASE_IOS_APP_RU.key, "x", "2026-01-01")
+    bot = PinningBot()
+    assert await announcements.send_app_to_newcomer(bot, 1, "en") is False
+    assert bot.sent == []
+
+
+async def test_newcomer_app_message_waits_for_the_store_link(fresh_db, monkeypatch):
+    monkeypatch.setattr(config, "APP_STORE_URL", "")
+    await _users(fresh_db, 1)
+    bot = PinningBot()
+    assert await announcements.send_app_to_newcomer(bot, 1, "en") is False
+    assert bot.sent == []
+
+
+async def test_newcomer_with_the_app_already_is_skipped(fresh_db, _app_store):
+    await _users(fresh_db, 1)
+    await fresh_db.register_push_token(1, "ios", "device-token-1")
+    bot = PinningBot()
+    assert await announcements.send_app_to_newcomer(bot, 1, "en") is False
+    assert bot.sent == []
+
+
+async def test_newcomer_failed_pin_or_send_does_not_raise(fresh_db, _app_store):
+    await _users(fresh_db, 1, 2)
+    pin_fails = PinningBot(fail_pin=True)
+    assert await announcements.send_app_to_newcomer(pin_fails, 1, "en") is True
+    assert await fresh_db.has_announcement_push(1, announcements.RELEASE_IOS_APP_EN.key)
+
+    send_fails = FakeBot(fail_for={2: TelegramNetworkError(method=MagicMock(), message="down")})
+    assert await announcements.send_app_to_newcomer(send_fails, 2, "en") is False
+    # Не дошло — отметки нет, следующая попытка возможна.
+    assert not await fresh_db.has_announcement_push(2, announcements.RELEASE_IOS_APP_EN.key)
+
+
+async def test_language_choice_sends_app_message_before_the_welcome(fresh_db, _app_store):
+    """Новичок выбрал язык: анонс приложения уходит и закрепляется ДО
+    приветствия — меню остаётся последним сообщением в чате."""
+    from aiogram.fsm.context import FSMContext
+    from aiogram.fsm.storage.base import StorageKey
+    from aiogram.fsm.storage.memory import MemoryStorage
+
+    from handlers import workout
+
+    user_id = 555100
+    order: list[str] = []
+
+    class OrderBot(PinningBot):
+        async def _record(self, chat_id, text):
+            order.append("app")
+            return await super()._record(chat_id, text)
+
+        async def pin_chat_message(self, chat_id, message_id, disable_notification=False):
+            order.append("pin")
+            await super().pin_chat_message(chat_id, message_id, disable_notification)
+
+    await fresh_db.get_or_create_user(telegram_id=user_id, username="n", language_code="en")
+    state = FSMContext(
+        storage=MemoryStorage(), key=StorageKey(bot_id=1, chat_id=user_id, user_id=user_id)
+    )
+    message = MagicMock()
+    message.text = "language picker"
+    message.chat = SimpleNamespace(id=user_id)
+    message.message_id = 1
+
+    async def _edit(*args, **kwargs):
+        order.append("welcome")
+        return message
+
+    async def _answer(*args, **kwargs):
+        order.append("welcome")
+        return SimpleNamespace(message_id=2, chat=SimpleNamespace(id=user_id))
+
+    message.edit_text = AsyncMock(side_effect=_edit)
+    message.answer = AsyncMock(side_effect=_answer)
+    message.delete = AsyncMock()
+    callback = MagicMock()
+    callback.from_user = SimpleNamespace(id=user_id, username="n", language_code="en")
+    callback.message = message
+    callback.data = "onboarding:lang:en"
+    callback.answer = AsyncMock()
+    callback.bot = OrderBot()
+
+    await workout.onboarding_language_set(callback, state)
+
+    assert order[:2] == ["app", "pin"]
+    assert order[-1] == "welcome"
+    assert callback.bot.texts_to(user_id) == [announcements.RELEASE_IOS_APP_EN.text]

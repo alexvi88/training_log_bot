@@ -106,6 +106,37 @@ async def test_new_user_unknown_client_language_defaults_to_english_marked(fresh
     assert "• English •" in labels
 
 
+async def test_guessed_language_goes_first_rest_keep_their_order():
+    """Догадка — первой кнопкой: человек почти всегда её просто подтверждает.
+    Остальные — в прежнем порядке, callback_data те же."""
+    import keyboards
+
+    markup = keyboards.onboarding_language_keyboard("en")
+    buttons = [b for row in markup.inline_keyboard for b in row]
+    assert buttons[0].text == "• English •"
+    assert buttons[0].callback_data == "onboarding:lang:en"
+    rest = [code for code in keyboards.LANG_NAMES if code != "en"]
+    assert [b.callback_data for b in buttons[1:]] == [f"onboarding:lang:{c}" for c in rest]
+    assert [b.text for b in buttons[1:]] == [keyboards.LANG_NAMES[c] for c in rest]
+
+    # Русский и так первый — порядок не меняется вовсе.
+    ru = keyboards.onboarding_language_keyboard("ru")
+    assert [b.callback_data for row in ru.inline_keyboard for b in row] == [
+        f"onboarding:lang:{c}" for c in keyboards.LANG_NAMES
+    ]
+
+
+async def test_first_start_puts_the_guess_on_top(fresh_db):
+    message = _make_message(555010, language_code="de")
+    state = await _make_state(555010)
+
+    await workout.cmd_start(message, state)
+
+    labels = _labels(message.answer.await_args.kwargs["reply_markup"])
+    assert labels[0] == "• Deutsch •"
+    assert labels.count("• Deutsch •") == 1 and "Deutsch" not in labels
+
+
 # --- выбор языка: пишется в базу, дальше приходит приветствие -----------------
 
 

@@ -10,6 +10,7 @@ from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 
 import ai_trainer
+import i18n
 import keyboards
 from fsm import WorkoutFlow
 from handlers import workout
@@ -650,3 +651,29 @@ def test_the_first_set_starts_from_the_first_set_of_last_time_not_the_last():
     assert workout._reps_row_basis([], last) == (34.3, 4)
     # А как только сегодняшний подход записан — правило прежнее, вес с него.
     assert workout._reps_row_basis([(32.0, 5)], last) == (32.0, 5)
+
+
+def test_reps_row_replaces_the_typed_line_instruction():
+    """Под рядом кнопок — одна подсказка, его подпись. Инструкция «вес и повторы
+    через пробел (или только повторы…)» над ней была второй стеной текста про
+    то же самое (решение владельца: оставить только подпись ряда)."""
+    hint = workout._logging_hint(
+        [(100.0, 8, None)], True, "kg", False, [(100.0, 8)],
+        show_instruction=True, reps_row=(100.0, 8),
+        reps_row_hint=i18n.t("workout.reps_row_hint_text"),
+    )
+    assert "через пробел" not in hint
+    assert "только повторы" not in hint
+    assert "Цифры внизу — тот же вес, выбери повторы" in hint
+    assert hint.endswith("🔢 Жми повторы на 100кг")
+
+
+def test_without_reps_row_only_the_typed_line_instruction():
+    """Упражнение без истории — ряда кнопок нет, и подсказка одна: как набрать
+    подход строкой."""
+    hint = workout._logging_hint(
+        None, False, "kg", False, [], show_instruction=True, reps_row=None,
+    )
+    assert "Вес и повторы через пробел" in hint
+    assert "🔢" not in hint
+    assert "Цифры внизу" not in hint
