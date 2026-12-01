@@ -176,7 +176,7 @@ DATA_MAP = """\
 - workouts.status: 'active' (идёт сейчас), 'backfill' (прошлая тренировка, которую вносят задним
   числом, ещё не сохранена), 'finished' (закончена; started_at у внесённой задним числом — её день).
   Выброшенные удаляются из базы. «Тренировка была» = status = 'finished'.
-- Перенесённая из Hevy/Strong/CSV история — (import_batch_id IS NOT NULL OR source = 'import').
+- Перенесённая из Hevy/Strong/Lyfta/CSV история — (import_batch_id IS NOT NULL OR source = 'import').
   Для вопросов «тренировался ли у нас» исключай её.
 - Подходы: sets → workout_blocks → workouts.
 
