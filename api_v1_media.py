@@ -40,6 +40,7 @@ import exercise_muscles
 import exercise_photos
 import guide_stories
 import i18n
+import seed_data
 from api_v1_common import JSONResponse
 from handlers.ai_trainer import MAX_IMAGE_BYTES
 
@@ -190,6 +191,12 @@ async def get_guide_cover(request: Request) -> FileResponse:
     return _serve_file(guide_stories.GUIDE_COVER_DIR, request.path_params["name"])
 
 
+async def get_program_cover(request: Request) -> FileResponse:
+    """Обложка программы каталога (`media/programs/[thumbs/]<слаг>_cover.jpg`,
+    seed_data.program_cover_url) — публично, кэш на год, та же защита от «..»."""
+    return _serve_file(seed_data.PROGRAM_COVER_DIR, request.path_params["name"])
+
+
 def _serve_file(root: str, name: str) -> FileResponse:
     media_root = os.path.realpath(root)
     candidate = os.path.realpath(os.path.join(root, name))
@@ -298,4 +305,5 @@ routes = [
     Route("/exercises/{exercise_id:int}/photo", delete_exercise_photo, methods=["DELETE"]),
     Route("/media/exercises/{name:path}", get_media_file, methods=["GET"]),
     Route("/media/guides/{name:path}", get_guide_cover, methods=["GET"]),
+    Route("/media/programs/{name:path}", get_program_cover, methods=["GET"]),
 ]

@@ -394,6 +394,22 @@ iOS берёт `start_weight` раньше угадывания по имени 
 дословно по разделу «Стиль картинок» в `TONE_OF_VOICE.md`. Меняешь одно —
 меняй и второе, иначе в карточках заведётся второй тренер.
 
+## Обложки готовых программ
+
+Обложка программы каталога — `media/programs/<слаг>_cover.jpg` (1024×1024, как
+рисовали — `docs/program_covers.md`); ключ программы → слаг — одна точка,
+`seed_data.PROGRAM_COVER_SLUGS` (там же `program_cover_file`/`program_cover_url`).
+Раздаёт `GET /v1/media/programs/[thumbs/]<слаг>_cover.jpg` (публично, кэш на год —
+перерисовал, клади под новым слагом). В `/v1/programs/catalog` — `cover` (копия
+512 px) и `cover_full`, оба nullable. Сайт: шапка страницы программы, карточки
+программ и og-картинка (`/og/…` рисует обложку вместо тренера), `alt` —
+`seo.program.cover_alt` + `seo.program.<ключ>.cover_scene` во всех каталогах.
+Бот: экран программы каталога — фото с подписью, если текст влезает в лимит
+подписи, иначе прежний текст. Новая программа каталога: картинка в
+`media/programs/`, строка в `PROGRAM_COVER_SLUGS`, `scripts/gen_exercise_thumbs.py`
+(копия 512 px) и `scripts/gen_site_exercise_images.py` (avif/webp сайта), строка
+`cover_scene` в каждый каталог — полноту держит `tests/test_program_covers.py`.
+
 ## Онбординг iOS-приложения обещает фичи бота
 
 Слайды онбординга в `training_log_bot_ios` (`TrainingLog/Features/Onboarding/`)

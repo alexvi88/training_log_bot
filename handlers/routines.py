@@ -9,6 +9,7 @@ once, then save it as your split.
 
 import asyncio
 import datetime as dt
+import os
 from contextlib import suppress
 from html import escape
 from typing import Optional
@@ -522,7 +523,16 @@ async def rt_program_detail(callback: CallbackQuery, state: FSMContext):
         f"<b>{i18n.t('btn.program_days', n=len(days))}:</b>\n" + "\n\n".join(day_blocks),
     ])
     kb = keyboards.program_detail_keyboard(key)
-    await ui.safe_edit(callback, text, reply_markup=kb, parse_mode="HTML")
+    # Обложка программы (seed_data.program_cover_file) — фото с этим же текстом
+    # подписью, но только пока подпись влезает в лимит Telegram целиком: резать
+    # состав дней ради картинки нельзя, без неё экран — прежний текст.
+    cover = seed_data.program_cover_file(key)
+    if cover and formatting.telegram_length(text) <= formatting.CAPTION_LIMIT:
+        with open(cover, "rb") as fh:
+            photo = fh.read()
+        await ui.safe_edit_photo(callback, photo, os.path.basename(cover), text, reply_markup=kb, parse_mode="HTML")
+    else:
+        await ui.safe_edit(callback, text, reply_markup=kb, parse_mode="HTML")
     await callback.answer()
 
 

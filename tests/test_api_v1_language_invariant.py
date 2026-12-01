@@ -301,6 +301,7 @@ def _route_for(method: str, path: str) -> str | None:
 SKIPPED: dict[str, str] = {
     "GET /media/exercises/{name:path}": "раздаёт файл картинки (не JSON, текста нет)",
     "GET /media/guides/{name:path}": "раздаёт обложку гайда (не JSON, текста нет)",
+    "GET /media/programs/{name:path}": "раздаёт обложку программы каталога (не JSON, текста нет)",
     "GET /exercises/{exercise_id:int}/photo": "раздаёт байты фото (не JSON, текста нет)",
     "GET /ai/history/{turn_id:int}/image": "раздаёт байты картинки чата (не JSON)",
     "GET /ai/history/{turn_id:int}/image/{index:int}": "раздаёт байты второго-третьего фото хода (не JSON)",

@@ -1101,11 +1101,15 @@ def grid_class(count: int) -> str:
 
 
 def card(href: str, title: str, meta: str, icon: Optional[str] = None, badge: Optional[str] = None,
-         extra: str = "") -> str:
+         extra: str = "", pic: str = "") -> str:
     """Одна карточка на весь сайт: значок (если есть), заголовок, подпись,
-    стрелка; бейдж — уровень программы и подобное."""
+    стрелка; бейдж — уровень программы и подобное. `pic` — картинка сверху
+    (обложка программы): карточка тогда в духе карточки упражнения, без стрелки."""
     ic = f"<span class=ic>{seo_design.icon(icon)}</span>" if icon else ""
     badge_html = f"<em class=badge>{_e(badge)}</em>" if badge else ""
+    if pic:
+        return (f'<a class="card thumb-card cover-card reveal" href="{href}">{pic}'
+                f"{badge_html}<b>{_e(_strip_emoji(title))}</b><span>{_e(meta)}</span>{extra}</a>")
     return (f'<a class="card reveal" href="{href}">{ic}<span class=arrow>{seo_design.icon("arrow")}</span>'
             f"{badge_html}<b>{_e(_strip_emoji(title))}</b><span>{_e(meta)}</span>{extra}</a>")
 
@@ -1126,7 +1130,30 @@ def program_card(key: str, lang: str) -> str:
     badge, _sep, rest = meta.partition(" · ")
     days = len(seed_data.PROGRAM_BY_KEY[key]["days"])
     line = _t(lang)("seo.program.card_days", n=days) + (f" · {rest}" if rest else "")
-    return card(url_for(Page("program", key), lang), seed_data.localized_program_name(key, lang), line, badge=badge)
+    pic = program_picture(key, lang, sizes="(max-width: 600px) 50vw, 280px", widths=(360, 720))
+    return card(url_for(Page("program", key), lang), seed_data.localized_program_name(key, lang), line,
+                badge=badge, pic=pic)
+
+
+def program_picture(key: str, lang: str, *, sizes: str, widths: tuple[int, ...], lazy: bool = True) -> str:
+    """Обложка программы каталога для сайта: <picture> с AVIF и WebP из
+    media/site/programs (scripts/gen_site_exercise_images.py), квадрат. Подпись
+    `alt` — сцена на обложке на языке страницы. Пусто — у программы нет обложки."""
+    slug = seed_data.PROGRAM_COVER_SLUGS.get(key)
+    if not slug or not seo_static.site_file(f"programs/{slug}-{widths[-1]}.webp"):
+        return ""
+
+    def srcset(fmt: str) -> str:
+        return ", ".join(f"{seo_static.asset_url(f'programs/{slug}-{w}.{fmt}')} {w}w" for w in widths)
+
+    attrs = " loading=lazy decoding=async" if lazy else " fetchpriority=high decoding=async"
+    t = _t(lang)
+    alt = t("seo.program.cover_alt", scene=t(f"seo.program.{key}.cover_scene"),
+            name=_strip_emoji(seed_data.localized_program_name(key, lang)))
+    side = widths[-1]
+    return (f'<picture><source type="image/avif" srcset="{srcset("avif")}" sizes="{sizes}">'
+            f'<img src="{seo_static.asset_url(f"programs/{slug}-{side}.webp")}" srcset="{srcset("webp")}" sizes="{sizes}" '
+            f'alt="{_e(alt)}" width={side} height={side}{attrs}></picture>')
 
 
 def program_cards(keys: list[str], lang: str) -> str:
@@ -2301,10 +2328,12 @@ def _render_program(lang: str, page: Page, request) -> str:
         )
     others = [p["key"] for p in seed_data.WORKOUT_PROGRAMS if p["key"] != key]
     description = seed_data.localized_program_description(key, lang)
+    head = (f"<span class=eyebrow>{_e(seed_data.localized_program_meta(key, lang))}</span>"
+            f"<h1>{_e(name)}</h1><p class=lead>{_e(description)}</p>")
+    cover = program_picture(key, lang, sizes="(max-width: 940px) min(100vw, 420px), 420px", widths=(360, 720), lazy=False)
     body = (
-        f"<span class=eyebrow>{_e(seed_data.localized_program_meta(key, lang))}</span>"
-        f"<h1>{_e(name)}</h1><p class=lead>{_e(description)}</p>"
-        f"<section><h2>{_e(t('seo.program.days.h'))}</h2><div class=days>{''.join(days)}</div>"
+        (f"<div class=program-hero><div>{head}</div>{cover}</div>" if cover else head)
+        + f"<section><h2>{_e(t('seo.program.days.h'))}</h2><div class=days>{''.join(days)}</div>"
         f"<p class=muted style=\"margin-top:16px\">{_e(t('seo.program.target_note'))}</p></section>"
         + seo_plans.program_week_html(key, lang)
         + f"<section class='prose reveal'><h2>{_e(t('seo.program.who.h'))}</h2>{t(f'seo.program.{key}.who_html', **link_params)}</section>"
@@ -2985,8 +3014,11 @@ def og_png(page: Page, lang: str) -> bytes:
     title = _strip_emoji(page_h1(page, lang))
     eyebrow = t("bot.name")
     footer = urlsplit(config.site_base_url() or "").hostname or t("seo.brand")
-    digest = hashlib.sha1(f"{title}|{eyebrow}|{footer}".encode()).hexdigest()[:10]
-    return seo_static.og_png(f"{lang}-{page.key}-{digest}", title, eyebrow, footer)
+    # Страница программы каталога — с её обложкой вместо тренера справа.
+    art = seed_data.program_cover_file(page.arg) if page.kind == "program" else None
+    art_tag = os.path.basename(art) if art else ""
+    digest = hashlib.sha1(f"{title}|{eyebrow}|{footer}|{art_tag}".encode()).hexdigest()[:10]
+    return seo_static.og_png(f"{lang}-{page.key}-{digest}", title, eyebrow, footer, art)
 
 
 async def og_page_route(request: Request) -> Response:
