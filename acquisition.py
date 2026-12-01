@@ -327,6 +327,12 @@ def format_onboarding_funnel(rows: Iterable[Any], days: int, day: Optional[str] 
 # каком их проходит человек, и с подписью для админа.
 APP_FUNNEL_STEPS: tuple[tuple[str, str], ...] = (
     ("onboarding_slide_1", "слайд 1 «ПРИВЕТ АТЛЕТ!»"),
+    ("onboarding_demo_set", "↳ пример: записал подход тапом"),
+    ("onboarding_demo_plus", "↳ пример: нажал «+» к весу"),
+    ("onboarding_demo_gym", "↳ «В зале — поехали»"),
+    ("onboarding_demo_plan", "↳ «Напомни, когда пойду»"),
+    ("onboarding_plan_set", "   ↳ напоминание поставлено"),
+    ("onboarding_demo_skip", "↳ пропустил пример"),
     ("onboarding_slide_2", "слайд 2 «Рекорды…»"),
     ("onboarding_slide_3", "слайд 3 «Не знаешь, что делать в зале?»"),
     ("onboarding_slide_4", "слайд 4 «Давай посмотрю.»"),
