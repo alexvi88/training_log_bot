@@ -331,7 +331,7 @@
   "btn.history": "📚 История",
   "btn.home_menu": "🏠 Меню",
   "btn.import_csv": "📥 Импорт CSV",
-  "btn.import_history": "📥 Перенести историю из Hevy, Strong или Lyfta",
+  "btn.import_history": "📥 Перенести из Hevy/Strong/Lyfta",
   "btn.invite_friend": "🤝 Пригласить",
   "btn.issue_token": "🔑 Выдать токен для терминала",
   "btn.later": "Позже ➡️",
