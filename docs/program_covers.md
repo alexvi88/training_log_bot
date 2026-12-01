@@ -1,87 +1,87 @@
 # Обложки готовых программ
 
-Обложки к `seed_data.WORKOUT_PROGRAMS`: `media/programs/<slug>_cover.jpg`, 1024×1024, JPEG q85. Название программы на картинке не рисуется — приложение ставит его снизу поверх.
+Обложки к `seed_data.WORKOUT_PROGRAMS`: `media/programs/<slug>_cover.jpg`, 1024×1024, JPEG q85.
+Название программы на картинке не рисуется: приложение ставит его поверх, на нижнюю четверть, которая уходит в чёрное.
+
+## Принцип (после разбора с владельцем)
+
+Первая версия — тренер в зале делает упражнение — забракована: «просто качок, делающий рандомное упражнение».
+Эталон — обложки Lyfta: тёмный постер, один герой крупно, и по картинке понятно, **что это за программа**:
+анатомия с подсвеченными мышцами (всё тело, верх/низ), сетка 5×5 мелом, три панели — три дня (PPL, сплит).
+Текст в кадре не рисуем: языков восемь, название ставит приложение. Женская программа — героиня из TikTok-каруселей,
+нарисованная в нашем стиле.
 
 ## Как сгенерировано
 
-- Модель: fal.ai `meta/muse-image/edit`, `aspect_ratio: 1:1`, `num_images: 1`; сид API не возвращает (повторный запуск даёт другую картинку).
-- Референс персонажа (image 1): `media/push/coach_reference.jpg` — чистый эталон тренера (у `coach_incoming_call.jpg` поверх кадра надписи и кнопки звонка).
-- Ключа Novita (как в `scripts/gen_exercise_demos.py`) в среде не было — поэтому fal с эталоном референсом.
-- Итоговый промпт = префикс про референс + общая часть + сцена программы.
+- Модель: fal.ai `meta/muse-image/edit`, `aspect_ratio: 1:1`; сид API не возвращает.
+- Тренер: image 1 — `media/push/coach_reference.jpg`.
+- Героиня: image 1 — её фото из TikTok-сессии (селфи у зеркала, оранжевый топ; в репо не лежит, у владельца), image 2 — `media/push/coach_reference.jpg` как образец стиля.
+- Итоговый промпт = префикс про референс + текст ниже.
 
-Префикс:
+Префикс тренера:
 
 > Image 1 is the reference for the coach character and the art style: draw exactly this man (same face, hair, gold aviator sunglasses, gold chain, black tank top, build) in exactly this drawing style, in a NEW scene described below. Do not copy the pose or the composition of image 1.
 
-Общая часть (одинаковая для всех семи):
+Префикс героини:
 
-> Square 1:1 illustration, 1024x1024. The same coach character every time: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm confident face, not shouting, not grinning, not winking. Bold black outline, flat fills with soft muscle shading (cel shading), no photorealism, no 3D render — western comic and arcade-cover look. Warm amber lamp light and sunset in the window against cold dark-grey iron, red brick wall; tan and gold are the only bright spots. Night basement gym: brick, dumbbell rack, mirror, lamp on a wire. He is alone in the gym. Keep the lower third of the frame calm and darker (the app puts the program title there). No text, no letters, no numbers, no logos, no watermarks, no other people, no glossy fitness models, no supplements or brands, no blood, no grimaces.
+> Image 1 is the reference for the WOMAN character: same face, same dark curly hair in a high messy ponytail, same olive skin, same orange sports top and black leggings, black scrunchie on the wrist. Image 2 is the reference for the ART STYLE only (do not draw the man from image 2): draw her as a cartoon in exactly that illustration style.
 
 ## 🌿 Всё тело — 2 дня
 
 - slug: `full_body_2`
-- файл: `media/programs/full_body_2_cover.jpg`
-- выбор: вариант 2 из 3
-- сцена:
+- выбран: `full_body_2_n2.jpg`
+- промпт:
 
-> Scene: the coach mid-rep of a barbell deadlift at lockout in front of a squat rack, a pair of dumbbells and a pull-up bar visible behind him — one workout that hits everything. On the brick wall, two chalk tally marks. Evening light, the window shows a calm orange city.
+> Square 1:1 fitness program cover, bold poster style. Same coach character: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm and confident. Bold black outline, cel shading, western comic look. Near-black background, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast; tan and gold are the bright spots. Clean graphic composition, readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: FULL BODY. The coach stands front-facing, shirtless this time but still with the gold chain and sunglasses, arms slightly away from the body, and EVERY major muscle group on him — shoulders, chest, arms, abs, quads — is lit with a warm glowing amber-orange highlight like an anatomy chart, the whole body evenly highlighted. On the dark brick behind him, two thick vertical chalk strokes, nothing else written.
 
 ## 🌱 Всё тело — 3 дня
 
 - slug: `full_body_3`
-- файл: `media/programs/full_body_3_cover.jpg`
-- выбор: вариант 2 из 3
-- сцена:
+- выбран: `full_body_3_n3.jpg`
+- промпт:
 
-> Scene: the coach holding an empty barbell at shoulder height in a front-rack position, relaxed and steady, like showing a beginner how it's done; light plates stacked neatly nearby. On the brick wall, three chalk tally marks. Inviting, welcoming mood, warm lamp glow.
+> Square 1:1 fitness program cover, bold poster style. Same coach character: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm and confident. Bold black outline, cel shading, western comic look. Near-black background, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast; tan and gold are the bright spots. Clean graphic composition, readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: FULL BODY FOR BEGINNERS. The coach stands relaxed front-facing, shirtless with the gold chain and sunglasses, every major muscle group evenly lit with a warm amber anatomy-chart glow; he holds an EMPTY light barbell on one shoulder casually, welcoming. On the dark brick behind him, three thick vertical chalk strokes, nothing else written.
 
 ## 🏋️ Сила 5×5 — A/B
 
 - slug: `strength_5x5`
-- файл: `media/programs/strength_5x5_cover.jpg`
-- выбор: вариант 6 из 7 (по сцене брифа штанга выходила над головой, а не на плечах — сцену уточнил)
-- сцена:
+- выбран: `strength_5x5_1.jpg`
+- промпт:
 
-> Scene: back squat set-up — the coach stands inside a squat rack with a heavily loaded barbell resting across his upper back and traps, both hands gripping the bar wide on either side of his head, knees slightly bent, about to squat; the bar is ON his shoulders, not above his head. Low camera angle, big iron plates on both sides dominating the frame, chalk dust in the air in the lamp light. On the brick wall, five chalk tally marks crossed through. Heavy, serious, powerful mood.
+> Square 1:1 fitness program cover, bold poster style. Same coach character: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm and confident. Bold black outline, cel shading, western comic look. Near-black background, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast; tan and gold are the bright spots. Clean graphic composition, readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: STRENGTH 5x5. Low angle: the coach under a barbell on his back, bar bending under enormous iron plates on both sides that fill the frame edges. Behind him on the dark brick, a neat chalk grid of tally marks: five rows of five short vertical strokes, a perfect square grid. Chalk dust in the spotlight. Heavy and serious.
 
 ## ↕️ Верх / Низ
 
 - slug: `upper_lower`
-- файл: `media/programs/upper_lower_cover.jpg`
-- выбор: вариант 2 из 3
-- сцена:
+- выбран: `upper_lower_1.jpg`
+- промпт:
 
-> Scene: the coach pressing a barbell overhead at full lockout, framed so the bar is near the top edge; behind him, clearly visible, a leg press machine and a squat rack — upper and lower in one frame. Strong vertical composition, warm light from the lamp above.
+> Square 1:1 fitness program cover, bold poster style. Same coach character: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm and confident. Bold black outline, cel shading, western comic look. Near-black background, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast; tan and gold are the bright spots. Clean graphic composition, readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: UPPER / LOWER split. The coach stands front-facing, shirtless with the gold chain and sunglasses; the image is split by a clean horizontal line at his waist: the UPPER half of his body (shoulders, chest, arms) glows warm amber like an anatomy chart, the LOWER half (legs) glows the same amber in a second panel — two clearly separated halves of one body, like two days, with a thin black gap between the halves.
 
 ## 🔁 Push/Pull/Legs
 
 - slug: `ppl`
-- файл: `media/programs/ppl_cover.jpg`
-- выбор: вариант 2 из 3
-- сцена:
+- выбран: `ppl_1.jpg`
+- промпт:
 
-> Scene: the coach at the top of a pull-up on a bar in the center of the frame; to the left a flat bench with a loaded barbell (push), to the right a squat rack (legs) — three stations around him like a triangle. Dynamic, rhythmic mood.
+> Square 1:1 fitness program cover, bold poster style. Same coach character: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm and confident. Bold black outline, cel shading, western comic look. Near-black background, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast; tan and gold are the bright spots. Clean graphic composition, readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: PUSH / PULL / LEGS. A triptych of three tall vertical panels side by side, separated by thin black gaps, the same coach in each: left panel — bench pressing a barbell (push), middle panel — top of a pull-up (pull), right panel — deep barbell back squat (legs). Each panel lit by its own amber spotlight. Graphic and rhythmic.
 
 ## 💪 Сплит на 3 дня
 
 - slug: `split_3`
-- файл: `media/programs/split_3_cover.jpg`
-- выбор: вариант 1 из 3
-- сцена:
+- выбран: `split_3_1.jpg`
+- промпт:
 
-> Scene: the coach doing a dumbbell biceps curl in front of a big gym mirror, the pump visible, his reflection showing the back; a bench and a cable tower behind him. Classic old-school bodybuilding mood, golden lamp light.
+> Square 1:1 fitness program cover, bold poster style. Same coach character: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm and confident. Bold black outline, cel shading, western comic look. Near-black background, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast; tan and gold are the bright spots. Clean graphic composition, readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: 3-DAY BODYBUILDING SPLIT. A triptych of three tall vertical panels side by side, separated by thin black gaps, the same coach in each from the waist up: left — chest, dumbbell fly with the chest glowing amber; middle — back, viewed from behind doing a lat pulldown with the wide back glowing amber; right — arms, a hard biceps curl with the arms glowing amber. Classic old-school bodybuilding mood.
 
 ## 🦵 Ягодицы и ноги — 3 дня
 
 - slug: `glutes_legs`
-- файл: `media/programs/glutes_legs_cover.jpg`
-- выбор: вариант 3 из 7 (уточнённая сцена моста не помогла — Muse ломает позу)
-- сцена:
+- выбран: `w_bss_1.jpg`
+- промпт:
 
-> Scene: the coach doing a barbell hip thrust with his shoulders on a bench, a thick pad on the bar, side view; a cable machine with an ankle strap and a set of resistance bands hanging on the rack behind him. Strong, grounded, steady mood.
+> Square 1:1 fitness program cover, bold poster style. Bold black outline, flat fills with soft cel shading, western comic look, no photorealism. Near-black background with only a hint of dark brick, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast. Athletic, strong, confident, natural feminine proportions, fully clothed in the sports top and leggings, not sexualized. Clean graphic composition readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: GLUTES AND LEGS. Side view, she does a deep Bulgarian split squat: rear foot on a bench, front thigh parallel to the floor, torso upright, a dumbbell in each hand; her legs and glutes lit by the amber spotlight.
 
 ## Известные огрехи
 
-- `full_body_3`: просили фронтальную стойку (штанга на передних дельтах), модель рисует штангу на трапециях за шеей.
-- `glutes_legs`: ягодичный мост Muse толком не рисует (известное ограничение, см. навык exercise-art); выбран кадр, где плечи на скамье, штанга с подушкой на тазу, но руки не видны.
-- Чёрточки мелом на стене — не цифры, но их число не всегда совпадает с днями программы.
+- Чёрточки мелом у «Всё тело» не всегда ровно 2 и 3.
