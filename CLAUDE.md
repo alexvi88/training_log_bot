@@ -311,13 +311,19 @@ Swift поле есть и не `null`, тип совпадает. Так лов
 выключено (пусто или не версия из цифр через точку → `null`); включить —
 `fly secrets set IOS_MIN_VERSION=1.0.7 -a training-log-bot`.
 
-## Импорт истории (Hevy, Strong, CSV, заметки)
+## Импорт истории (Hevy, Strong, Lyfta, CSV, заметки)
 
 Один путь у бота (`handlers/csv_import.py`) и у `/v1/import/*`
 (`api_v1_import.py`): разбор строк в **сессии** (начало + название, а не день),
 один резолвер имён `match_exercise_names` (точное имя → `exercise_aliases` →
 та же идентичность каталога → похожее своё; неуверенное — `needs_choice`,
 решает человек), дубль — та же сессия (минута начала или состав в тот же день).
+Источник файла — по фирменным заголовкам (`_file_source`: hevy/strong/lyfta/other);
+стандартные имена чужих трекеров сводятся с каталогом словарями
+`seed_data.HEVY_CATALOG_ALIASES` и `LYFTA_CATALOG_ALIASES` (`import_catalog_identity`) —
+только уверенные пары, цель — шаблон каталога (держит тест). Новый источник —
+источник в `_file_source`, `detect_source`, `lifecycle_events.IMPORT_SOURCES`,
+`import.source.*` и страница `/import/<источник>` (`seo_pages.IMPORT_SOURCES`).
 До «Загрузить» в базе не появляется ничего: решения копятся в состоянии, а
 `run_import` заводит упражнения, открывает пачку (`import_batches`) и пишет
 тренировки. Всё, что завёл импорт, помечено `import_batch_id` — «Отменить
@@ -332,7 +338,7 @@ Swift поле есть и не `null`, тип совпадает. Так лов
 нас: `db.count_workouts(in_app_only=True)`, условие `db.IMPORTED_WORKOUT_SQL`,
 поле `imported` у тренировки в `/v1`. Пуши о паузе (skip, win_back) считают
 тишину от свежего переноса (`db.last_import_at`,
-`engagement.days_since_activity`): старые даты из Hevy — не «давно не
+`engagement.days_since_activity`): старые даты из Hevy или Lyfta — не «давно не
 тренировался» на следующий день после переезда.
 
 ## Среди атлетов (место в зале)

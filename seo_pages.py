@@ -280,7 +280,7 @@ _EXERCISE_BY_URL = dict(EXERCISES)
 # Упражнение в демо «подход строкой» на главной — по слагу картинок, не по имени.
 _DEMO_SLUG = "barbell_bench_press_medium_grip"
 
-IMPORT_SOURCES = ("hevy", "strong", "csv")
+IMPORT_SOURCES = ("hevy", "strong", "lyfta", "csv")
 TOOLS = ("1rm", "warmup", "rpe", "wilks", "tonnage", "rest-timer", "goal", "strength-percentile", "531", "weekly-volume",
          "protein", "calories")
 # Калькуляторы питания — своей группой на странице калькуляторов.
@@ -316,6 +316,7 @@ _BLOCKS = {
     "telegram": "tg",
     "import:hevy": "imp_hevy",
     "import:strong": "imp_strng",
+    "import:lyfta": "imp_lyft",
     "import:csv": "imp_csv",
     "tools": "tools",
     "tool:1rm": "rm1",
@@ -386,6 +387,7 @@ _KNOWN_BLOCKS = frozenset(_BLOCKS.values()) | {LLMS_BLOCK}
 _ENGINE_BLOCK_ALIASES = {
     "imp_hevy": "imp_hvy",
     "imp_strng": "imp_str",
+    "imp_lyft": "imp_lft",
     "vs_strng": "vs_str",
     "vs_fitbod": "vs_fbod",
     "vs_jefit": "vs_jft",
@@ -1184,6 +1186,7 @@ def _faq_items(lang: str, ids: tuple[str, ...]) -> list[tuple[str, str]]:
     params = _article_params(lang)
     params["hevy_href"] = url_for(Page("import", "hevy"), lang)
     params["strong_href"] = url_for(Page("import", "strong"), lang)
+    params["lyfta_href"] = url_for(Page("import", "lyfta"), lang)
     params["video_href"] = url_for(Page("video-review"), lang)
     params["vs_href"] = url_for(Page("vs", "hevy"), lang)
     return [(t(f"seo.faq.{i}.q"), t(f"seo.faq.{i}.a_html", **params)) for i in ids]
@@ -1787,7 +1790,8 @@ def _render_import(lang: str, page: Page, request) -> str:
     title, description = t(f"seo.import.{src}.title"), t(f"seo.import.{src}.description")
     actions = _cta_buttons(lang, page.block, device_of(request))
     # Hevy и Strong — лендинг переезда: зачем уходить, что получишь, потом та же
-    # инструкция. CSV из таблицы — прежняя страница-инструкция.
+    # инструкция. Lyfta и CSV из таблицы — страница-инструкция (сравнения с
+    # Lyfta по фактам у нас нет — и обещать его на лендинге нечем).
     switch = src in _SWITCH_ROWS
     if switch:
         head = feature_head(t("seo.switch.eyebrow", app=t(f"seo.vs.{src}.name")), t(f"seo.import.{src}.h1"),

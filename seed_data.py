@@ -367,6 +367,198 @@ def hevy_catalog_identity(name: str) -> "str | None":
     return _HEVY_ALIASES_BY_FOLD.get((name or "").strip().lower())
 
 
+# Стандартные названия Lyfta → идентичность шаблона каталога. Lyfta берёт
+# имена из ExerciseDB: снаряд впереди («Dumbbell Incline Bench Press», «Lever
+# Leg Extension», «Cable Seated Row»), у базовых штанговых снаряд опущен
+# («Bench Press», «Incline Bench Press» — штанга). Правило то же, что у Hevy:
+# только пары, где имя однозначно называет движение, снаряд и позицию шаблона;
+# сомнительное («Squat», «Air Bike», «Lever Seated Row») сюда не попадает и
+# решается резолвером или человеком (needs_choice). Имена, которые и так
+# совпадают с английским именем шаблона («Barbell Full Squat», «Leg Press»),
+# сюда не пишутся — их находит обычный поиск по каталогу. Словарь работает
+# только для файла Lyfta (`import_catalog_identity(..., source="lyfta")`): в
+# чужой таблице короткое «Bench Press» остаётся вопросом человеку. Ключи сравниваются
+# без регистра, дефис равен пробелу (`lyfta_catalog_identity`); каждая цель
+# обязана быть шаблоном каталога — это держит тест.
+LYFTA_CATALOG_ALIASES = {
+    # Грудь
+    "Bench Press": "Жим штанги лёжа",
+    "Incline Bench Press": "Жим штанги на наклонной скамье",
+    "Barbell Incline Bench Press": "Жим штанги на наклонной скамье",
+    "Decline Bench Press": "Жим штанги на наклонной скамье вниз головой",
+    "Barbell Decline Bench Press": "Жим штанги на наклонной скамье вниз головой",
+    "Barbell Wide Bench Press": "Жим штанги лёжа широким хватом",
+    "Dumbbell Incline Bench Press": "Жим гантелей на наклонной скамье",
+    "Dumbbell Decline Bench Press": "Жим гантелей на наклонной скамье вниз головой",
+    "Smith Bench Press": "Жим лёжа в Смите",
+    "Smith Incline Bench Press": "Жим в Смите на наклонной скамье",
+    "Smith Decline Bench Press": "Жим в Смите вниз головой",
+    "Lever Chest Press": "Жим в тренажёре",
+    "Lever Seated Chest Press": "Жим в тренажёре",
+    "Lever Incline Chest Press": "Жим в тренажёре на наклонной скамье",
+    "Lever Decline Chest Press": "Жим в тренажёре вниз головой",
+    "Push Up": "Отжимания от пола",
+    "Chest Dip": "Отжимания на брусьях",
+    "Weighted Chest Dip": "Отжимания на брусьях с весом",
+    "Lever Seated Fly": "Сведение рук в тренажёре «бабочка»",
+    "Lever Pec Deck Fly": "Сведение рук в тренажёре «бабочка»",
+    "Dumbbell Incline Fly": "Разведение гантелей на наклонной скамье",
+    "Dumbbell Decline Fly": "Разведение гантелей лёжа вниз головой",
+    "Cable Cross Over Variation": "Сведение рук в кроссовере",
+    "Cable Low Fly": "Сведение рук в кроссовере снизу вверх",
+    "Barbell Bench Floor Press": "Жим штанги лёжа на полу",
+    # Трицепс
+    "Close Grip Bench Press": "Жим штанги узким хватом лёжа",
+    "Barbell Close Grip Bench Press": "Жим штанги узким хватом лёжа",
+    "Smith Close Grip Bench Press": "Жим узким хватом лёжа в Смите",
+    "Triceps Dip": "Отжимания на брусьях на трицепс",
+    "Bench Dip": "Обратные отжимания от скамьи",
+    "Cable Pushdown": "Разгибание на трицепс на блоке",
+    "Cable Triceps Pushdown": "Разгибание на трицепс на блоке",
+    "Cable Pushdown (With Rope Attachment)": "Разгибание на трицепс на блоке с канатом",
+    "Cable Rope Pushdown": "Разгибание на трицепс на блоке с канатом",
+    "Cable Triceps Pushdown (V Bar)": "Разгибание на трицепс на блоке с V-рукояткой",
+    "Cable Reverse Grip Triceps Pushdown": "Разгибание на трицепс на блоке обратным хватом",
+    "Cable Overhead Triceps Extension": "Разгибание на трицепс из-за головы на блоке",
+    "Cable Rope Overhead Triceps Extension": "Разгибание на трицепс из-за головы на блоке",
+    "Dumbbell Lying Triceps Extension": "Французский жим с гантелями",
+    "Ez Barbell Lying Triceps Extension": "Французский жим",
+    "Dumbbell Kickback": "Разгибание руки с гантелью в наклоне",
+    "Dumbbell Standing Triceps Extension": "Разгибание гантели за головой",
+    "Lever Triceps Extension": "Разгибание на трицепс в тренажёре",
+    "Close Grip Push Up": "Отжимания узким хватом",
+    # Бицепс
+    "Ez Barbell Curl": "Подъём EZ-штанги на бицепс",
+    "Dumbbell Biceps Curl": "Подъём гантелей на бицепс",
+    "Dumbbell Bicep Curl": "Подъём гантелей на бицепс",
+    "Dumbbell Hammer Curl": "Подъём гантелей на бицепс молотом",
+    "Dumbbell Incline Curl": "Подъём гантелей на бицепс на наклонной скамье",
+    "Dumbbell Incline Biceps Curl": "Подъём гантелей на бицепс на наклонной скамье",
+    "Dumbbell Concentration Curl": "Концентрированный подъём на бицепс",
+    "Barbell Preacher Curl": "Подъём на бицепс на скамье Скотта",
+    "Lever Preacher Curl": "Сгибание рук в тренажёре Скотта",
+    "Cable Curl": "Сгибание рук в блоке",
+    "Cable Biceps Curl": "Сгибание рук в блоке",
+    "Cable Hammer Curl (With Rope)": "Сгибание рук на бицепс с канатом в кроссовере",
+    "Barbell Reverse Curl": "Сгибание рук на бицепс обратным хватом",
+    "Dumbbell Zottman Curl": "Сгибания Зоттмана",
+    "Barbell Drag Curl": "Подъём штанги вдоль корпуса",
+    "Dumbbell Seated Curl": "Подъём гантелей на бицепс сидя",
+    # Плечи
+    "Barbell Standing Military Press": "Жим штанги стоя",
+    "Barbell Military Press": "Жим штанги стоя",
+    "Military Press": "Жим штанги стоя",
+    "Barbell Seated Overhead Press": "Жим штанги сидя",
+    "Barbell Seated Military Press": "Жим штанги сидя",
+    "Dumbbell Seated Shoulder Press": "Жим гантелей сидя",
+    "Dumbbell Standing Overhead Press": "Жим гантелей стоя",
+    "Dumbbell Standing Shoulder Press": "Жим гантелей стоя",
+    "Dumbbell Arnold Press": "Жим Арнольда",
+    "Lever Shoulder Press": "Жим в тренажёре на плечи",
+    "Lever Seated Shoulder Press": "Жим в тренажёре на плечи",
+    "Smith Standing Military Press": "Жим в Смите стоя",
+    "Cable One Arm Lateral Raise": "Махи в кроссовере",
+    "Barbell Upright Row": "Тяга штанги к подбородку",
+    "Dumbbell Rear Fly": "Разведение гантелей в наклоне",
+    "Dumbbell Rear Delt Fly": "Разведение гантелей в наклоне",
+    "Lever Seated Reverse Fly": "Обратные разведения в тренажёре",
+    "Lever Reverse Fly": "Обратные разведения в тренажёре",
+    "Cable Rear Delt Row (With Rope)": "Тяга каната на заднюю дельту",
+    "Cable Face Pull": "Тяга к лицу",
+    "Lever Shrug": "Шраги в рычажном тренажёре",
+    # Спина
+    "Pull Up": "Подтягивания",
+    "Chin Up": "Подтягивания обратным хватом",
+    "Weighted Pull Up": "Подтягивания с весом",
+    "Cable Pulldown": "Тяга верхнего блока",
+    "Cable Lat Pulldown": "Тяга верхнего блока",
+    "Cable Bar Lateral Pulldown": "Тяга верхнего блока",
+    "Cable Wide Grip Lat Pulldown": "Тяга верхнего блока",
+    "Cable Underhand Pulldown": "Тяга верхнего блока обратным хватом",
+    "Cable Close Grip Lat Pulldown": "Тяга верхнего блока узким хватом",
+    "Cable Lateral Pulldown With V Bar": "Тяга верхнего блока V-рукояткой",
+    "Cable One Arm Lat Pulldown": "Тяга верхнего блока одной рукой",
+    "Cable Straight Arm Pulldown": "Пулловер на верхнем блоке",
+    "Cable Seated Row": "Тяга нижнего блока",
+    "Cable Low Seated Row": "Тяга нижнего блока",
+    "Cable One Arm Seated Row": "Тяга нижнего блока одной рукой",
+    "Barbell Bent Over Row": "Тяга штанги в наклоне",
+    "Barbell Reverse Grip Bent Over Row": "Тяга штанги в наклоне обратным хватом",
+    "Dumbbell One Arm Bent Over Row": "Тяга гантели в наклоне",
+    "Dumbbell One Arm Row": "Тяга гантели в наклоне",
+    "Dumbbell Bent Over Row": "Тяга двух гантелей в наклоне",
+    "Dumbbell Incline Row": "Тяга гантелей лёжа на наклонной скамье",
+    "Lever T Bar Row": "Тяга Т-грифа",
+    "Smith Bent Over Row": "Тяга в Смите в наклоне",
+    "Deadlift": "Становая тяга",
+    "Barbell Sumo Deadlift": "Становая тяга сумо",
+    "Barbell Romanian Deadlift": "Румынская тяга",
+    "Barbell Stiff Leg Deadlift": "Тяга на прямых ногах",
+    "Dumbbell Stiff Leg Deadlift": "Тяга на прямых ногах с гантелями",
+    "Barbell Rack Pull": "Тяга с плинтов",
+    "Barbell Bent Arm Pullover": "Пулловер со штангой",
+    # Ноги
+    "Barbell Front Squat": "Фронтальный присед",
+    "Smith Squat": "Присед в Смите",
+    "Smith Full Squat": "Присед в Смите",
+    "Sled 45° Leg Press": "Жим ногами",
+    "Sled 45 Leg Press": "Жим ногами",
+    "Sled Hack Squat": "Гак-присед",
+    "Lever Hack Squat": "Гак-присед",
+    "Dumbbell Lunge": "Выпады с гантелями",
+    "Barbell Lunge": "Выпады со штангой",
+    "Dumbbell Step Up": "Зашагивания на платформу",
+    "Barbell Step Up": "Зашагивания на платформу со штангой",
+    "Dumbbell Bulgarian Split Squat": "Болгарские выпады",
+    "Dumbbell Goblet Squat": "Присед с гирей у груди",
+    "Kettlebell Goblet Squat": "Присед с гирей у груди",
+    "Lever Leg Extension": "Разгибание ног в тренажёре",
+    "Lever Lying Leg Curl": "Сгибание ног в тренажёре",
+    "Lever Seated Leg Curl": "Сгибание ног сидя в тренажёре",
+    "Lever Seated Hip Abduction": "Разведение ног в тренажёре",
+    "Lever Seated Hip Adduction": "Сведение ног в тренажёре",
+    "Lever Standing Calf Raise": "Подъём на носки стоя",
+    "Lever Seated Calf Raise": "Подъём на носки сидя",
+    "Barbell Standing Calf Raise": "Подъём на носки со штангой стоя",
+    "Dumbbell Standing Calf Raise": "Подъём на носки с гантелями стоя",
+    "Barbell Good Morning": "Гудморнинг",
+    "Barbell Box Squat": "Присед на ящик со штангой",
+    "Barbell Wide Squat": "Присед с широкой постановкой ног",
+    "Barbell Narrow Stance Squat": "Присед с узкой постановкой ног",
+    "Cable Pull Through": "Тяга каната между ног на блоке",
+    "Cable Kickback": "Отведение ноги в кроссовере",
+    # Пресс
+    "Crunch Floor": "Скручивания",
+    "Cable Kneeling Crunch": "Скручивания в блоке",
+    "Lying Leg Raise Flat Bench": "Подъём ног лёжа",
+    "Front Plank": "Планка",
+    "Wheel Rollerout": "Колесо для пресса",
+    "Lever Seated Crunch": "Пресс в тренажёре",
+}
+
+
+def _fold_lyfta(name: str) -> str:
+    return " ".join((name or "").replace("-", " ").lower().split())
+
+
+_LYFTA_ALIASES_BY_FOLD = {_fold_lyfta(name): target for name, target in LYFTA_CATALOG_ALIASES.items()}
+
+
+def lyfta_catalog_identity(name: str) -> "str | None":
+    """Идентичность шаблона каталога для стандартного названия Lyfta или None
+    («Lever Leg Extension» → «Разгибание ног в тренажёре»)."""
+    return _LYFTA_ALIASES_BY_FOLD.get(_fold_lyfta(name))
+
+
+def import_catalog_identity(name: str, source: "str | None" = None) -> "str | None":
+    """Идентичность шаблона каталога по стандартному имени чужого трекера или
+    None. Словарь Hevy — всегда (его имена со снарядом в скобках ни с чем не
+    спутать), словарь Lyfta — только для файла Lyfta (`source="lyfta"`): там
+    «Bench Press» без снаряда — штанга, а в своей таблице атлета то же
+    «Bench Press» может значить и гантели, и решает человек (needs_choice)."""
+    return hevy_catalog_identity(name) or (lyfta_catalog_identity(name) if source == "lyfta" else None)
+
+
 EXERCISE_TEMPLATES = [
     # ---------- Грудь ----------
     ("Грудь", "Жим штанги лёжа"),

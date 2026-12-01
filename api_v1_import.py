@@ -399,7 +399,7 @@ async def preview_csv(request: Request) -> JSONResponse:
 
     all_names = [entry["name"] for w in workouts for entry in w["entries"]]
     matches = await match_exercise_names(
-        user_id, all_names, use_model=await _use_model(request, user_id),
+        user_id, all_names, use_model=await _use_model(request, user_id), source=stats["source"],
     )
     decisions = bot_csv_import.default_decisions(matches)
     ready = await bot_csv_import.drop_unweighted_sets(user_id, workouts, decisions, stats)
@@ -452,7 +452,7 @@ async def preview_csv(request: Request) -> JSONResponse:
             # веса, битая строка) — с примерами, на языке атлета.
             "skipped": bot_csv_import.skipped_report(stats),
             "warnings": bot_csv_import.warnings_for(stats),
-            # Как прочитан вес: source — "strong" | "hevy" | "other";
+            # Как прочитан вес: source — "strong" | "hevy" | "lyfta" | "other";
             # file_unit_detected — что сказал заголовок ("kg"/"lb"/null);
             # file_unit — единица, которой файл прочитан (выбор человека,
             # иначе заголовок, иначе единица аккаунта); account_unit — в чём
@@ -510,7 +510,7 @@ async def _do_import_csv(request: Request, user_id: int) -> JSONResponse:
     all_names = [entry["name"] for w in workouts for entry in w["entries"]]
     # Тот же резолв, что показал предпросмотр, и выбор человека поверх него.
     matches = await match_exercise_names(
-        user_id, all_names, use_model=await _use_model(request, user_id),
+        user_id, all_names, use_model=await _use_model(request, user_id), source=stats["source"],
     )
     decisions = _decisions_by_choice(matches, mapping, create_missing)
     if not create_missing:

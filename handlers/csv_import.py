@@ -146,7 +146,8 @@ SYNONYMS = {
     # «Тренировка» — русский заголовок шаблона дневника с сайта (seo_template.py).
     "title": {"title", "workout name", "workout_name", "тренировка"},
     "end": {"end_time", "finished_at"},
-    # Длительность сессии у Strong («1h 5m»): конец тренировки = начало + она.
+    # Длительность сессии у Strong («1h 5m») и Lyfta («00:03:31»): конец
+    # тренировки = начало + она.
     "workout_duration": {"duration"},
     # Кардио и упражнения на время: строки с дистанцией или секундами без
     # веса и повторов пропускаем, но называем в отчёте (а не теряем молча).
@@ -158,7 +159,8 @@ SYNONYMS = {
     # (full_export.py, workouts.csv): свой файл читается обратно без маппинга.
     "exercise_note": {"exercise_notes", "notes", "exercise_note", "заметка", "заметки"},
     "workout_note": {"description", "workout notes", "workout_note"},
-    "superset": {"superset_id"},
+    # «Superset id» — та же колонка у Lyfta.
+    "superset": {"superset_id", "superset id"},
 }
 # Заголовки шаблона дневника с сайта (seo_template.py) на всех языках продукта:
 # испанец скачал шаблон с «Fecha · Ejercicio · Peso (kg)» — файл читается без
@@ -208,6 +210,11 @@ def _auto_detect(headers: list[str]) -> dict[str, int]:
             if h in names:
                 mapping[field] = idx
                 break
+    # «Time» у Lyfta — секунды подхода на время (планка), «00:01:00». В общий
+    # словарь синоним не идёт: в чужой таблице «Time» — скорее время суток, и
+    # оно превратило бы обычные подходы в «на время». Только в файле Lyfta.
+    if "seconds" not in mapping and set(lowered) >= _LYFTA_HEADERS and "time" in lowered:
+        mapping["seconds"] = lowered.index("time")
     return mapping
 
 
@@ -621,13 +628,22 @@ def _file_weight_unit(headers: list[str], mapping: dict[str, int]) -> Optional[s
     return None
 
 
+# Фирменные заголовки экспорта Lyfta: «Title, Date, Duration, Exercise,
+# Superset id, Weight, Reps, Distance, Time, Set Type». По отдельности они
+# общие, вместе — только у Lyfta (у Hevy те же поля с подчёркиванием).
+_LYFTA_HEADERS = frozenset({"title", "superset id", "set type"})
+
+
 def _file_source(headers: list[str], has_header: bool) -> str:
-    """Откуда файл: "strong", "hevy" или "other" — по фирменным заголовкам."""
+    """Откуда файл: "strong", "hevy", "lyfta" или "other" — по фирменным
+    заголовкам."""
     if not has_header:
         return "other"
     names = {_normalize_header(h) for h in headers}
     if "exercise name" in names and "set order" in names:
         return "strong"
+    if names >= _LYFTA_HEADERS:
+        return "lyfta"
     if "exercise_title" in names or ("start_time" in names and "set_type" in names):
         return "hevy"
     return "other"
@@ -681,6 +697,15 @@ def _number_or_zero(text: str) -> float:
         return 0.0
 
 
+def _seconds_or_zero(text: str) -> float:
+    """Секунды подхода на время: число (Hevy duration_seconds) или часы
+    «00:01:00» (Time у Lyfta). Не разобралось — 0."""
+    if _number_or_zero(text) > 0:
+        return _number_or_zero(text)
+    duration = _parse_duration(text) if ":" in text else None
+    return duration.total_seconds() if duration is not None else 0.0
+
+
 def _row_skip_reason(row: list[str], mapping: dict[str, int]) -> Optional[str]:
     """Почему строку не превращать в подход — или None, если она подход.
 
@@ -708,7 +733,7 @@ def _row_skip_reason(row: list[str], mapping: dict[str, int]) -> Optional[str]:
         return None
     if _number_or_zero(_cell(row, mapping, "distance")) > 0:
         return "cardio"
-    if _number_or_zero(_cell(row, mapping, "seconds")) > 0:
+    if _seconds_or_zero(_cell(row, mapping, "seconds")) > 0:
         return "duration_only"
     if weight == 0:
         return "unparsed"
@@ -719,8 +744,10 @@ def _row_skip_reason(row: list[str], mapping: dict[str, int]) -> Optional[str]:
 # Раньше любая буква валила весь файл на «не понял номер подхода».
 _WARMUP_SET_MARKS = {"W"}
 _UNNUMBERED_SET_MARKS = {"D", "F"}
-# set_type у Hevy.
-_WARMUP_SET_TYPES = {"warmup", "warm-up", "warm up"}
+# set_type у Hevy (warmup) и Set Type у Lyfta (WARMUP_SET). Остальные типы —
+# normal/dropset/failure у Hevy, NORMAL_SET/DROP_SET/FAILURE_SET у Lyfta —
+# обычные рабочие подходы.
+_WARMUP_SET_TYPES = {"warmup", "warm-up", "warm up", "warmup_set"}
 
 # Причины пропуска строк — одни и те же коды в отчёте бота и в поле
 # `skipped` у REST (см. api_v1_import). bad_line — строка, которую не
@@ -766,7 +793,8 @@ def _cell(row: list[str], mapping: dict[str, int], field: str) -> str:
 
 
 def _is_warmup(row: list[str], mapping: dict[str, int]) -> bool:
-    """Разминочный подход (Strong «W» в Set Order, Hevy set_type=warmup).
+    """Разминочный подход (Strong «W» в Set Order, Hevy set_type=warmup,
+    Lyfta Set Type=WARMUP_SET).
 
     Пропускаем, а не пишем: разминка с пустым грифом в истории портила бы
     средний вес, тоннаж и «последний раз» упражнения, а у нас самих разминка
@@ -807,15 +835,25 @@ def _row_time(text: str) -> Optional[dt.time]:
 
 
 _DURATION_PART_RE = re.compile(r"(\d+)\s*([hms])", re.IGNORECASE)
+# Часы через двоеточие: «00:03:31» (Lyfta) или «03:31» — минуты и секунды.
+_DURATION_CLOCK_RE = re.compile(r"^(?:(\d+):)?(\d{1,2}):(\d{2})$")
 
 
 def _parse_duration(text: str) -> Optional[dt.timedelta]:
-    """Длительность сессии Strong: «1h 5m», «45m», «3600» (секунды)."""
+    """Длительность сессии: «1h 5m», «45m» (Strong), «00:03:31» / «03:31»
+    (Lyfta), «3600» (секунды)."""
     text = text.strip().lower()
     if not text:
         return None
     if text.isdigit():
         return dt.timedelta(seconds=int(text))
+    clock = _DURATION_CLOCK_RE.match(text)
+    if clock:
+        hours, minutes, seconds = int(clock.group(1) or 0), int(clock.group(2)), int(clock.group(3))
+        if minutes >= 60 or seconds >= 60:
+            return None
+        total = hours * 3600 + minutes * 60 + seconds
+        return dt.timedelta(seconds=total) if total else None
     total = 0
     for value, unit in _DURATION_PART_RE.findall(text):
         total += int(value) * {"h": 3600, "m": 60, "s": 1}[unit.lower()]
@@ -826,7 +864,7 @@ def _session_bounds(
     row: list[str], mapping: dict[str, int], date_val: dt.date, month_first: bool
 ) -> tuple[Optional[dt.datetime], Optional[dt.datetime]]:
     """(начало, конец) сессии по местным часам атлета — из времени в ячейке
-    даты, колонки end_time (Hevy) или длительности (Strong). Нет времени —
+    даты, колонки end_time (Hevy) или длительности (Strong, Lyfta). Нет времени —
     (None, None)."""
     start_time = _row_time(_cell(row, mapping, "date"))
     if start_time is None:
@@ -1226,6 +1264,7 @@ def _pick_template(name: str, groups, rows, texts_of) -> Optional[object]:
 
 async def match_exercise_names(
     user_id: int, names: list[str], *, use_model: bool = False, charge: bool = True,
+    source: Optional[str] = None,
 ) -> dict[str, NameMatch]:
     """Единственный резолв имён импорта — бот, /v1/import/csv (предпросмотр и
     коммит) и заметки идут через него, поэтому показанное и записанное
@@ -1244,6 +1283,9 @@ async def match_exercise_names(
     модель, какое это движение каталога (refine_with_model): с той же
     проверкой идентичности. Платный шаг: зовёт его только вызывающий, у
     которого на это есть согласие человека.
+
+    source — откуда файл (_file_source): у файла Lyfta к словарю стандартных
+    имён Hevy добавляется словарь Lyfta (seed_data.import_catalog_identity).
     """
     unique = list(dict.fromkeys(n for n in names if n))
     exact, rest = await resolve_exercise_names_exact(user_id, unique)
@@ -1262,12 +1304,13 @@ async def match_exercise_names(
     own_texts = {r["id"]: _name_texts(r) for r in own}
     identity_owner = await _identity_owners(user_id)
     exact_templates = await db.find_global_templates_by_names(remaining)
-    # Стандартные названия Hevy, которые каталог называет иначе («Lat
-    # Pulldown (Cable)» → «Тяга верхнего блока»), — словарём, раньше модели:
-    # бесплатно и одинаково при каждом импорте (seed_data.HEVY_CATALOG_ALIASES).
+    # Стандартные названия Hevy и Lyfta, которые каталог называет иначе («Lat
+    # Pulldown (Cable)», «Cable Seated Row» → «Тяга верхнего блока»/«Тяга
+    # нижнего блока»), — словарём, раньше модели: бесплатно и одинаково при
+    # каждом импорте (seed_data.HEVY_CATALOG_ALIASES, LYFTA_CATALOG_ALIASES).
     alias_targets = {
         n: t for n in remaining
-        if n not in exact_templates and (t := seed_data.hevy_catalog_identity(n))
+        if n not in exact_templates and (t := seed_data.import_catalog_identity(n, source))
     }
     if alias_targets:
         alias_rows = await db.find_global_templates_by_names(list(set(alias_targets.values())))
@@ -1820,11 +1863,12 @@ async def _write_session(
 
 
 def detect_source(stats: dict) -> str:
-    """Источник пачки импорта для списка «что загружал»: hevy/strong/csv/notes."""
+    """Источник пачки импорта для списка «что загружал»:
+    hevy/strong/lyfta/csv/notes."""
     source = stats.get("source") or "other"
     if stats.get("from_notes"):
         return "notes"
-    return source if source in ("hevy", "strong") else "csv"
+    return source if source in ("hevy", "strong", "lyfta") else "csv"
 
 
 async def run_import(
@@ -1969,7 +2013,7 @@ async def _finish_mapping(event, state: FSMContext) -> None:
 
     user_id = event.from_user.id
     all_names = [entry["name"] for w in workouts for entry in w["entries"]]
-    matches = await match_exercise_names(user_id, all_names)
+    matches = await match_exercise_names(user_id, all_names, source=stats.get("source"))
     plain = [n for n, m in matches.items() if m.via == "new"]
     if plain and ai_trainer.is_configured():
         # Совпадение через модель — сетевой вызов, секунды: без знака, что
