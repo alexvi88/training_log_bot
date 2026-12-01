@@ -27,6 +27,7 @@ import db
 import exercise_descriptions
 import exercise_media
 import exercise_photos
+import exercise_start_weights
 import formatting
 import i18n
 import lifecycle_events
@@ -297,6 +298,9 @@ async def authed_user_id(request: Request) -> int:
         # `in` у sqlite3.Row ищет по значениям, а не по именам колонок.
         user["rest_default_seconds"] if user is not None and "rest_default_seconds" in user.keys() else None  # noqa: SIM118
     )
+    # Единица и пол — для веса «для старта» (`start_weight`) в каждом объекте
+    # упражнения, тем же «один раз на обработчик».
+    exercise_start_weights.set_request_profile(user)
     return user_id
 
 
@@ -520,6 +524,11 @@ def exercise_json(row) -> dict[str, Any]:
         # спрашивает только повторы, вес 0. Подход с весом ≠ 0 сервер отвергает
         # 400 `weight_on_bodyweight_exercise` (reject_weight_on_reps_only).
         "reps_only": seed_data.exercise_is_reps_only(row),
+        # Вес «для старта» у упражнения без истории (exercise_start_weights):
+        # по идентичности каталога, полу и единице атлета; null — своё
+        # упражнение вне каталога или веса нет по смыслу. Живой трекер
+        # приложения берёт его раньше угадывания по имени (StartingBasis).
+        "start_weight": exercise_start_weights.for_request(row),
         "description": row["description"],
         # Есть ли что показать на карточке — своё описание или встроенное из
         # каталога. Та же проверка, что ставит «📝 » у кнопки упражнения в

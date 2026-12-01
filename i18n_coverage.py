@@ -770,6 +770,11 @@ NEVER_LOCALIZED: dict[str, str] = {
         "seed_data.localized_exercise_name, каждое имя сверено с EXERCISE_TEMPLATES "
         "тестом tests/test_exercise_alternatives.py"
     ),
+    "exercise_start_weights.py": (
+        "вес «для старта» по каталогу — только числа; кириллица — русская "
+        "идентичность шаблонов (ключи таблицы), на экран не попадает; каждое "
+        "имя сверено с EXERCISE_TEMPLATES тестом tests/test_exercise_start_weights.py"
+    ),
     "exercise_muscles.py": (
         "кириллица здесь — русская идентичность шаблонов каталога (ключи схемы "
         "мышц), а не текст для показа; каждое имя сверено с EXERCISE_TEMPLATES "
