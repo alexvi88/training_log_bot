@@ -1444,12 +1444,12 @@ PROGRAM_BY_KEY = {p["key"]: p for p in WORKOUT_PROGRAMS}
 # программа каталога без строки здесь и без файла валит
 # tests/test_program_covers.py.
 PROGRAM_COVER_SLUGS: dict[str, str] = {
-    "fullbody2": "full_body_2",
-    "fullbody3": "full_body_3",
-    "strength5x5": "strength_5x5",
-    "upperlower": "upper_lower",
-    "ppl": "ppl",
-    "split3": "split_3",
+    "fullbody2": "full_body_2_v2",
+    "fullbody3": "full_body_3_v2",
+    "strength5x5": "strength_5x5_v2",
+    "upperlower": "upper_lower_v2",
+    "ppl": "ppl_v2",
+    "split3": "split_3_v2",
     "glutes3": "glutes_legs",
 }
 PROGRAM_COVER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "media", "programs")

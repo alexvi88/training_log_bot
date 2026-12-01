@@ -42,7 +42,7 @@ def test_every_catalog_program_has_a_cover_file_and_thumb():
 
 
 def test_cover_url_format():
-    assert seed_data.program_cover_url("ppl") == "/media/programs/ppl_cover.jpg"
+    assert seed_data.program_cover_url("ppl") == "/media/programs/ppl_v2_cover.jpg"
     assert seed_data.program_cover_url("glutes3", thumb=True) == "/media/programs/thumbs/glutes_legs_cover.jpg"
     assert seed_data.program_cover_url("no_such_program") is None
     assert seed_data.program_cover_url("no_such_program", thumb=True) is None
@@ -84,7 +84,7 @@ def test_site_program_page_shows_cover_with_localized_alt(lang):
     page = seo_pages.Page("program", "ppl")
     html = seo_pages._render_program(lang, page, None)
     assert "class=program-hero" in html
-    assert "/site/programs/ppl-720.webp" in html and "image/avif" in html
+    assert "/site/programs/ppl_v2-720.webp" in html and "image/avif" in html
     name = seo_pages._strip_emoji(seed_data.localized_program_name("ppl", lang))
     scene = i18n.t_in(lang, "seo.program.ppl.cover_scene")
     alt = i18n.t_in(lang, "seo.program.cover_alt", scene=scene, name=name)
