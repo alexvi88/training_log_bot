@@ -193,12 +193,57 @@ async def test_mon_wed_fri_monday_gets_no_skip_3_but_a_real_skip_does(fresh_db, 
     assert decision is not None and decision.category == push_texts.SKIP_3
 
 
-async def test_newbie_with_few_workouts_gets_first_jab_on_day_five(fresh_db, user_id):
+async def test_newbie_with_few_workouts_gets_support_not_a_jab_on_day_five(fresh_db, user_id):
+    """Пятый день у новичка — не подколка skip_5, а поддержка (TONE_OF_VOICE:
+    новичкам только поддержка)."""
     for day in (MON, _day(0, 2)):
         await _finished(fresh_db, user_id, day)
     assert await engagement.build_daily_push(user_id, _day(0, 6)) is None  # 3 целых пустых дня
     decision = await engagement.build_daily_push(user_id, _day(1, 1))  # 5 целых пустых дней
+    assert decision is not None and decision.category == push_texts.SKIP_5_NEWBIE
+    assert decision.text in push_texts.TEXTS[push_texts.SKIP_5_NEWBIE]
+
+
+async def test_regular_still_gets_skip_5(fresh_db, user_id):
+    for week in range(2):
+        for weekday in (0, 2, 4):
+            await _finished(fresh_db, user_id, _day(week, weekday))
+    # Последняя — пятница; пять целых пустых дней — к вечеру четверга.
+    decision = await engagement.build_daily_push(user_id, _day(2, 3))
     assert decision is not None and decision.category == push_texts.SKIP_5
+
+
+async def test_one_workout_gets_second_workout_push_on_day_two_once(fresh_db, user_id):
+    await _finished(fresh_db, user_id, MON)
+    assert await engagement.build_daily_push(user_id, _day(0, 1)) is None  # назавтра — рано
+    decision = await engagement.build_daily_push(user_id, _day(0, 2))
+    assert decision is not None and decision.category == push_texts.SECOND_WORKOUT
+    assert decision.text == "ПРИВЕТ АТЛЕТ! Первая есть. Вторая закрепляет — жду тебя сегодня."
+    assert engagement.PUSH_CTA_BY_CATEGORY[push_texts.SECOND_WORKOUT] == "push.cta.second_workout"
+    await fresh_db.record_push(user_id, decision.category, decision.text, _day(0, 2).isoformat())
+    # Один раз: на третий день (запасной) уже не повторяем.
+    decision = await engagement.build_daily_push(user_id, _day(0, 3))
+    assert decision is None or decision.category != push_texts.SECOND_WORKOUT
+
+
+async def test_second_workout_push_falls_back_to_day_three(fresh_db, user_id):
+    await _finished(fresh_db, user_id, MON)
+    decision = await engagement.build_daily_push(user_id, _day(0, 3))
+    assert decision is not None and decision.category == push_texts.SECOND_WORKOUT
+    assert await engagement.build_daily_push(user_id, _day(0, 4)) is None or (
+        (await engagement.build_daily_push(user_id, _day(0, 4))).category != push_texts.SECOND_WORKOUT
+    )
+
+
+def test_newbie_nudge_in_telegram_says_nothing_about_accounts_or_the_app():
+    """Новичок без тренировок читает это в Telegram: «зарегистрировался»,
+    «аккаунт», «приложение» — не про него."""
+    banned = ("зарегистр", "регистрац", "аккаунт", "приложени")
+    for text in push_texts.TEXTS_BY_LANG["ru"][push_texts.NEWBIE_NUDGE]:
+        assert not any(word in text.lower() for word in banned), text
+    banned_en = ("sign", "account", " app")
+    for text in push_texts.TEXTS_BY_LANG["en"][push_texts.NEWBIE_NUDGE]:
+        assert not any(word in text.lower() for word in banned_en), text
 
 
 # ---------- «самый продуктивный день» — только при явной привычке ----------

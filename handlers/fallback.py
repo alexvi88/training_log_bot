@@ -199,6 +199,23 @@ async def fb_ask_coach(callback: CallbackQuery, state: FSMContext) -> None:
         await ai_photo_question(wrapper, state)
 
 
+# Приветствия на языках бота — целым сообщением, без хвоста: «привет, составь
+# программу» — уже вопрос, а не приветствие.
+_GREETINGS = frozenset({
+    "привет", "приветик", "приветствую", "здравствуй", "здравствуйте", "здарова",
+    "хай", "хей", "ку", "салют", "добрый день", "добрый вечер", "доброе утро", "доброй ночи",
+    "hi", "hello", "hey", "hiya", "yo", "good morning", "good evening", "good afternoon",
+    "hola", "buenas", "olá", "ola", "oi", "bom dia", "boa tarde", "boa noite",
+    "hallo", "servus", "moin", "guten tag", "salut", "bonjour", "bonsoir", "coucou",
+    "merhaba", "selam", "selamlar",
+})
+_GREETING_STRIP = " \t\n!?.,…)(:;-—👋🙂😊😀✌️🤝💪"
+
+
+def _is_greeting(text: str) -> bool:
+    return text.lower().replace("ё", "е").strip(_GREETING_STRIP) in _GREETINGS
+
+
 @router.message()
 async def unhandled_text(message: Message, state: FSMContext) -> None:
     if message.content_type not in _HUMAN_CONTENT:
@@ -207,6 +224,16 @@ async def unhandled_text(message: Message, state: FSMContext) -> None:
         await _offer_ask_coach(message, state)
         return
     text = (message.text or "").strip() if message.content_type == ContentType.TEXT else ""
+    if _is_greeting(text) and await db.count_workouts(message.from_user.id) == 0:
+        # «Привет» новичка из каталога ботов — первое, что он пишет. «Не понял
+        # 🤔» на приветствие — худшее начало; отвечаем, что умеем, и двумя
+        # первыми шагами.
+        kb = InlineKeyboardMarkup(inline_keyboard=[
+            [InlineKeyboardButton(text=i18n.t("btn.start_workout"), callback_data="menu:start_workout")],
+            [InlineKeyboardButton(text=i18n.t("btn.build_program_short"), callback_data="ai:buildprog")],
+        ])
+        await message.reply(i18n.t("fallback.greeting"), reply_markup=kb)
+        return
     if text and not text.startswith("/"):
         from handlers.workout import _looks_like_a_set
 

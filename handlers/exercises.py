@@ -51,7 +51,7 @@ async def _groups_payload(user_id: int):
     b.button(text=i18n.t("btn.all_templates"), callback_data="exm:grp:all")
     b.adjust(2)
     b.row(InlineKeyboardButton(text=i18n.t("exercises.btn.new_group"), callback_data="exm:newgroup"))
-    b.row(InlineKeyboardButton(text=i18n.t("btn.back"), callback_data="exm:back"))
+    b.row(InlineKeyboardButton(text=i18n.t("btn.home_menu"), callback_data="exm:back"))
     text = i18n.t("exercises.groups.intro")
     return text, b.as_markup()
 

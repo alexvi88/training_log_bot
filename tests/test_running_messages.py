@@ -197,3 +197,43 @@ async def test_handle_question_shows_a_topic_relevant_placeholder_first(fresh_db
 
     first_call_text = message.answer.await_args_list[0].args[0]
     assert first_call_text in running_texts.POOLS[running_texts.NUTRITION]
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_build_program_seed_is_not_a_sleep_question(lang):
+    """Регрессия: стем «сна» по префиксу ловил «Сначала…» в затравке
+    «Составь программу», и сборка программы крутила «разбираюсь, как недосып
+    бьёт по силе». Короткие стемы — только целым словом."""
+    import i18n
+
+    seed = i18n.t_in(lang, "ai.screen.build_program_seed")
+    assert running_texts.classify(seed) != running_texts.SLEEP
+    assert running_texts.classify(seed) == running_texts.PROGRAM
+
+
+def test_short_stems_match_whole_words_only():
+    assert running_texts.classify("Сначала покажи историю") != running_texts.SLEEP
+    assert running_texts.classify("Мало сна последнюю неделю") == running_texts.SLEEP
+    assert running_texts.classify("I know my numbers") != running_texts.TODAY
+
+
+@pytest.mark.parametrize("seed_fn, scenario, topic", [
+    (ai_trainer._build_program_seed, "program", running_texts.PROGRAM),
+    (ai_trainer._build_workout_seed, None, running_texts.TODAY),
+])
+async def test_build_scenarios_pick_their_running_text_by_scenario(
+    fresh_db, user_id, monkeypatch, seed_fn, scenario, topic,
+):
+    """«Составь программу» и «Собери тренировку» — тема известна заранее, по
+    служебной затравке её не угадываем (было: сон и боль)."""
+    monkeypatch.setattr(ai_trainer.ai_trainer, "ask", AsyncMock(return_value="готово"))
+    state = await _make_state(user_id)
+    await state.set_state("AITrainerFlow:chatting")
+    message = _make_chat_message(user_id, "screen")
+    seed = seed_fn()
+
+    await ai_trainer._handle_question(
+        message, state, seed, history_question=seed, user_id=user_id, scenario=scenario,
+    )
+
+    assert message.answer.await_args_list[0].args[0] in running_texts.POOLS[topic]

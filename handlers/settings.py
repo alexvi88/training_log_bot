@@ -63,17 +63,10 @@ async def show_settings(
             else None
         ),
     )
-    # Заголовки блоков говорят самим текстом экрана — жирной строкой перед
-    # каждой группой кнопок, в том же порядке, в каком идут кнопки ниже (см.
-    # keyboards.settings_keyboard): «Профиль» → единицы/пояс/язык/формула,
-    # «Как разговариваю» → пять тумблеров, «Данные» → профиль тренера,
-    # экспорт/импорт/MCP/отзыв.
-    text = (
-        f"{i18n.t('settings.screen.title')}\n\n"
-        f"<b>{i18n.t('settings.screen.section.profile')}</b>\n"
-        f"<b>{i18n.t('settings.screen.section.voice')}</b>\n"
-        f"<b>{i18n.t('settings.screen.section.data')}</b>"
-    )
+    # Одна строка без заголовков блоков: три жирных заголовка подряд без
+    # единой строки под ними читались как пустые разделы, а сами кнопки и так
+    # подписаны тем, что меняют.
+    text = i18n.t("settings.screen.title")
     await ui.safe_edit(callback, text, reply_markup=kb, parse_mode="HTML")
     if alert:
         await callback.answer(alert, show_alert=show_alert)

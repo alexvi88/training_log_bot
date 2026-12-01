@@ -65,7 +65,14 @@ async def send_year(
         # После импорта молчим: привезли только прошлые годы — звать
         # «запиши первую» под итогом переноса было бы странно.
         if not quiet_if_empty:
-            await bot.send_message(chat_id, i18n.t("year.bot.empty", year=year))
+            # Пустой год — не тупик: кнопка сразу в тренировку, с которой итог
+            # и начнётся.
+            await bot.send_message(
+                chat_id, i18n.t("year.bot.empty", year=year),
+                reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+                    InlineKeyboardButton(text=i18n.t("btn.start_workout"), callback_data="menu:start_workout"),
+                ]]),
+            )
         return None
     files = [
         BufferedInputFile(png, filename=f"year_{year}_{index + 1}.png") for index, png in enumerate(pngs)

@@ -216,17 +216,17 @@ async def test_charts_render_correctly_from_concurrent_threads():
     assert all(len(png) > 1000 for png in pngs)
 
 
-async def test_onboarding_teaches_the_set_format_and_the_ai_trainer(fresh_db, user_id):
+async def test_onboarding_teaches_the_set_format_and_the_first_step(fresh_db, user_id):
     """Первый экран учит ровно одному, чего человек не угадает сам, — формату
-    строки подхода, — и называет AI-тренера: программу под себя и разбор своей
-    истории иначе находят случайно или никогда."""
+    строки подхода, — и называет первый шаг: готовая программа или своя по
+    цели (кнопки обоих — в меню новичка)."""
     from handlers import workout
 
     text, _png = await workout._menu_view(user_id)
 
     assert "100 8" in text
-    assert "AI-тренер" in text
-    assert "программу" in text
+    assert "готовую программу" in text
+    assert "цель" in text
 
 
 async def test_onboarding_fits_on_one_screen(fresh_db, user_id):

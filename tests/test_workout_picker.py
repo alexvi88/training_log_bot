@@ -309,15 +309,88 @@ async def test_create_from_query_uses_typed_name(fresh_db, user_id):
 
 async def test_set_typed_in_picker_is_not_searched(fresh_db, user_id):
     """«100 8» из приветственной инструкции: раньше уходило в поиск и возвращало
-    «ничего не нашлось» — первое же действие новичка упиралось в ошибку."""
+    «ничего не нашлось» — первое же действие новичка упиралось в ошибку. Теперь
+    подход паркуется и пишется сразу после выбора упражнения."""
     state = await _make_state(user_id)
     message = _make_message(user_id, "100 8")
 
     await workout.pick_exercise_search(message, state)
 
     message.reply.assert_awaited()
-    assert "выбери упражнение" in message.reply.await_args.args[0]
-    assert (await state.get_data()).get("pick_query") is None
+    assert message.reply.await_args.args[0] == "Запишу 100×8 — в какое упражнение?"
+    data = await state.get_data()
+    assert data.get("pick_query") is None
+    assert data["pending_set_input"] == "100 8"
+
+
+@pytest.mark.parametrize("text, expected", [
+    ("жим лёжа 100 8", ("жим лёжа", "100 8")),
+    ("Присед 100x5x3", ("Присед", "100x5x3")),
+    ("жим лёжа 100 8 3", ("жим лёжа", "100 8 3")),
+    ("подтягивания 10", None),  # голые повторы — может быть частью названия
+    ("жим лёжа", None),
+    ("100 8", None),  # без названия — это просто подход
+])
+def test_split_trailing_set(text, expected):
+    assert workout._split_trailing_set(text) == expected
+
+
+def test_set_preview_reads_back_what_was_typed():
+    assert workout._set_preview("100 8") == "100×8"
+    assert workout._set_preview("100x8x3") == "100×8 ×3"
+    assert workout._set_preview("62.5 10") == "62.5×10"
+
+
+async def test_name_with_a_trailing_set_searches_by_name_and_keeps_the_set(fresh_db, user_id, monkeypatch):
+    """«жим лёжа 100 8» — поиск по названию, а не по всей строке: раньше выдача
+    была пустой и предлагала завести упражнение «жим лёжа 100 8»."""
+    captured = {}
+
+    async def fake_refresh_live(bot, state, user, workout_id, hint, kb):
+        captured["hint"], captured["kb"] = hint, kb
+
+    monkeypatch.setattr(workout, "_refresh_live", fake_refresh_live)
+    state = await _make_state(user_id)
+    message = _make_message(user_id, "жим лёжа 100 8")
+
+    await workout.pick_exercise_search(message, state)
+
+    data = await state.get_data()
+    assert data["pick_query"] == "жим лёжа"
+    assert data["pending_set_input"] == "100 8"
+    assert captured["hint"] == "Нашёл «жим лёжа» — выбери, и запишу 100×8 сразу."
+    labels = [b.text for row in captured["kb"].inline_keyboard for b in row]
+    assert not any("100 8" in label for label in labels), labels
+
+
+async def test_parked_set_is_logged_right_after_the_pick(fresh_db, user_id):
+    db = fresh_db
+    template_id = await _template_id(db, "Спина", "Тяга гантели в наклоне")
+    workout_id = await db.create_workout(user_id)
+    state = await _make_state(
+        user_id, open_exercises=[], open_blocks={}, active_exercise_id=None, pending_set_input="20 10",
+    )
+    await state.update_data(workout_id=workout_id)
+    await state.set_state(WorkoutFlow.creating_exercise_name)
+    callback = _make_template_callback(user_id, f"pick:tpladd:{template_id}")
+
+    await workout.pick_template_add(callback, state)
+
+    data = await state.get_data()
+    assert data.get("pending_set_input") is None
+    cur = await db.conn().execute(
+        "SELECT weight, reps FROM sets WHERE exercise_id = ?", (data["active_exercise_id"],)
+    )
+    assert [(r["weight"], r["reps"]) for r in await cur.fetchall()] == [(20, 10)]
+
+
+async def test_leaving_the_picker_drops_the_parked_set(fresh_db, user_id, monkeypatch):
+    monkeypatch.setattr(workout, "_back_after_cancel", AsyncMock())
+    workout_id = await fresh_db.create_workout(user_id)
+    state = await _make_state(user_id, pending_set_input="100 8")
+    await state.update_data(workout_id=workout_id)
+    await workout.pick_cancel(_make_callback(user_id, "pick:cancel"), state)
+    assert (await state.get_data()).get("pending_set_input") is None
 
 
 async def test_pick_page_advances_to_second_page_and_keeps_remainder(fresh_db, user_id):

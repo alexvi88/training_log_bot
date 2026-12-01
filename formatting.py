@@ -737,7 +737,9 @@ def _block_record_text(
     return None
 
 
-def format_block_e1rm(block: ExerciseBlockView, unit: str, show_extra: bool = True) -> str | None:
+def format_block_e1rm(
+    block: ExerciseBlockView, unit: str, show_extra: bool = True, explain: bool = False,
+) -> str | None:
     """Строка e1RM блока — «↳ e1RM 32кг (+1.6кг к 5 окт)» / «(+1.6kg vs Oct 5)»,
     а при той же цифре — «↳ e1RM 30.4кг · как 5 окт» / «· same as Oct 5»: «→0кг»
     ничего не говорило, а английское «vs» стояло посреди русской строки. Как в
@@ -768,6 +770,11 @@ def format_block_e1rm(block: ExerciseBlockView, unit: str, show_extra: bool = Tr
         or prev_holds_the_record
         or block.prev_top_e1rm <= 0
     ):
+        # `explain` — карточка первой тренировки: e1RM расшифрован прямо в
+        # строке («↳ разовый максимум ≈127кг (e1RM)»), аббревиатуру человек
+        # видит впервые (handlers.workout._finalize_workout).
+        if explain:
+            return i18n.t("card.e1rm_first", e1rm=e1rm, u=u)
         return i18n.t("card.e1rm", e1rm=e1rm, u=u)
     when = format_date_short(block.prev_started_at)
     # Сравниваем то, что напечатано: разница, которая округляется до 0.0, на
@@ -779,7 +786,9 @@ def format_block_e1rm(block: ExerciseBlockView, unit: str, show_extra: bool = Tr
     return i18n.t("card.e1rm_vs_prev", e1rm=e1rm, u=u, delta=signed, date=when)
 
 
-def _render_single_block(block: ExerciseBlockView, show_extra: bool, unit: str = "kg") -> list[str]:
+def _render_single_block(
+    block: ExerciseBlockView, show_extra: bool, unit: str = "kg", explain_e1rm: bool = False,
+) -> list[str]:
     label = f"{escape(block.exercise_name)} [{escape(format_group_tag(block.group_name, block.group_lang))}]"
     lines = [f"<b>{label}</b>"]
     if block.note:
@@ -808,7 +817,7 @@ def _render_single_block(block: ExerciseBlockView, show_extra: bool, unit: str =
     record = format_block_record(block, unit, show_extra)
     if record:
         lines.append(f"  {record}")
-    e1rm_line = format_block_e1rm(block, unit, show_extra)
+    e1rm_line = format_block_e1rm(block, unit, show_extra, explain=explain_e1rm)
     if e1rm_line:
         lines.append(f"  {e1rm_line}")
     if block.prev_sets:
@@ -826,6 +835,7 @@ def build_workout_summary(
     duration_seconds: float | None = None,
     unit: str = "kg",
     max_chars: int | None = None,
+    explain_e1rm: bool = False,
 ) -> str:
     """max_chars: if the rendered text would exceed this, oldest exercises are
     dropped from the tail (with a "показано N из M" marker) until it fits —
@@ -844,7 +854,7 @@ def build_workout_summary(
         for i, block in enumerate(keep):
             if i > 0:
                 lines.append("")
-            lines.extend(_render_single_block(block, show_extra_stats, unit))
+            lines.extend(_render_single_block(block, show_extra_stats, unit, explain_e1rm=explain_e1rm))
         text = "\n".join(lines)
         if len(keep) < len(blocks):
             text += i18n.t("card.truncated", kept=len(keep), total=len(blocks))

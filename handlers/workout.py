@@ -3,6 +3,7 @@
 import asyncio
 import datetime as dt
 import logging
+import re
 import sqlite3
 from contextlib import suppress
 from dataclasses import dataclass
@@ -10,13 +11,14 @@ from html import escape
 from typing import Callable
 
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import (
     BufferedInputFile,
     CallbackQuery,
     FSInputFile,
+    InlineKeyboardButton,
     InlineKeyboardMarkup,
     InputMediaPhoto,
     Message,
@@ -419,6 +421,52 @@ def _looks_like_a_set(text: str) -> bool:
     except ParseError:
         return False
     return True
+
+
+_SET_TOKEN_RE = re.compile(r"^[\d+@.,x×хXХ*-]+$")
+
+
+def _split_trailing_set(text: str) -> tuple[str, str] | None:
+    """«жим лёжа 100 8» → («жим лёжа», «100 8»): название и подход в конце, тем
+    же разбором, что у живой записи (parse_sets_line). None — подхода в конце
+    нет или до него нет ни одной буквы.
+
+    Голые повторы («подтягивания 10») подходом не считаем: число в конце бывает
+    и частью названия, а ошибиться тут — завести упражнение без «10» и
+    записать 10 повторов, о которых никто не просил."""
+    tokens = text.split()
+    run = len(tokens)
+    while run > 0 and _SET_TOKEN_RE.match(tokens[run - 1]):
+        run -= 1
+    for start in range(run, len(tokens)):
+        name = " ".join(tokens[:start]).strip()
+        line = " ".join(tokens[start:])
+        if not any(ch.isalpha() for ch in name):
+            continue
+        try:
+            parsed = parse_sets_line(line)
+        except ParseError:
+            continue
+        if parsed and not all(ps.weight_omitted for ps in parsed):
+            return name, line
+    return None
+
+
+def _set_preview(line: str) -> str:
+    """«100 8» → «100×8», «100x8x3» → «100×8 ×3» — как подход прочитался."""
+    parsed = parse_sets_line(line)
+    groups: list[list] = []
+    for ps in parsed:
+        key = (None if ps.weight_omitted else ps.weight, ps.reps)
+        if groups and groups[-1][0] == key:
+            groups[-1][1] += 1
+        else:
+            groups.append([key, 1])
+    parts = []
+    for (weight, reps), count in groups:
+        text = f"{formatting.format_weight(weight)}×{reps}" if weight is not None else f"×{reps}"
+        parts.append(text + (f" ×{count}" if count > 1 else ""))
+    return ", ".join(parts)
 
 
 async def _delete_message_later(bot, chat_id: int, message_id: int, delay: float) -> None:
@@ -985,6 +1033,7 @@ async def _main_menu_kb(user_id: int, active) -> InlineKeyboardMarkup:
     return keyboards.main_menu(
         bool(active),
         show_import_button=not has_history,
+        newcomer=not has_history,
         community_url=None,
         # «❤️ Поддержать проект» из главного меню убрал владелец; экран
         # доната жив по старым кнопкам (menu:donate).
@@ -1992,6 +2041,9 @@ async def pick_partner(callback: CallbackQuery, state: FSMContext):
     F.data == "pick:cancel",
 )
 async def pick_cancel(callback: CallbackQuery, state: FSMContext):
+    # Ушёл из подбора — припаркованный подход («100 8» до выбора) не должен
+    # записаться в упражнение, выбранное когда-нибудь потом.
+    await state.update_data(pending_set_input=None)
     user = await db.get_user(callback.from_user.id)
     await _back_after_cancel(callback, state, user)
     await callback.answer()
@@ -2055,8 +2107,13 @@ async def _picker_screen_search(callback_or_message, state: FSMContext, user):
         page=page, has_next=(page + 1) * size < len(combined),
         templates=[row for kind, row in chunk if kind == "tpl"],
     )
+    pending_set = data.get("pending_set_input")
     if similar:
         hint = i18n.t("search.similar", query=escape(query))
+    elif combined and pending_set:
+        hint = i18n.t(
+            "workout.search_found_with_set", query=escape(query), set=escape(_set_preview(pending_set)),
+        )
     elif combined:
         total = len(combined)
         hint = i18n.t("workout.search_results", query=escape(query), n=total)
@@ -2145,10 +2202,23 @@ async def pick_exercise_search(message: Message, state: FSMContext):
         # Приветствие обещает «подход пишешь строкой — 100 8», а первое же
         # действие новичка приводит сюда, где упражнения ещё нет. Раньше «100 8»
         # уходило в поиск и возвращалось «ничего не нашлось» — инструкция
-        # выглядела враньём. Отвечаем тем, чего не хватает; подсказка и сам ввод
-        # растворятся сами.
-        await _reply_transient(message, i18n.t("workout.pick_exercise_first"))
+        # выглядела враньём. Подход паркуем и пишем сразу после выбора
+        # упражнения (_log_pending_set_input); подсказка и ввод растворятся сами.
+        await state.update_data(pending_set_input=query)
+        parsed = parse_sets_line(query)
+        if all(ps.weight_omitted for ps in parsed):
+            hint = i18n.t("workout.pick_exercise_first")
+        else:
+            hint = i18n.t("workout.set_waits_for_exercise", set=_set_preview(query))
+        await _reply_transient(message, hint)
         return
+    # «жим лёжа 100 8» — название и подход одной строкой: ищем по названию, а
+    # подход записываем сразу после выбора. Иначе поиск по всей строке ничего
+    # не находил и предлагал завести упражнение «жим лёжа 100 8».
+    split = _split_trailing_set(query)
+    if split is not None:
+        query, set_line = split
+        await state.update_data(pending_set_input=set_line)
     await _delete_message(message)
     if not query:
         return
@@ -2572,6 +2642,62 @@ async def _on_exercise_chosen(event, state: FSMContext, ex_id: int):
     await _render_logging_screen(event.bot, state, user)
     if isinstance(event, CallbackQuery):
         await event.answer()
+    await _log_pending_set_input(event.bot, state, event.from_user.id)
+
+
+async def _log_pending_set_input(bot, state: FSMContext, user_id: int) -> None:
+    """Подход, набранный до выбора упражнения («100 8» или «жим лёжа 100 8» в
+    подборе), — тем же путём, что ввод в живом трекере: свой вес, проверка
+    подозрительного веса, рекорд. Ввод самого человека к этому моменту уже
+    убран, так что вопрос «точно?» уходит отдельным сообщением."""
+    data = await state.get_data()
+    line = data.get("pending_set_input")
+    if not line:
+        return
+    await state.update_data(pending_set_input=None)
+    active = data.get("active_exercise_id")
+    chat_id = data.get("live_chat_id") or user_id
+    try:
+        parsed = parse_sets_line(line)
+    except ParseError:
+        return
+    refusal, parsed = await _apply_reps_only(active, parsed)
+    if refusal is not None:
+        sent = await bot.send_message(chat_id=chat_id, text=refusal)
+        _spawn(_delete_message_later(bot, chat_id, sent.message_id, ui.INPUT_ERROR_LIFETIME_SECONDS))
+        return
+    user = await db.get_user(user_id)
+    resolved = _resolve_parsed_weights(data, active, parsed)
+    prompt = _weight_confirm_prompt(
+        data, active, resolved, user["unit"], await _today_sets_of(data, active)
+    )
+    if prompt is not None:
+        sent = await bot.send_message(
+            chat_id=chat_id, text=f"{prompt}\n{i18n.t('workout.log_confirm_question')}",
+            reply_markup=keyboards.weight_confirm_keyboard(),
+        )
+        await state.update_data(
+            pending_weight_confirm={
+                "exercise_id": active,
+                "sets": [[ps.weight, ps.reps, ps.rpe] for ps in resolved],
+                "source": "text",
+                # Своего сообщения у подхода уже нет: «нет» и запись убирают
+                # сам вопрос, и этого достаточно.
+                "chat_id": chat_id,
+                "message_id": sent.message_id,
+                "prompt_message_id": sent.message_id,
+            }
+        )
+        return
+    try:
+        with lifecycle_events.set_input("typed"):
+            await _store_parsed_sets(state, data, active, parsed)
+    except WorkoutClosedError:
+        return
+    # Рекорд виден на самом трекере (🥇 у подхода): реагировать 🔥 не на что —
+    # ввод человека убран ещё в подборе.
+    await _render_logging_screen(bot, state, user)
+    await _maybe_ask_bodyweight(bot, state, user, data["workout_id"], active)
 
 
 # ---------- logging sets: type "weight reps", switch between open exercises freely ----------
@@ -3997,7 +4123,7 @@ async def cancel_finish(callback: CallbackQuery, state: FSMContext):
 
 
 async def _finished_summary(
-    workout, user, note: str | None, *, data_lang: str | None = None
+    workout, user, note: str | None, *, data_lang: str | None = None, explain_e1rm: bool = False,
 ) -> tuple[Callable[[int | None], str], float, float | None]:
     """Собирает карточку завершённой тренировки: билдер текста «шапка + подходы»,
     тоннаж этой сессии и её длительность.
@@ -4042,6 +4168,7 @@ async def _finished_summary(
         return formatting.build_workout_summary(
             started_at, blocks, note, show_extra_stats=bool(user["show_extra_stats"]),
             duration_seconds=duration_seconds, unit=user["unit"], max_chars=max_chars,
+            explain_e1rm=explain_e1rm,
         )
 
     return summary_fn, session_tonnage, duration_seconds
@@ -4231,6 +4358,25 @@ async def _send_finish_slides(bot, chat_id: int, workout_id: int, user) -> None:
         logger.exception("finish slides: workout %s", workout_id)
 
 
+async def _send_first_workout_next_step(bot, chat_id: int) -> None:
+    """«Следующая — через 2–3 дня…» с выходом в готовые программы и в сборку
+    программы тренером — после первой тренировки атлета без программы."""
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text=i18n.t("btn.finish_ready_programs"), callback_data="rt:programs")],
+        [InlineKeyboardButton(text=i18n.t("btn.build_with_coach"), callback_data="ai:buildprog")],
+    ])
+    try:
+        await bot.send_message(chat_id=chat_id, text=i18n.t("workout.first_next_step"), reply_markup=kb)
+    except TelegramAPIError:
+        logger.exception("first workout next step: chat %s", chat_id)
+
+
+async def _send_finish_slides_then_next_step(bot, chat_id: int, workout_id: int, user, next_step: bool) -> None:
+    await _send_finish_slides(bot, chat_id, workout_id, user)
+    if next_step:
+        await _send_first_workout_next_step(bot, chat_id)
+
+
 async def _finalize_workout(event, state: FSMContext, note: str | None):
     data = await state.get_data()
     workout_id = data["workout_id"]
@@ -4267,8 +4413,13 @@ async def _finalize_workout(event, state: FSMContext, note: str | None):
     await coach_notify.notify_client_workout_finished(user_id, workout_id, bot=bot)
     workout = await db.get_workout(workout_id)
 
+    # Первая тренировка у нас (импорт не в счёт — его атлет у нас не записывал):
+    # карточка расшифровывает e1RM прямо в строке и подсказывает следующий шаг.
+    is_first_workout = (
+        not is_backfill and await db.count_workouts(user_id, "finished", in_app_only=True) == 1
+    )
     summary_fn, session_tonnage, duration_seconds = await _finished_summary(
-        workout, user, note
+        workout, user, note, explain_e1rm=is_first_workout,
     )
     suffix = ""
     equivalent = formatting.format_tonnage_equivalent(
@@ -4349,10 +4500,18 @@ async def _finalize_workout(event, state: FSMContext, note: str | None):
             _attach_ai_comment(bot, chat_id, message_id, user_id, workout_id, full_text)
         )
 
+    # Первая тренировка без программы — следующий шаг отдельным коротким
+    # сообщением с двумя кнопками под карточкой.
+    next_step = is_first_workout and not await db.list_programs(user_id)
+
     # Слайды итогов — альбомом под карточкой, в фоне: рендер занимает секунды,
     # и завершение их не ждёт. Ошибка рендера или отправки только в лог.
+    # Следующий шаг уходит после альбома: иначе альбом, догнав его, задвигал
+    # кнопки вверх, и последним в чате оставались картинки, а не действие.
     if config.FINISH_SLIDES_ENABLED:
-        _spawn(_send_finish_slides(bot, chat_id, workout_id, user))
+        _spawn(_send_finish_slides_then_next_step(bot, chat_id, workout_id, user, next_step))
+    elif next_step:
+        await _send_first_workout_next_step(bot, chat_id)
 
     await _clear_sticky_photo(bot, state)
     # Тренировка закрыта — каркас больше не нужен, но переписка с AI-тренером и

@@ -44,7 +44,12 @@ async def test_build_daily_push_two_days_out_is_silent(fresh_db, user_id):
     await db.create_finished_workout(
         user_id, started_at="2026-07-10T10:00:00", finished_at="2026-07-10T11:00:00"
     )
-    today = dt.date(2026, 7, 12)  # 2 days later — below the first milestone (3)
+    await db.create_finished_workout(
+        user_id, started_at="2026-07-08T10:00:00", finished_at="2026-07-08T11:00:00"
+    )
+    # 2 days later — below the first milestone (3). Two workouts on purpose:
+    # with a single one, day 2 is «вторая тренировка» (test_newbie_path).
+    today = dt.date(2026, 7, 12)
 
     decision = await engagement.build_daily_push(user_id, today)
     assert decision is None

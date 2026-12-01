@@ -173,6 +173,16 @@ def _intro_text() -> str:
     return i18n.t("ai.screen.intro")
 
 
+async def intro_text_for(user_id: int) -> str:
+    """Интро тренера под дневник: пустому — что тренер умеет без истории
+    (собрать программу по цели, ответить на любой вопрос), с историей — что
+    отвечает по его цифрам. «Вижу историю твоих тренировок» человеку без единой
+    тренировки — обещание про данные, которых нет (TONE_OF_VOICE)."""
+    if await db.count_workouts(user_id) == 0:
+        return i18n.t("ai.screen.intro_empty")
+    return _intro_text()
+
+
 # Готовые вопросы на стартовом экране: раньше интро перечисляло примеры текстом,
 # и их приходилось перепечатывать руками — тап по кнопке задаёт вопрос сразу.
 # Ключ едет в callback_data (ai:preset:<key>), поэтому короткий и стабильный:
@@ -609,7 +619,7 @@ async def menu_ai(callback: CallbackQuery, state: FSMContext):
         await ui.safe_edit(callback, text, reply_markup=keyboard, parse_mode="HTML")
         await callback.answer()
         return
-    text = _intro_text() if fresh else _resume_text()
+    text = await intro_text_for(callback.from_user.id) if fresh else _resume_text()
     # И на интро, и на возврате в разговор. Только на свежем нельзя: ai_history
     # переживает и выход в меню, и перезапуск бота, так что свежее интро человек
     # видит ровно один раз в жизни — а напоминание нужно как раз тем, кто
@@ -2247,7 +2257,16 @@ async def _handle_question(
         # Пул фраз подбирается по теме вопроса (питание, программа, конкретное
         # упражнение и т.д. — см. running_texts.py), чтобы даже самый первый
         # placeholder до единого tool-call звучал в тему, а не наугад.
-        running_pool = running_texts.pool_for(question)
+        # Сценарии «Составь программу» и «Собери тренировку» знают свою тему
+        # сами: затравка — служебный текст для модели, и по нему тема
+        # угадывалась мимо («Сначала…» читалось как сон, «восстановление» в
+        # затравке тренировки — как вопрос про боль).
+        if scenario == "program":
+            running_pool = running_texts.pool_for_topic(running_texts.PROGRAM)
+        elif question == _build_workout_seed():
+            running_pool = running_texts.pool_for_topic(running_texts.TODAY)
+        else:
+            running_pool = running_texts.pool_for(question)
         running_text = running_texts.pick(running_pool)
         placeholder = await message.answer(running_text)
         display = _RunningDisplay(placeholder, running_text, running_pool)

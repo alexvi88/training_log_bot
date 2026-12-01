@@ -63,7 +63,8 @@ async def test_app_tail_names_app_screens_only():
     assert not _TELEGRAM_ONLY.findall(line), line
     assert "Профиль → Настройки → Импорт CSV" in line
     # Бот сохраняет прежние пути.
-    assert "⚙️ Настройки → 📥 Импорт CSV" in ai_trainer._CLIENT_LINE_TELEGRAM
+    assert "🔧 Настройки → 📥 Импорт CSV" in ai_trainer._CLIENT_LINE_TELEGRAM
+    assert "кнопка 📥 в меню" in ai_trainer._CLIENT_LINE_TELEGRAM
     assert "/feedback" in ai_trainer._CLIENT_LINE_TELEGRAM
 
 
