@@ -905,6 +905,11 @@
      "type": "Bool",
      "optional": true,
      "default": true
+    },
+    "startWeight": {
+     "type": "Double",
+     "optional": true,
+     "default": true
     }
    }
   },
@@ -2095,6 +2100,11 @@
     },
     "restSecondsCustom": {
      "type": "Bool",
+     "optional": true,
+     "default": true
+    },
+    "startWeight": {
+     "type": "Double",
      "optional": true,
      "default": true
     }
@@ -6828,5 +6838,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "7af6a7fcfc4548dc2aa4264e0c941cce28a321b2"
+ "_ios_commit": "775d25f6cb0e4544026cde8a6164022bdd494a83"
 }
