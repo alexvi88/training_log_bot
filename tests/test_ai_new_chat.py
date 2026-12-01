@@ -150,7 +150,8 @@ async def test_entering_again_after_new_chat_shows_intro(fresh_db, user_id, show
     await ai_handler.ai_new_chat(_callback(user_id, "ai:newchat"), state)
     await ai_handler.menu_ai(_callback(user_id, "menu:ai"), state)
     text, markup = shown()
-    assert text.startswith(i18n.t("ai.screen.intro"))
+    # Дневник пуст — интро без обещаний про историю (handlers.ai_trainer.intro_text_for).
+    assert text.startswith(i18n.t("ai.screen.intro_empty"))
     assert "ai:newchat" not in _callbacks(markup)
 
 

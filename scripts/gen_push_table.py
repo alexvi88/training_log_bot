@@ -41,6 +41,8 @@ TRIGGERS = {
     push_texts.NEWBIE_NUDGE: (
         "Ни одной завершённой тренировки; день 1 после регистрации, затем каждые 5 дней, до дня 30"
     ),
+    push_texts.SECOND_WORKOUT: "Ровно одна завершённая тренировка, день 2 после неё (день 3 — запасной); один раз",
+    push_texts.SKIP_5_NEWBIE: "Как skip_5, но дней с тренировкой меньше 5 — поддержка вместо подколки",
 }
 
 # engagement.build_daily_push()'s actual evaluation order. The five skip_*
@@ -51,10 +53,12 @@ ORDER = [
     push_texts.STREAK_AT_RISK,
     push_texts.SKIP_3,
     push_texts.SKIP_5,
+    push_texts.SKIP_5_NEWBIE,
     push_texts.SKIP_7,
     push_texts.SKIP_10,
     push_texts.SKIP_14,
     push_texts.WIN_BACK,
+    push_texts.SECOND_WORKOUT,
     push_texts.RANK_NEAR,
     push_texts.PLATEAU,
     push_texts.WEEKLY_DIGEST,
@@ -66,6 +70,8 @@ RANK_BY_CATEGORY = {
     push_texts.STREAK_AT_RISK: "2",
     push_texts.SKIP_3: "3",
     push_texts.SKIP_5: "3",
+    push_texts.SKIP_5_NEWBIE: "3",
+    push_texts.SECOND_WORKOUT: "4½",
     push_texts.SKIP_7: "3",
     push_texts.SKIP_10: "3",
     push_texts.SKIP_14: "3",

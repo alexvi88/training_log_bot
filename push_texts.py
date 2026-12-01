@@ -52,6 +52,14 @@ WEEKLY_DIGEST = "weekly_digest"
 # model; this key only tags the push for dedup/logging).
 AI_WEEKLY = "ai_weekly"
 NEWBIE_NUDGE = "newbie_nudge"
+# Одна тренировка в дневнике, день 2–3 после неё: «первая есть — вторая
+# закрепляет» (engagement._second_workout_due). Поддержка, не подколка.
+SECOND_WORKOUT = "second_workout"
+# Пятый день без зала у новичка (меньше engagement.SKIP_NEWBIE_MIN_WORKOUTS
+# дней с тренировкой): вместо подколки skip_5 — поддержка (TONE_OF_VOICE:
+# новичкам только поддержка). Своя категория, а не пул внутри skip_5: в
+# аналитике и в ротации это другой пуш.
+SKIP_5_NEWBIE = "skip_5_newbie"
 # «Как тебе дневник?» — только iOS, вне цепочки приоритетов и без телеграмного
 # пула (engagement._send_feedback_pushes, короткий текст — push.ios.feedback_ask.*).
 # Ключ — метка для pushes/дедупа и для push_open в аналитике.
@@ -94,7 +102,7 @@ WHALE_MIN_TONNAGE_KG = 100_000
 # обычная строка, которую эти тесты уже умеют проверять бесплатно.
 _CATEGORIES: tuple[str, ...] = (
     STREAK_MILESTONE, STREAK_AT_RISK, SKIP_3, SKIP_5, SKIP_7, SKIP_10, SKIP_14,
-    WIN_BACK, RANK_NEAR, PLATEAU, WEEKLY_DIGEST, NEWBIE_NUDGE,
+    WIN_BACK, RANK_NEAR, PLATEAU, WEEKLY_DIGEST, NEWBIE_NUDGE, SECOND_WORKOUT, SKIP_5_NEWBIE,
 )
 
 
@@ -138,6 +146,8 @@ CATEGORY_LABELS: dict[str, str] = {
     WEEKLY_DIGEST: "Аналитика",
     AI_WEEKLY: "AI-дайджест",
     NEWBIE_NUDGE: "Новичок без тренировок",
+    SECOND_WORKOUT: "Вторая тренировка",
+    SKIP_5_NEWBIE: "Пропуск (5 дней), новичок",
     FEEDBACK_ASK: "Запрос отзыва (iOS)",
     YOU_VIDEO: "Веха: видео «как ты рос» (iOS)",
     YEAR_REVIEW: "Итоги года",

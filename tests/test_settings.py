@@ -51,14 +51,14 @@ async def test_show_settings_reflects_pushes_state_in_keyboard_labels(fresh_db, 
     await settings.show_settings(callback, state)
     sent_text = callback.message.answer.call_args.kwargs["reply_markup"]
     labels_on = [b.text for row in sent_text.inline_keyboard for b in row]
-    assert any(label == "🔔 Пуши: шлю" for label in labels_on)
+    assert any(label == "🔔 Напоминания: шлю" for label in labels_on)
 
     await db.update_user(user_id, pushes_enabled=0)
     callback = _make_callback(user_id, "menu:settings")
     await settings.show_settings(callback, state)
     sent_text = callback.message.answer.call_args.kwargs["reply_markup"]
     labels_off = [b.text for row in sent_text.inline_keyboard for b in row]
-    assert any(label == "🔕 Пуши: молчу" for label in labels_off)
+    assert any(label == "🔕 Напоминания: молчу" for label in labels_off)
 
 
 async def test_settings_progression_toggles_off_then_on(fresh_db, user_id):
@@ -254,19 +254,18 @@ async def test_show_settings_passes_feedback_availability(fresh_db, user_id, mon
     assert "feedback:open" not in [b.callback_data for row in kb.inline_keyboard for b in row]
 
 
-async def test_show_settings_screen_has_three_section_headers(fresh_db, user_id):
-    """Текст экрана несёт заголовки трёх блоков — жирными строками, в том же
-    порядке, в каком идут блоки кнопок."""
+async def test_show_settings_screen_is_one_line_without_empty_headers(fresh_db, user_id):
+    """Три жирных заголовка блоков без строк под ними читались как пустые
+    разделы — экран говорит одной строкой, что делать."""
     callback = _make_callback(user_id, "menu:settings")
     state = await _make_state(user_id)
 
     await settings.show_settings(callback, state)
 
     text = callback.message.answer.call_args.args[0]
-    profile_pos = text.index("Профиль")
-    voice_pos = text.index("Как разговариваю")
-    data_pos = text.index("Данные")
-    assert profile_pos < voice_pos < data_pos
+    assert text == "🔧 Подстроюсь под тебя — жми, что поменять."
+    for header in ("Профиль", "Как разговариваю", "Данные"):
+        assert header not in text
 
 
 async def test_toggle_labels_share_one_first_person_verb_construction():
@@ -286,12 +285,12 @@ async def test_toggle_labels_share_one_first_person_verb_construction():
 
     assert "🎯 Подсказки прогрессии: подсказываю" in on_texts
     assert "🎯 Подсказки прогрессии: молчу" in off_texts
-    assert "🔔 Пуши: шлю" in on_texts
-    assert "🔕 Пуши: молчу" in off_texts
+    assert "🔔 Напоминания: шлю" in on_texts
+    assert "🔕 Напоминания: молчу" in off_texts
     # Выключенный автокомментарий — не «молчу»: комментарий есть, но по кнопке
     # под итогами. Включённый — приходит сам сразу после тренировки.
-    assert "🤖 Комментарий тренера: присылаю сразу" in on_texts
-    assert "🤖 Комментарий тренера: пишу по кнопке" in off_texts
+    assert "🤖 Комментарий AI-тренера: присылаю сразу" in on_texts
+    assert "🤖 Комментарий AI-тренера: пишу по кнопке" in off_texts
     # «КБЖУ: считаю» ушёл вместе с AI-разбором еды — считать больше нечем.
     assert not any("КБЖУ" in t for t in on_texts + off_texts)
     # «e1RM на карточке» тумблером больше нет: у всех и всегда.

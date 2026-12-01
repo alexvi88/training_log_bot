@@ -115,7 +115,8 @@ _TOPIC_STEMS: list[tuple[str, tuple[str, ...]]] = [
         "overtrain", "exhaust",
     )),
     (SLEEP, (
-        "сон", "сна", "спать", "спл", "выспа", "недосып", "бессонниц", "циркадн",
+        "сон", "сна", "сну", "сном", "сне", "спать", "сплю", "спал", "спит",
+        "выспа", "недосып", "бессонниц", "циркадн", "сонлив",
         "sleep", "insomnia", "circadian",
     )),
     (SUPPLEMENTS, (
@@ -225,6 +226,18 @@ def fact_check_pool() -> list[str]:
 
 
 
+# Стем короче четырёх букв — целое слово, а не начало: «сна» по префиксу
+# ловило «Сначала…» в затравке «Составь программу», и сборка программы
+# крутила «разбираюсь, как недосып бьёт по силе»; «now» так же ловило «know».
+_WHOLE_WORD_MAX_LEN = 3
+
+
+def _stem_matches(token: str, stem: str) -> bool:
+    if len(stem) <= _WHOLE_WORD_MAX_LEN:
+        return token == stem
+    return token.startswith(stem)
+
+
 def classify(text: str) -> str:
     """Тема вопроса по ключевым словам-стемам, либо DEFAULT_TOPIC, если ни
     один стем не подошёл (в том числе для пустого текста)."""
@@ -232,9 +245,16 @@ def classify(text: str) -> str:
     if not tokens:
         return DEFAULT_TOPIC
     for topic, stems in _TOPIC_STEMS:
-        if any(token.startswith(stem) for token in tokens for stem in stems):
+        if any(_stem_matches(token, stem) for token in tokens for stem in stems):
             return topic
     return DEFAULT_TOPIC
+
+
+def pool_for_topic(topic: str) -> list[str]:
+    """Пул фраз заданной темы на языке текущего пользователя — для сценариев,
+    где тема известна заранее (сборка программы), а не угадывается по тексту
+    затравки."""
+    return _POOLS_BY_LANG.get(i18n.get_lang(), POOLS)[topic]
 
 
 def pool_for(text: str) -> list[str]:

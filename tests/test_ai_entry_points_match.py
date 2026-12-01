@@ -57,6 +57,8 @@ async def test_bottom_button_shows_the_same_presets_as_inline(fresh_db, user_id)
 
 async def test_bottom_button_keeps_promise_of_the_intro_text(fresh_db, user_id):
     """Интро обещает кнопки — значит на этом же экране они обязаны быть."""
+    workout_id = await fresh_db.create_workout(user_id)
+    await fresh_db.finish_workout(workout_id, None)
     message = _message(user_id)
     await persistent_menu._open_ai_trainer(message, _state(user_id))
 
@@ -79,3 +81,15 @@ async def test_returning_to_a_resumed_conversation_still_has_presets(fresh_db, u
     shown = _labels(message.answer.await_args.kwargs["reply_markup"])
     for label, _cb in await ai_handler.intro_presets(user_id):
         assert label in shown
+
+
+async def test_empty_diary_gets_the_intro_without_history_claims(fresh_db, user_id):
+    """Пустому дневнику — не «вижу историю твоих тренировок», а что тренер
+    умеет без неё: собрать программу по цели и ответить на вопрос."""
+    message = _message(user_id)
+    await persistent_menu._open_ai_trainer(message, _state(user_id))
+
+    text = message.answer.await_args.args[0]
+    assert "Скажи цель — соберу программу" in text
+    assert "истори" not in text
+    assert "многолетний" not in text

@@ -21,6 +21,7 @@ from aiogram import Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CopyTextButton, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
+import config
 import db
 import i18n
 import mcp_oauth
@@ -37,13 +38,15 @@ def _ios_link_text(code: str) -> str:
     return i18n.t("ios_link.screen", code=f"<code>{code}</code>", ttl=i18n.t("mcp.code_ttl", n=minutes))
 
 
-def _copy_code_keyboard(code: str) -> InlineKeyboardMarkup:
-    """Одна кнопка «Скопировать код» — Bot API copy_text, как у токена MCP."""
-    return InlineKeyboardMarkup(
-        inline_keyboard=[[
-            InlineKeyboardButton(text=i18n.t("btn.copy_code"), copy_text=CopyTextButton(text=code))
-        ]]
-    )
+def _copy_code_keyboard(code: str, app_store_url: str | None = None) -> InlineKeyboardMarkup:
+    """«Скопировать код» — Bot API copy_text, как у токена MCP. `app_store_url`
+    — у человека приложения ещё нет: код без самого приложения вводить
+    некуда, поэтому ссылка в App Store встаёт первой."""
+    rows = []
+    if app_store_url:
+        rows.append([InlineKeyboardButton(text=i18n.t("btn.ios_app"), url=app_store_url)])
+    rows.append([InlineKeyboardButton(text=i18n.t("btn.copy_code"), copy_text=CopyTextButton(text=code))])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 @router.message(Command("ios"))
@@ -52,7 +55,10 @@ async def cmd_ios_link(message: Message):
         message.from_user.id, message.from_user.username, message.from_user.language_code
     )
     code = await mcp_oauth.link_code(message.from_user.id, force_new=True)
-    await message.answer(_ios_link_text(code), parse_mode="HTML", reply_markup=_copy_code_keyboard(code))
+    store_url = None if await db.is_app_user(message.from_user.id) else config.app_store_url()
+    await message.answer(
+        _ios_link_text(code), parse_mode="HTML", reply_markup=_copy_code_keyboard(code, store_url)
+    )
 
 
 @router.message(Command("link_app"))

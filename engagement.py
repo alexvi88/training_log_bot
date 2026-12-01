@@ -166,6 +166,7 @@ PUSH_CTA_BY_CATEGORY: dict[str, str] = {
     push_texts.STREAK_AT_RISK: "push.cta.streak_at_risk",
     push_texts.RANK_NEAR: "push.cta.rank_near",
     push_texts.NEWBIE_NUDGE: "push.cta.newbie_nudge",
+    push_texts.SECOND_WORKOUT: "push.cta.second_workout",
 }
 
 
@@ -491,12 +492,33 @@ async def _priority_signal(
     milestone_day = skip_milestone(full_days_missed(days_quiet), dates)
     if milestone_day is not None and not await _training_now(telegram_id):
         category = push_texts.SKIP_CATEGORY_BY_DAY[milestone_day]
+        if category == push_texts.SKIP_5 and len(set(dates)) < SKIP_NEWBIE_MIN_WORKOUTS:
+            # Новичок: подколки только про пропуски, но не тому, у кого
+            # привычки ещё нет — ему поддержка (TONE_OF_VOICE).
+            category = push_texts.SKIP_5_NEWBIE
         return PushDecision(category, await text_for(category))
 
     if is_win_back_day(days_quiet):
         return PushDecision(push_texts.WIN_BACK, await text_for(push_texts.WIN_BACK))
 
     return None
+
+
+# «Вторая тренировка»: одна законченная тренировка в дневнике, и с неё прошло
+# SECOND_WORKOUT_DAYS дней. Второй день — обычный отдых между тренировками,
+# третий — запасной, если второй занял другой пуш или атлет был в зале.
+# Один раз на атлета: после второй тренировки сигнал не выполняется вовсе.
+SECOND_WORKOUT_DAYS = (2, 3)
+
+
+async def _second_workout_due(telegram_id: int, dates: list[dt.date], today: dt.date) -> bool:
+    if len(dates) != 1:
+        return False
+    if (today - dates[0]).days not in SECOND_WORKOUT_DAYS:
+        return False
+    if await db.has_announcement_push(telegram_id, push_texts.SECOND_WORKOUT):
+        return False
+    return not await _training_now(telegram_id)
 
 
 async def build_daily_push(telegram_id: int, today: dt.date) -> Optional[PushDecision]:
@@ -519,6 +541,10 @@ async def build_daily_push(telegram_id: int, today: dt.date) -> Optional[PushDec
     signal = await _priority_signal(telegram_id, dates, dashboard, today)
     if signal is not None:
         return signal
+
+    if await _second_workout_due(telegram_id, dates, today):
+        text = await push_texts.pick_text(telegram_id, push_texts.SECOND_WORKOUT)
+        return PushDecision(push_texts.SECOND_WORKOUT, text)
 
     if today.weekday() == RANK_NEAR_WEEKDAY:
         near = await _find_rank_near(telegram_id, dashboard.total_workouts, dates, today)

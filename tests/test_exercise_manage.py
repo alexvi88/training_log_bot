@@ -228,8 +228,9 @@ async def test_confirming_template_add_forks_and_shows_full_card(fresh_db, user_
 
 async def test_groups_screen_gives_new_group_and_back_their_own_full_row(fresh_db, user_id):
     """Muscle groups and "📋 Все" pack two per row, but "➕ Новая группа" and
-    "⬅️ Назад" are wide, one-per-row buttons — pairing them up made them look
-    like just another pair of group buttons."""
+    "🏠 Меню" are wide, one-per-row buttons — pairing them up made them look
+    like just another pair of group buttons. Раздел первого уровня — выход
+    «🏠 Меню», как у прогресса и достижений."""
     await fresh_db.create_muscle_group(user_id, "Грудь")
     await fresh_db.create_muscle_group(user_id, "Спина")
 
@@ -237,7 +238,7 @@ async def test_groups_screen_gives_new_group_and_back_their_own_full_row(fresh_d
     rows = kb.inline_keyboard
 
     assert len(rows[-2]) == 1 and rows[-2][0].text == "➕ Новая группа"
-    assert len(rows[-1]) == 1 and rows[-1][0].text == "⬅️ Назад"
+    assert len(rows[-1]) == 1 and rows[-1][0].text == "🏠 Меню"
 
 
 # ---------- archive / unarchive ----------

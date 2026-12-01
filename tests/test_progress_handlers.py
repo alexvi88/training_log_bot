@@ -454,14 +454,15 @@ async def test_achievements_back_button_follows_the_entry_point(fresh_db, user_i
     убрали, но старые экраны с «menu:achievements:prog» живут в чатах."""
     from handlers import history
 
-    for data, expected in (
-        ("menu:achievements", "hist:menu"),
-        ("menu:achievements:prog", "prog:groups"),
+    # Из меню — «🏠 Меню», как у остальных разделов первого уровня.
+    for data, label, expected in (
+        ("menu:achievements", "Меню", "hist:menu"),
+        ("menu:achievements:prog", "Назад", "prog:groups"),
     ):
         callback = _make_callback(user_id, data)
         await history.menu_achievements(callback, await _make_state(user_id))
         kb = callback.message.answer.await_args.kwargs["reply_markup"]
-        backs = [b.callback_data for row in kb.inline_keyboard for b in row if "Назад" in b.text]
+        backs = [b.callback_data for row in kb.inline_keyboard for b in row if label in b.text]
         assert backs == [expected], data
 
 

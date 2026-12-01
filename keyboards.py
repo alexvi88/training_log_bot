@@ -141,8 +141,16 @@ def main_menu(
     show_donate: bool = False,
     app_store_url: str | None = None,
     coach_clients: int = 0,
+    newcomer: bool = False,
 ) -> InlineKeyboardMarkup:
-    """coach_clients: сколько у человека клиентов как у тренера. Есть хоть
+    """newcomer: ещё ни одной законченной тренировки. Меню новичка — только
+    первые шаги: начать тренировку, взять готовую программу, собрать её с
+    AI-тренером, перенести историю и настройки (плюс приложение, если есть
+    ссылка). Прогресс, история, рекорды и дневник веса пустые — шесть кнопок
+    в пустоту отвлекали от единственного нужного действия. Полное меню —
+    после первой законченной тренировки (handlers.workout._main_menu_kb).
+
+    coach_clients: сколько у человека клиентов как у тренера. Есть хоть
     один — «🧑‍🏫 Мои клиенты · N» отдельной строкой над всеми пунктами меню:
     тренеру список клиентов нужен каждый день, а не раз в месяц через
     «⚙️ Настройки» → «🧑‍🏫 Тренер» (владелец). Нет клиентов — нет кнопки.
@@ -177,8 +185,17 @@ def main_menu(
     # Тот же флоу, что и «📥 Импорт CSV» в настройках (settings:import, см.
     # handlers/csv_import.py) — второй вход, не новый. Суффикс ":menu" —
     # чтобы «Отмена» внутри флоу знала, куда вернуться (import_cancel).
+    if newcomer:
+        b.button(text=i18n.t("btn.menu_take_program"), callback_data="rt:programs")
+        b.button(text=i18n.t("btn.menu_build_program_ai"), callback_data="ai:buildprog")
     if show_import_button:
         b.button(text=i18n.t("btn.import_history"), callback_data="settings:import:menu")
+    if newcomer:
+        b.button(text=i18n.t("btn.settings"), callback_data="menu:settings")
+        if app_store_url:
+            b.button(text=i18n.t("btn.ios_app"), url=app_store_url)
+        b.adjust(1)
+        return b.as_markup()
     b.button(text=i18n.t("btn.progress"), callback_data="menu:progress")
     b.button(text=i18n.t("btn.history"), callback_data="menu:history")
     b.button(text=i18n.t("btn.exercises"), callback_data="menu:exercises")
@@ -1888,10 +1905,9 @@ def settings_keyboard(
     """`client_workouts` — тумблер «Тренировки клиентов» живого тренера
     (users.client_workout_pushes_enabled); None — не тренер, кнопки нет.
 
-    Три визуальных блока — «Профиль», «Как разговариваю», «Данные» — их
-    заголовки живут в тексте экрана (settings.screen.section.*, см.
-    handlers.settings.show_settings), а порядок кнопок здесь просто следует
-    тому же порядку, чтобы человек не гадал, какая кнопка из какого блока.
+    Кнопки идут тремя смысловыми блоками — профиль, тумблеры, данные — без
+    заголовков в тексте экрана (handlers.settings.show_settings): подписи кнопок
+    говорят сами за себя.
 
     Первый блок парами по 2 в ряд: все четыре подписи короткие («Единицы: кг»,
     «Часовой пояс: +03:00», ...) и умещаются рядом. Тумблеры — по одному в

@@ -163,7 +163,10 @@ async def _open_ai_trainer(message: Message, state: FSMContext) -> None:
         )
         return
     fresh = not data.get("ai_history")
-    text = ai_trainer_handlers.INTRO_TEXT if fresh else ai_trainer_handlers.RESUME_TEXT
+    text = (
+        await ai_trainer_handlers.intro_text_for(message.from_user.id)
+        if fresh else ai_trainer_handlers.RESUME_TEXT
+    )
     # Готовые вопросы — те же, что на инлайн-входе (menu:ai), и на любом
     # заходе, свежем или нет: это отдельный экран входа, а не вклинивание в
     # ответ. Без них нижняя кнопка показывала интро, которое обещает «начни с

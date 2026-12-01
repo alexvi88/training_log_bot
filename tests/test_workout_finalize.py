@@ -12,6 +12,7 @@ from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import CallbackQuery
 
+import i18n
 from fsm import WorkoutFlow
 from handlers import workout
 
@@ -74,7 +75,11 @@ async def test_double_tap_finalize_is_idempotent(fresh_db, user_id):
     # The second call must be a no-op: only one edit of the live message, and no
     # menu message (the card no longer auto-sends one — see live:back_to_menu).
     assert bot.edit_message_text.await_count == 1
-    assert bot.send_message.await_count + bot.send_photo.await_count == 0
+    # Единственное отдельное сообщение — следующий шаг после первой тренировки
+    # (handlers.workout._send_first_workout_next_step), и оно одно на оба тапа.
+    sent = [c.kwargs.get("text") for c in bot.send_message.await_args_list]
+    assert sent == [i18n.t("workout.first_next_step")]
+    assert bot.send_photo.await_count == 0
     callback2.answer.assert_awaited_once()
 
 

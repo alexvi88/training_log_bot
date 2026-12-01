@@ -357,8 +357,11 @@ async def menu_achievements(callback: CallbackQuery, state: FSMContext):
     # hist:menu — существующая ручка «в главное меню» (hist_to_menu ниже зовёт
     # _show_main_menu); отдельной заводить незачем, а свежая строка вроде
     # «menu:back» была бы кнопкой, которую никто не слушает.
+    # В меню — «🏠 Меню», как у остальных разделов первого уровня; «⬅️ Назад»
+    # — только старым экранам, пришедшим из прогресса.
     kb.row(InlineKeyboardButton(
-        text=i18n.t("btn.back"), callback_data="prog:groups" if from_progress else "hist:menu"
+        text=i18n.t("btn.back") if from_progress else i18n.t("btn.home_menu"),
+        callback_data="prog:groups" if from_progress else "hist:menu",
     ))
     await ui.safe_edit(
         callback, text, reply_markup=kb.as_markup(), parse_mode="HTML", delete=not from_card
@@ -659,7 +662,7 @@ async def show_progress_entry(callback: CallbackQuery, state: FSMContext):
         # the picker itself can't tell them that until they've already drilled in.
         kb = InlineKeyboardBuilder()
         kb.button(text=i18n.t("history.start_workout_button"), callback_data="menu:start_workout")
-        kb.button(text=i18n.t("btn.back"), callback_data="prog:back")
+        kb.button(text=i18n.t("btn.home_menu"), callback_data="prog:back")
         kb.adjust(1)
         await ui.safe_edit(
             callback,
@@ -694,7 +697,9 @@ async def show_progress_entry(callback: CallbackQuery, state: FSMContext):
         groups, prefix="prog",
         # Без «🏆 Достижения»: они живут в главном меню и на карточке
         # тренировки, а здесь экран про рост конкретных движений (владелец).
-        extra_buttons=[(i18n.t("btn.back"), "prog:back")],
+        # Раздел первого уровня — выход прямо в меню, «🏠 Меню», как у
+        # остальных разделов.
+        extra_buttons=[(i18n.t("btn.home_menu"), "prog:back")],
         show_all=True,
         top_buttons=top_buttons,
     )

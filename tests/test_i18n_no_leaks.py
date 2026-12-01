@@ -280,6 +280,57 @@ async def _screen_main_menu(db, user_id: int) -> str:
     return "\n".join(button.text for row in kb.inline_keyboard for button in row)
 
 
+async def _screen_main_menu_newcomer(db, user_id: int) -> str:
+    """Меню новичка до первой законченной тренировки (keyboards.main_menu,
+    newcomer=True): тренировка, готовая программа, сборка с AI-тренером,
+    импорт, настройки, приложение."""
+    kb = keyboards.main_menu(
+        has_active_workout=False, show_import_button=True, newcomer=True,
+        app_store_url="https://apps.apple.com/app/id1",
+    )
+    return "\n".join(button.text for row in kb.inline_keyboard for button in row)
+
+
+async def _screen_fallback_greeting(db, user_id: int) -> str:
+    """«Привет» новичка без тренировок (handlers.fallback.unhandled_text):
+    ответ и обе кнопки."""
+    from aiogram.enums import ContentType
+
+    from handlers import fallback
+
+    message = MagicMock()
+    message.from_user = SimpleNamespace(id=user_id, username="tester", language_code=None)
+    message.content_type = ContentType.TEXT
+    message.text = "hi"
+    message.reply = AsyncMock(return_value=SimpleNamespace(message_id=2))
+    state = FSMContext(storage=MemoryStorage(), key=StorageKey(bot_id=1, chat_id=user_id, user_id=user_id))
+    await fallback.unhandled_text(message, state)
+    kb = message.reply.await_args.kwargs["reply_markup"]
+    buttons = [b.text for row in kb.inline_keyboard for b in row]
+    return "\n".join([message.reply.await_args.args[0], *buttons])
+
+
+async def _screen_first_workout_card(db, user_id: int) -> str:
+    """Карточка первой тренировки с расшифровкой e1RM в строке и следующий
+    шаг с двумя кнопками (handlers.workout._send_first_workout_next_step)."""
+    from handlers import workout as workout_handlers
+
+    group_id = await db.create_muscle_group(user_id, "Legs")
+    squat = await db.create_exercise(user_id, "Squat", group_id)
+    workout_id = await db.create_workout(user_id)
+    block_id = await db.create_block(workout_id, "single")
+    await db.add_block_exercise(block_id, squat, 0)
+    await db.add_set(block_id, squat, 1, 0, 100.0, 5)
+    blocks = await view_builder.build_block_views(workout_id)
+    card = formatting.build_workout_summary(dt.datetime(2026, 8, 17, 12, 0), blocks, explain_e1rm=True)
+    bot = MagicMock()
+    bot.send_message = AsyncMock()
+    await workout_handlers._send_first_workout_next_step(bot, user_id)
+    kwargs = bot.send_message.await_args.kwargs
+    buttons = [b.text for row in kwargs["reply_markup"].inline_keyboard for b in row]
+    return "\n".join([card, kwargs["text"], *buttons])
+
+
 async def _screen_exercise_picker(db, user_id: int) -> str:
     """Экран «⚙️ Упражнения»: список групп мышц + список упражнений одной
     группы (keyboards.groups_keyboard/exercises_keyboard)."""
@@ -1183,6 +1234,9 @@ SCREENS: list[tuple[str, object]] = [
     ("settings_keyboard", _screen_settings_keyboard),
     ("language_picker", _screen_language_picker),
     ("main_menu", _screen_main_menu),
+    ("main_menu_newcomer", _screen_main_menu_newcomer),
+    ("fallback_greeting", _screen_fallback_greeting),
+    ("first_workout_card", _screen_first_workout_card),
     ("exercise_picker", _screen_exercise_picker),
     ("programs", _screen_programs),
     ("history_list", _screen_history_list),

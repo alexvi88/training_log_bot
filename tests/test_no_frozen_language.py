@@ -88,7 +88,7 @@ def test_persistent_menu_does_not_bind_the_text_at_import():
     """
     source = pathlib.Path("handlers/persistent_menu.py").read_text(encoding="utf-8")
     assert "from handlers.ai_trainer import INTRO_TEXT" not in source
-    assert "ai_trainer_handlers.INTRO_TEXT" in source
+    assert "ai_trainer_handlers.intro_text_for" in source
 
 
 def test_reply_button_labels_match_every_language_at_once():
