@@ -42,6 +42,14 @@ from api_v1_common import ApiError, JSONResponse
 STEPS = frozenset(
     {
         "onboarding_slide_1",
+        # Слайд 1 с iOS-сборки 150 — живой пример записи (подход тапом, «+»
+        # к весу), потом «Ты сейчас в зале?»: в зал или напоминание.
+        "onboarding_demo_set",
+        "onboarding_demo_plus",
+        "onboarding_demo_gym",
+        "onboarding_demo_plan",
+        "onboarding_plan_set",
+        "onboarding_demo_skip",
         "onboarding_slide_2",
         "onboarding_slide_3",
         "onboarding_slide_4",

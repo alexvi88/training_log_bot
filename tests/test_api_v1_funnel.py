@@ -218,3 +218,18 @@ async def test_signin_failures_and_guest_path_in_growth(fresh_db):
     assert "вошли всего: 3</b> (50%) — с Apple 1, гостем 2" in text
     # Гостевые шаги не дублируются общим списком.
     assert "вошёл гостем:" not in text
+
+
+async def test_onboarding_demo_steps_accepted_and_shown(fresh_db):
+    # Слайд-пример (iOS 150): подход тапом, «+», развилка зал/напоминание.
+    import acquisition
+
+    a = str(uuid.uuid4())
+    for step in ("onboarding_slide_1", "onboarding_demo_set", "onboarding_demo_plus",
+                 "onboarding_demo_plan", "onboarding_plan_set"):
+        assert step in api_v1_funnel.STEPS
+        await fresh_db.log_funnel_event(a, step, "ru")
+    text = acquisition.format_app_funnel(await fresh_db.app_funnel(30), 30)
+    assert "↳ пример: записал подход тапом: 1 (100%) (ru 1)" in text
+    assert "↳ «Напомни, когда пойду»: 1 (100%) (ru 1)" in text
+    assert "↳ «В зале — поехали»: 0 (0%)" in text
