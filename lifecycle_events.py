@@ -97,7 +97,7 @@ PROGRAM_ORIGINS = {
 }
 OTHER = "other"
 
-IMPORT_SOURCES = frozenset({"hevy", "strong", "csv", "notes"})
+IMPORT_SOURCES = frozenset({"hevy", "strong", "lyfta", "csv", "notes"})
 # identify — фото тренажёра «что это за упражнение» (exercise_identify.py):
 # тот же вопрос тренеру по квоте, своей формой ответа.
 AI_QUESTION_KINDS = frozenset({"text", "photo", "video", "voice", "identify"})

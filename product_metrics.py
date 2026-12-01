@@ -40,7 +40,7 @@
   `second_workout_finished` (импорт не в счёт), `coach_linked` (под атлетом),
   `ai_question` (`kind` text|photo|video|voice|identify — на списании квоты, то есть на
   отвеченный вопрос), `video_review` (состоявшийся разбор видео), `import_done`
-  (`source` hevy|strong|csv|notes, корзины `workouts`/`sets`; подходы импорта
+  (`source` hevy|strong|lyfta|csv|notes, корзины `workouts`/`sets`; подходы импорта
   по одному не пишутся). Без контекста входа (фоновая задача, скрипт) не
   пишется ничего. Объём: `set_logged` — самое частое, строка на подход (20–30
   на тренировку), то есть не больше, чем уже пишут `action`/`tg_message` на тот

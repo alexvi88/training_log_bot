@@ -231,7 +231,7 @@ ChatGPT и Perplexity. Страницы отдаёт сам сервер бот�
 | Раздел | Адреса | Метка в бота |
 |---|---|---|
 | Главная, AI-тренер, разбор видео, бот в Telegram | `/`, `/ai-coach`, `/video-review`, `/telegram` | `src_seo_home`, `_ai`, `_video`, `_tg` |
-| Переезд | `/import/hevy`, `/import/strong`, `/import/csv` | `src_seo_imp_hevy`, `_imp_strng`, `_imp_csv` |
+| Переезд | `/import/hevy`, `/import/strong`, `/import/lyfta`, `/import/csv` | `src_seo_imp_hevy`, `_imp_strng`, `_imp_lyft`, `_imp_csv` |
 | Калькуляторы | `/tools`, `/tools/1rm`, `/tools/warmup`, `/tools/rpe`, `/tools/wilks` (Wilks, DOTS, IPF GL), `/tools/tonnage`, `/tools/rest-timer`, `/tools/goal` («когда я пожму 100»), `/tools/strength-percentile`; `/tools/plates` снят — 301 на `/tools` | `src_seo_tools`, `_rm1`, `_warmup`, `_rpe`, `_wilks`, `_tonnage`, `_timer`, `_goal`, `_pct` |
 | «Запиши этот подход» под результатом | те же калькуляторы и нормативы; ведёт через `/go/diary` — туда же, куда главная кнопка на этом устройстве | `src_seo_rm1_log`, `_wu_log`, `_rpe_log`, `_wlk_log`, `_str_log`, `_ton_log`, `_tmr_log`, `_goal_log`, `_pct_log` |
 | Нормативы силы | `/strength`, `/strength/<bench-press\|squat\|deadlift>/<men\|women>` | `src_seo_str` |
@@ -435,7 +435,7 @@ Windows не ставим: по правилам площадки — тольк
 > from the muscle groups that are ready, and reviews your form from a video
 > clip.
 >
-> Coming from Hevy or Strong? Import your CSV export in a minute — and the
+> Coming from Hevy, Strong or Lyfta? Import your CSV export in a minute — and the
 > import can be undone.
 >
 > Works as an iPhone app and as a Telegram bot (so Android and desktop too),
@@ -444,7 +444,7 @@ Windows не ставим: по правилам площадки — тольк
 >
 > Free.
 
-**«Альтернатива для»**: Hevy, Strong, Fitbod, JEFIT, FitNotes, Boostcamp,
+**«Альтернатива для»**: Hevy, Strong, Lyfta, Fitbod, JEFIT, FitNotes, Boostcamp,
 Alpha Progression. Беговые и шагомеры (Strava, Google Fit) — не наши.
 
 **Скриншоты** — те же, что в App Store, 3–5 штук: ввод «100 8», ответ
@@ -459,7 +459,7 @@ AI-тренера, график прогресса, итог тренировк�
 - **Description** (до 260): Log a set by typing "100 8". Full history and
   charts are free — no 3-month limit. The AI coach reads your actual sets,
   tells you where you've stalled, builds programs and reviews form from
-  video. Imports Hevy/Strong CSV. iPhone + Telegram.
+  video. Imports Hevy/Strong/Lyfta CSV. iPhone + Telegram.
 - **Topics**: Health & Fitness, Artificial Intelligence, iOS, Telegram,
   Productivity. **Pricing**: Free.
 - **Links**: сайт с `utm_source=producthunt`, App Store, бот
@@ -479,7 +479,7 @@ AI-тренера, график прогресса, итог тренировк�
 > • The AI coach reads your real sets: where you've stalled, what's
 >   recovered, what to train today. It can build a full program or a one-off
 >   session, and review your form from a short video.
-> • Moving from Hevy or Strong? Drop in the CSV export — and you can undo
+> • Moving from Hevy, Strong or Lyfta? Drop in the CSV export — and you can undo
 >   the import if something looks off.
 > • It also connects to Claude and ChatGPT, so you can ask "did my bench
 >   move this month?" right in your chat.
