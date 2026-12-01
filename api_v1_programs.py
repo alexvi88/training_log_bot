@@ -680,6 +680,12 @@ def _catalog_program_json(program: dict, lang: str) -> dict[str, Any]:
         # «Подойдёт ли мне»: средняя длительность дня и что нужно в зале.
         "minutes": seed_data.program_minutes(key),
         "equipment": seed_data.program_equipment(key, lang),
+        # Обложка: `cover` — копия 512 px для карточки списка, `cover_full` —
+        # 1024×1024 для экрана программы; относительные адреса раздачи
+        # /v1/media/programs/… (как `thumb` у упражнения). null — обложки нет;
+        # старые сборки поля не знают и не читают.
+        "cover": seed_data.program_cover_url(key, thumb=True),
+        "cover_full": seed_data.program_cover_url(key),
         "days": [
             {
                 "name": seed_data.localized_program_day_name(key, i, lang),

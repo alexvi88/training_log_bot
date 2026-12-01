@@ -220,10 +220,12 @@ def _wrap(draw, text: str, font, width: int) -> list[str]:
     return lines
 
 
-def render_og(title: str, eyebrow: str, footer: str) -> bytes:
+def render_og(title: str, eyebrow: str, footer: str, art: Optional[str] = None) -> bytes:
     """PNG 1200×630: тёплый градиент, тренер справа, заголовок слева.
 
-    Текст рисуется сырым — экранировать его здесь нельзя (см. докстроку модуля)."""
+    `art` — свой квадратный рисунок вместо тренера (обложка программы каталога,
+    seed_data.program_cover_file). Текст рисуется сырым — экранировать его
+    здесь нельзя (см. докстроку модуля)."""
     from PIL import Image, ImageDraw, ImageFilter
 
     w, h = OG_SIZE
@@ -234,7 +236,7 @@ def render_og(title: str, eyebrow: str, footer: str) -> bytes:
     gd.ellipse((560, -260, 1360, 520), fill=(150, 62, 22))
     glow = glow.filter(ImageFilter.GaussianBlur(140))
     img = Image.blend(img, glow, 0.85)
-    coach = Image.open(COACH_SOURCE).convert("RGB").resize((h, h), Image.LANCZOS)
+    coach = Image.open(art or COACH_SOURCE).convert("RGB").resize((h, h), Image.LANCZOS)
     mask = Image.new("L", (h, h), 255)
     md = ImageDraw.Draw(mask)
     fade = 260
@@ -264,7 +266,7 @@ def render_og(title: str, eyebrow: str, footer: str) -> bytes:
     return out.getvalue()
 
 
-def og_png(cache_key: str, title: str, eyebrow: str, footer: str) -> bytes:
+def og_png(cache_key: str, title: str, eyebrow: str, footer: str, art: Optional[str] = None) -> bytes:
     """Картинка из кэша памяти, с диска или свежая — в этом порядке."""
     with _og_lock:
         cached = _og_memory.get(cache_key)
@@ -280,7 +282,7 @@ def og_png(cache_key: str, title: str, eyebrow: str, footer: str) -> bytes:
     except OSError:
         pass
     if data is None:
-        data = render_og(title, eyebrow, footer)
+        data = render_og(title, eyebrow, footer, art)
         try:
             os.makedirs(OG_CACHE_DIR, exist_ok=True)
             tmp = f"{disk}.{os.getpid()}.tmp"

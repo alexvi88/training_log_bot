@@ -39,6 +39,7 @@ English-only by accident.
 
 from __future__ import annotations
 
+import os
 import re
 from typing import Optional
 
@@ -1432,6 +1433,52 @@ WORKOUT_PROGRAMS = [
 
 # Fast lookup by key for the handlers (callback data carries the key).
 PROGRAM_BY_KEY = {p["key"]: p for p in WORKOUT_PROGRAMS}
+
+
+# ---------- обложки программ каталога ----------
+#
+# Ключ программы → слаг обложки: `media/programs/<слаг>_cover.jpg` (1024×1024,
+# как рисовали — docs/program_covers.md) и уменьшенная копия для карточек
+# списка `media/programs/thumbs/<слаг>_cover.jpg` (512 px,
+# scripts/gen_exercise_thumbs.py). Одна точка на бот, `/v1` и сайт; новая
+# программа каталога без строки здесь и без файла валит
+# tests/test_program_covers.py.
+PROGRAM_COVER_SLUGS: dict[str, str] = {
+    "fullbody2": "full_body_2",
+    "fullbody3": "full_body_3",
+    "strength5x5": "strength_5x5",
+    "upperlower": "upper_lower",
+    "ppl": "ppl",
+    "split3": "split_3",
+    "glutes3": "glutes_legs",
+}
+PROGRAM_COVER_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "media", "programs")
+
+
+def program_cover_name(key: str) -> Optional[str]:
+    """Имя файла обложки (`<слаг>_cover.jpg`) или None — у программы её нет."""
+    slug = PROGRAM_COVER_SLUGS.get(key)
+    return f"{slug}_cover.jpg" if slug else None
+
+
+def program_cover_file(key: str, thumb: bool = False) -> Optional[str]:
+    """Путь на диске к обложке (или к её копии 512 px) — None без файла."""
+    name = program_cover_name(key)
+    if name is None:
+        return None
+    path = os.path.join(PROGRAM_COVER_DIR, "thumbs", name) if thumb else os.path.join(PROGRAM_COVER_DIR, name)
+    return path if os.path.isfile(path) else None
+
+
+def program_cover_url(key: str, thumb: bool = False) -> Optional[str]:
+    """Относительный адрес раздачи (`/media/programs/[thumbs/]<слаг>_cover.jpg`,
+    маршрут api_v1_media.get_program_cover) — тот же стиль, что `thumb` у
+    упражнения. Нет копии 512 px — полная обложка; нет файла — None."""
+    if program_cover_file(key, thumb=thumb):
+        return f"/media/programs/{'thumbs/' if thumb else ''}{program_cover_name(key)}"
+    if thumb:
+        return program_cover_url(key)
+    return None
 
 
 # ---------- program text localization ----------

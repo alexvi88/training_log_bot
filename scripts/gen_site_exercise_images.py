@@ -21,6 +21,12 @@
 Запуск после добавления упражнения в seo_pages.EXERCISES или в каталог:
 
     python scripts/gen_site_exercise_images.py
+
+Тем же заходом — обложки программ каталога для сайта:
+`media/site/programs/<слаг>-<ширина>.{avif,webp}` из
+`media/programs/<слаг>_cover.jpg` (1024×1024, seed_data.PROGRAM_COVER_SLUGS).
+Квадрат как есть, без тонировки (обложки рисованы уже в нашей палитре), ширины
+360 (карточка списка) и 720 (шапка страницы программы и карточка 2×).
 """
 
 from __future__ import annotations
@@ -34,6 +40,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 SRC = os.path.join(ROOT, "media", "exercises")
 OUT = os.path.join(ROOT, "media", "site", "ex")
+PROGRAMS_OUT = os.path.join(ROOT, "media", "site", "programs")
 WIDTHS = (360, 720)
 QUALITY = {"webp": 82, "avif": 60}
 
@@ -77,7 +84,29 @@ def main() -> int:
                     img.save(os.path.join(OUT, f"{slug}_{frame}-{width}.{fmt}"), quality=q, method=6 if fmt == "webp" else None)
                     count += 1
     print(f"{count} files in {OUT}", file=sys.stderr)
+    print(f"{program_covers()} files in {PROGRAMS_OUT}", file=sys.stderr)
     return 0
+
+
+def program_covers() -> int:
+    import seed_data
+
+    os.makedirs(PROGRAMS_OUT, exist_ok=True)
+    count = 0
+    for key, slug in seed_data.PROGRAM_COVER_SLUGS.items():
+        src = seed_data.program_cover_file(key)
+        if src is None:
+            continue
+        base = Image.open(src).convert("RGB")
+        for width in WIDTHS:
+            img = base.resize((width, width), Image.LANCZOS)
+            for fmt, q in QUALITY.items():
+                out = os.path.join(PROGRAMS_OUT, f"{slug}-{width}.{fmt}")
+                if os.path.exists(out):
+                    continue
+                img.save(out, quality=q, method=6 if fmt == "webp" else None)
+                count += 1
+    return count
 
 
 if __name__ == "__main__":

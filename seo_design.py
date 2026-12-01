@@ -720,6 +720,14 @@ ul.reasons li { margin: 0 0 10px; }
 .variant-grid h3 { margin: 0 0 var(--s3); }
 .week td.muted { color: var(--dim); }
 .card.static { cursor: default; }
+/* Catalog program covers (square, bottom quarter fades to black):
+   4:3 crop anchored near the top on cards, the whole square in the page hero. */
+.cover-card img { object-position: center 20%; }
+.program-hero { display: grid; gap: var(--s5); align-items: center; }
+.program-hero picture { display: block; max-width: 420px; }
+.program-hero img { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: var(--r); background: #120b09;
+  box-shadow: inset 0 0 0 1px rgba(255,214,186,.14); }
+@media (min-width: 940px) { .program-hero { grid-template-columns: 1fr 420px; gap: var(--s6); } }
 form.calc textarea { font: 500 16px/1.55 var(--display); color: var(--fg); background-color: rgba(0,0,0,.28); border: 1px solid var(--line2);
   border-radius: 12px; padding: 12px 14px; width: 100%; min-height: 280px; resize: vertical; }
 form.calc textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,138,61,.25); }
