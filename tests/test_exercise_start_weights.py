@@ -47,17 +47,19 @@ def test_sane_ordering():
     assert m("Жим ногами") > m("Присед со штангой")
     assert m("Становая тяга") > m("Присед со штангой")
     assert m("Подъём гантелей на бицепс") < m("Подъём штанги на бицепс")
+    assert m("Жим ногами") > m("Становая тяга") > m("Присед со штангой")
     # Штанга — с грифом: не легче пустого олимпийского.
     for name in ("Жим штанги лёжа", "Присед со штангой", "Становая тяга", "Жим штанги стоя"):
         assert sw.START_WEIGHTS_KG[name][1] >= 20, name
 
 
 def test_gender_and_unit_choice():
-    bench = "Жим штанги лёжа"  # (70, 35)
-    assert sw.kg_for(bench, "male") == 70
-    assert sw.kg_for(bench, "female") == 35
-    # Пол не выбран — середина вниз до 5: (70 + 35) / 2 = 52.5 → 50.
-    assert sw.kg_for(bench, None) == 50
+    bench = "Жим штанги лёжа"  # (50, 20) — якорь владельца: женщине пустой гриф
+    assert sw.kg_for(bench, "male") == 50
+    assert sw.kg_for(bench, "female") == 20
+    # Пол не выбран — середина вниз до 5: (50 + 20) / 2 = 35.
+    assert sw.kg_for(bench, None) == 35
+    assert sw.kg_for("Присед со штангой", None) == 45  # (60 + 30) / 2
     assert sw.kg_for("Круги гантелями лёжа", None) == 5
     assert sw.kg_for("Планка", "male") is None
     assert sw.kg_for("Моё упражнение", "male") is None
@@ -94,12 +96,12 @@ async def _add_template(client, query, identity):
 async def test_start_weight_over_api(fresh_db):
     cases = [
         # (uid, lang, gender, unit, жим в единице атлета)
-        (201, "en", "male", "kg", 70.0),
-        (202, "ru", "female", "kg", 35.0),
-        (203, "en", None, "kg", 50.0),
-        (204, "ru", "male", "lb", 155.0),
-        (205, "en", "female", "lb", 75.0),
-        (206, "ru", None, "lb", 110.0),  # 50 кг → 110.2 → 110 lb
+        (201, "en", "male", "kg", 50.0),
+        (202, "ru", "female", "kg", 20.0),
+        (203, "en", None, "kg", 35.0),
+        (204, "ru", "male", "lb", 110.0),  # 50 кг → 110.2 → 110 lb
+        (205, "en", "female", "lb", 45.0),  # 20 кг → 44.1 → 45 lb
+        (206, "ru", None, "lb", 75.0),  # 35 кг → 77.2 → 75 lb
     ]
     for uid, lang, gender, unit, expected in cases:
         client = await _client(fresh_db, uid, lang=lang, gender=gender, unit=unit)
@@ -122,7 +124,7 @@ async def test_reps_only_has_no_start_weight_and_block_carries_it(fresh_db):
     pullups = await _add_template(client, "pull", "Подтягивания")
     assert pullups["reps_only"] is True and pullups["start_weight"] is None
     squat = await _add_template(client, "squat", "Присед со штангой")
-    assert squat["start_weight"] == 80.0
+    assert squat["start_weight"] == 60.0
     resp = await client.post("/workouts/active", json={})
     assert resp.status_code in (200, 201), resp.text
     workout = resp.json()
@@ -133,5 +135,5 @@ async def test_reps_only_has_no_start_weight_and_block_carries_it(fresh_db):
     assert resp.status_code in (200, 201), resp.text
     detail = (await client.get(f"/workouts/{workout['id']}")).json()
     block_exercises = [e for b in detail["blocks"] for e in b["exercises"]]
-    assert [e["start_weight"] for e in block_exercises if e["exercise_id"] == squat["id"]] == [80.0]
+    assert [e["start_weight"] for e in block_exercises if e["exercise_id"] == squat["id"]] == [60.0]
     await client.aclose()
