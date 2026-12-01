@@ -81,6 +81,7 @@ import config
 import crowd_standing
 import dashboard_data
 import db
+import exercise_start_weights
 import finish_tonnage
 import formatting
 import history_search_data
@@ -2542,6 +2543,17 @@ async def _workout_detail_json(workout, user=None, *, group_lang: Optional[str] 
                     # только повторы (seed_data.is_reps_only).
                     "reps_only": seed_data.exercise_is_reps_only(
                         rows.exercises.get(be["exercise_id"])
+                    ),
+                    # Вес «для старта» — в единице и по полу владельца
+                    # тренировки (exercise_start_weights), как у объекта
+                    # упражнения в GET /exercises.
+                    "start_weight": (
+                        exercise_start_weights.start_weight(
+                            rows.exercises[be["exercise_id"]],
+                            unit=lang_user["unit"], gender=lang_user["gender"],
+                        )
+                        if lang_user is not None and be["exercise_id"] in rows.exercises
+                        else None
                     ),
                     "sets": [
                         {**_set_json(s), "is_gold": i == gold_index}
