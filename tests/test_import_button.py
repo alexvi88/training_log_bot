@@ -13,7 +13,7 @@ def _button_texts(markup):
 def test_import_button_shown_on_empty_diary():
     markup = keyboards.main_menu(has_active_workout=False, show_import_button=True)
     (button,) = [
-        b for row in markup.inline_keyboard for b in row if "Перенести историю" in b.text
+        b for row in markup.inline_keyboard for b in row if "Перенести из" in b.text
     ]
     # ":menu" — «Отмена» внутри флоу (handlers/csv_import.py:import_cancel)
     # различает, откуда зашли, и возвращает туда же, а не всегда в настройки.
@@ -22,7 +22,7 @@ def test_import_button_shown_on_empty_diary():
 
 def test_import_button_hidden_with_history():
     markup = keyboards.main_menu(has_active_workout=False, show_import_button=False)
-    assert not any("Перенести историю" in text for text in _button_texts(markup))
+    assert not any("Перенести из" in text for text in _button_texts(markup))
 
 
 def test_quicklog_flow_is_gone():
@@ -37,7 +37,7 @@ def test_quicklog_flow_is_gone():
 async def test_main_menu_kb_offers_import_only_while_diary_is_empty(fresh_db, user_id):
     db = fresh_db
     markup = await workout._main_menu_kb(user_id, active=None)
-    assert any("Перенести историю" in text for text in _button_texts(markup))
+    assert any("Перенести из" in text for text in _button_texts(markup))
 
     group_id = await db.create_muscle_group(user_id, "Грудь")
     ex_id = await db.create_exercise(user_id, "Жим лёжа", group_id)
@@ -48,4 +48,4 @@ async def test_main_menu_kb_offers_import_only_while_diary_is_empty(fresh_db, us
     await db.finish_workout(workout_id)
 
     markup = await workout._main_menu_kb(user_id, active=None)
-    assert not any("Перенести историю" in text for text in _button_texts(markup))
+    assert not any("Перенести из" in text for text in _button_texts(markup))
