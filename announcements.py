@@ -393,6 +393,56 @@ async def _pin(bot: Bot, telegram_id: int, message, ann: Announcement) -> None:
         logger.warning("Announcement %s: could not pin for user %s", ann.key, telegram_id)
 
 
+# Анонс приложения для новичка: релиз разослан тем, кто был в боте на момент
+# одобрения (cutoff в db.list_announcement_recipients), а пришедший позже
+# закрепа «📱 Дневник в App Store» не видел вовсе. Ему то же сообщение уходит
+# сразу после выбора языка (handlers/workout.onboarding_language_set) — тем же
+# текстом, теми же кнопками и с той же отметкой в `pushes` под ключом
+# рассылки: дубля не будет ни от рассылки, ни от второго тапа.
+APP_ANNOUNCEMENTS = (RELEASE_IOS_APP_RU, RELEASE_IOS_APP_EN)
+# Двойной тап по языку — два апдейта почти разом; отметка в `pushes` пишется
+# после отправки, и без этого набора оба увидели бы «ещё не уходило».
+_newcomer_app_sending: set[int] = set()
+
+
+def app_announcement_for(lang: str | None) -> Announcement:
+    """Русский — русским, остальным английский: своего текста у рассылки нет
+    (то же правило, что у `_recipients`)."""
+    return RELEASE_IOS_APP_RU if lang == "ru" else RELEASE_IOS_APP_EN
+
+
+async def send_app_to_newcomer(bot: Bot, telegram_id: int, lang: str | None) -> bool:
+    """Прислать новичку анонс приложения и тихо закрепить его.
+
+    Раз на человека: стоит отметка любой из языковых версий — молчим. Не
+    шлём, пока на развороте нет ссылки на App Store (`available`), и тем, у
+    кого приложение уже есть (`_not_for`). Закреп — `_pin`, ошибки которого и
+    так только в лог. Сбой отправки онбординг не роняет: приветствие важнее.
+    Возвращает, ушло ли сообщение."""
+    ann = app_announcement_for(lang)
+    if not ann.available() or telegram_id in _newcomer_app_sending:
+        return False
+    _newcomer_app_sending.add(telegram_id)
+    try:
+        for known in APP_ANNOUNCEMENTS:
+            if await db.has_announcement_push(telegram_id, known.key):
+                return False
+        if await _not_for(ann, telegram_id, await db.get_user(telegram_id)):
+            return False
+        try:
+            message = await _send_one(bot, telegram_id, ann)
+        except Exception:
+            logger.exception("Newcomer app announcement failed for user %s", telegram_id)
+            return False
+        await db.record_push(
+            telegram_id, ann.key, ann.text, dt.date.today().isoformat(),
+            tg_message_id=getattr(message, "message_id", None),
+        )
+        return True
+    finally:
+        _newcomer_app_sending.discard(telegram_id)
+
+
 async def _has_app(telegram_id: int, user) -> bool:
     """Приложение у человека уже стоит: app-only аккаунт или привязанный
     iOS-девайс (см. `Announcement.skip_app_users`)."""

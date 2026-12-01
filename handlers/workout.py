@@ -515,14 +515,19 @@ def _logging_hint(
 ) -> str:
     # reps_only — упражнение своим весом без доп. веса (seed_data.is_reps_only):
     # вес не вводится вовсе, и подсказки про «вес и повторы» здесь врут.
+    #
+    # Подсказка ввода строкой — только когда ряда кнопок с повторами нет
+    # (упражнение без истории и без подхода сегодня). Есть ряд — внизу и так
+    # стоит его подпись «🔢 Жми повторы на …», и две инструкции подряд («вес и
+    # повторы через пробел (или только повторы…)» плюс «цифры внизу…») читались
+    # стеной текста под каждым подходом (решение владельца: оставить одну).
+    # Отсюда же ушёл хвост «можно только повторы — вес возьму с последнего»:
+    # он появлялся только при подходе сегодня, а тогда ряд есть всегда.
     base = None
-    if show_instruction:
-        if reps_only:
-            base = i18n.t("workout.instruction_base_reps_only")
-        else:
-            base = i18n.t("workout.instruction_base")
-            if has_sets:
-                base += i18n.t("workout.instruction_reps_only")
+    if show_instruction and not reps_row:
+        base = i18n.t(
+            "workout.instruction_base_reps_only" if reps_only else "workout.instruction_base"
+        )
     # The program's recommended sets×reps, if this exercise was opened from a
     # routine that carries one — shown above the history/warning lines since
     # it's the plan for today, not a look back at a previous session.
@@ -1204,6 +1209,16 @@ async def onboarding_language_set(callback: CallbackQuery, state: FSMContext):
     # клавиатуру надо переслать, если выбор разошёлся с догадкой.
     if lang != i18n.normalize(callback.from_user.language_code):
         await attach_silently(callback.message, callback.from_user.id)
+    # Ссылка на приложение — тем же закрепом, что у старожилов (анонс
+    # release_ios_app_*). Именно здесь, до приветствия: сообщение и служебная
+    # строка «закрепил» ложатся выше, а приветствие с кнопкой «НАЧАТЬ» —
+    # последним в чате (экран выбора языка уже не на дне, и safe_edit ниже
+    # пришлёт меню новым сообщением). Закреп после меню утянул бы его вверх
+    # под служебную строку. Раз на человека и тихо — см.
+    # announcements.send_app_to_newcomer.
+    import announcements
+
+    await announcements.send_app_to_newcomer(callback.bot, callback.from_user.id, lang)
     # Новичок только что заведён — активной тренировки у него быть не может,
     # так что здесь нет ветки stale-workout предупреждения из cmd_start: она
     # для этого пользователя всегда пуста.
