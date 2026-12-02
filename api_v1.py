@@ -2560,6 +2560,13 @@ async def _workout_detail_json(workout, user=None, *, group_lang: Optional[str] 
                     "exercise_id": be["exercise_id"],
                     "display_name": be["display_name"],
                     "gold_e1rm": gold_e1rm,
+                    # Тот же 1ПМ под ключом, который читает сборка 166:
+                    # `.convertFromSnakeCase` делает из «gold_e1rm» «goldE1Rm»
+                    # (цифра — граница слова у `capitalized`), а свойство там
+                    # `goldE1rm` — без этого дубля строка «1ПМ · было» в 166
+                    # пустая. Ключ без подчёркиваний декодер не трогает.
+                    # Убрать, когда 166 уйдёт (167+ читает gold_e1rm сам).
+                    "goldE1rm": gold_e1rm,
                     "e1rm_bar": e1rm_bar,
                     # Своим весом без доп. веса — живой трекер спрашивает
                     # только повторы (seed_data.is_reps_only).
