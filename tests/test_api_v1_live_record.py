@@ -128,6 +128,36 @@ async def test_active_workout_marks_the_one_gold_set(fresh_db, client_factory):
 
 
 @pytest.mark.asyncio
+async def test_gold_set_carries_its_e1rm_and_the_bar_it_beat(fresh_db, client_factory):
+    """Табличка рекорда в приложении объясняет, почему это рекорд: 1ПМ подхода
+    и прошлая планка (владелец: «непрозрачно, почему это рекорд»). У
+    упражнения без 🥇 — оба поля null. RPE считается: 100×8 @7.5 — 10.5
+    повторов, 100 × (1 + 10.5/30) = 135."""
+    client = await _linked_client(fresh_db, client_factory)
+    exercise_id = (await client.post("/exercises", json={"name": "Жим лёжа"})).json()["id"]
+    other_id = (await client.post("/exercises", json={"name": "Тяга"})).json()["id"]
+
+    first = (await client.post("/workouts/backfill", json={"date": "2024-01-01"})).json()["id"]
+    for ex in (exercise_id, other_id):
+        await client.post(f"/workouts/{first}/sets", json={"exercise_id": ex, "weight": 100, "reps": 5})
+    await client.post(f"/workouts/{first}/finish", json={})
+
+    second = (await client.post("/workouts/active")).json()["id"]
+    await client.post(
+        f"/workouts/{second}/sets",
+        json={"exercise_id": exercise_id, "weight": 100, "reps": 8, "rpe": 7.5},
+    )
+    await client.post(f"/workouts/{second}/sets", json={"exercise_id": other_id, "weight": 50, "reps": 5})
+
+    body = (await client.get("/workouts/active")).json()
+    bench = _exercise_entry(body, exercise_id)
+    assert bench["gold_e1rm"] == 135.0
+    assert bench["e1rm_bar"] == round(100 * (1 + 5 / 30), 1)
+    other = _exercise_entry(body, other_id)
+    assert other["gold_e1rm"] is None and other["e1rm_bar"] is None
+
+
+@pytest.mark.asyncio
 async def test_first_ever_workout_of_exercise_has_no_gold(fresh_db, client_factory):
     """Упражнение впервые — `is_gold` ни на одном подходе, иначе приложение
     проиграет анимацию рекорда на каждом новом упражнении, где бить нечего."""

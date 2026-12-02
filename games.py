@@ -21,8 +21,13 @@ from typing import Optional
 import config
 import i18n
 
-# Порядок — тот, в котором игры показывает приложение (GET /v1/games).
+# Какие игры принимают счёт (POST) и держат рейтинг. «sort» («Разложи по
+# стойкам») из приложения выпилена (владелец), но старые сборки ещё её
+# присылают — счёт принимаем, а в списке и значках её больше нет.
 GAMES: tuple[str, ...] = ("catch", "weigh", "sort", "runner")
+RETIRED_GAMES: frozenset[str] = frozenset({"sort"})
+# Порядок — тот, в котором игры показывает приложение (GET /v1/games).
+LISTED_GAMES: tuple[str, ...] = tuple(g for g in GAMES if g not in RETIRED_GAMES)
 
 # Проверка правдоподобия: потолок счёта по длительности партии. Партия выше
 # потолка не пишется (202, accepted=false) — это не ошибка человека, а либо
@@ -84,7 +89,6 @@ BADGES: tuple[Badge, ...] = (
     Badge("catch_100", "catch", 100, cumulative=True),
     Badge("catch_50_run", "catch", 50),
     Badge("weigh_10", "weigh", 10),
-    Badge("sort_5", "sort", 5),
     Badge("runner_1km", "runner", 1000),
 )
 

@@ -2379,3 +2379,12 @@ async def test_program_build_shows_a_status_before_the_first_round(fresh_db, use
         events.clear()
         await ai_trainer._ask_plain(user_id, "жим?", [], on_status=on_status, backend=object())
         assert i18n.t("ai.tool_status.program_build") not in events
+
+
+def test_workout_comment_names_sets_with_their_rpe():
+    """Разбор называл «130×3» там, где человек записал «130×3 @8», — его
+    отметку тренер будто не заметил (владелец). Промпт велит называть подход
+    вместе с RPE и опираться на запас."""
+    prompt = ai_trainer.WORKOUT_COMMENT_SYSTEM_PROMPT
+    assert "130×3 @8" in prompt
+    assert "RPE" in prompt

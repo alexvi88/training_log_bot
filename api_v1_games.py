@@ -145,7 +145,7 @@ async def get_games(request: Request) -> JSONResponse:
     user_id, _user = await authed_user(request)
     summaries = await db.game_summaries(user_id)
     games_json = []
-    for game in games.GAMES:
+    for game in games.LISTED_GAMES:
         s = summaries.get(game)
         games_json.append({
             "game": game,

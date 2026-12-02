@@ -5,8 +5,10 @@
     "exercises": [
      {
       "display_name": "Жим лёжа",
+      "e1rm_bar": null,
       "e1rm_text": null,
       "exercise_id": 330,
+      "gold_e1rm": null,
       "group_tag": "ГРУДЬ",
       "has_record": false,
       "note": "заметка 150/0",
@@ -47,8 +49,10 @@
     "exercises": [
      {
       "display_name": "Тяга",
+      "e1rm_bar": null,
       "e1rm_text": null,
       "exercise_id": 332,
+      "gold_e1rm": null,
       "group_tag": "БИЦЕПС",
       "has_record": false,
       "note": "заметка 150/1",
@@ -94,8 +98,10 @@
      },
      {
       "display_name": "Странное",
+      "e1rm_bar": 179.4,
       "e1rm_text": null,
       "exercise_id": 337,
+      "gold_e1rm": 196.0,
       "group_tag": "СВОЯ",
       "has_record": false,
       "note": "заметка 150/2",
@@ -147,8 +153,10 @@
     "exercises": [
      {
       "display_name": "Странное",
+      "e1rm_bar": 179.4,
       "e1rm_text": null,
       "exercise_id": 337,
+      "gold_e1rm": 189.0,
       "group_tag": "СВОЯ",
       "has_record": false,
       "note": "заметка 150/2",
@@ -189,8 +197,10 @@
     "exercises": [
      {
       "display_name": "Присед",
+      "e1rm_bar": 177.8,
       "e1rm_text": null,
       "exercise_id": 331,
+      "gold_e1rm": 209.0,
       "group_tag": "ТРИЦЕПС",
       "has_record": false,
       "note": "заметка 150/3",
@@ -242,8 +252,10 @@
     "exercises": [
      {
       "display_name": "Подтягивания",
+      "e1rm_bar": null,
       "e1rm_text": null,
       "exercise_id": 334,
+      "gold_e1rm": null,
       "group_tag": "БИЦЕПС",
       "has_record": false,
       "note": "заметка 150/4",
@@ -284,8 +296,10 @@
     "exercises": [
      {
       "display_name": "Жим стоя",
+      "e1rm_bar": 172.9,
       "e1rm_text": null,
       "exercise_id": 333,
+      "gold_e1rm": 210.0,
       "group_tag": "ПЛЕЧИ",
       "has_record": false,
       "note": "заметка 150/5",
@@ -353,8 +367,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 133.3кг",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -395,8 +411,10 @@
      "exercises": [
       {
        "display_name": "Тяга",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 129.8кг",
        "exercise_id": 332,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -448,8 +466,10 @@
      "exercises": [
       {
        "display_name": "Присед",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 140кг",
        "exercise_id": 331,
+       "gold_e1rm": null,
        "group_tag": "ТРИЦЕПС",
        "has_record": false,
        "note": null,
@@ -512,8 +532,10 @@
      "exercises": [
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 138.4кг",
        "exercise_id": 333,
+       "gold_e1rm": null,
        "group_tag": "ПЛЕЧИ",
        "has_record": false,
        "note": null,
@@ -576,8 +598,10 @@
      "exercises": [
       {
        "display_name": "Странное",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 116.7кг",
        "exercise_id": 337,
+       "gold_e1rm": null,
        "group_tag": "СВОЯ",
        "has_record": false,
        "note": null,
@@ -618,8 +642,10 @@
      "exercises": [
       {
        "display_name": "Жим лёжа",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 140кг",
        "exercise_id": 330,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": null,
@@ -694,8 +720,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 140кг",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": true,
        "note": null,
@@ -747,8 +775,10 @@
      "exercises": [
       {
        "display_name": "Тяга",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 150.3кг (−1.3кг к 6 янв)",
        "exercise_id": 332,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -800,8 +830,10 @@
      "exercises": [
       {
        "display_name": "Странное",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 155.5кг",
        "exercise_id": 337,
+       "gold_e1rm": null,
        "group_tag": "СВОЯ",
        "has_record": true,
        "note": null,
@@ -864,8 +896,10 @@
      "exercises": [
       {
        "display_name": "Скручивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 119.6кг (−25.6кг к 6 янв)",
        "exercise_id": 336,
+       "gold_e1rm": null,
        "group_tag": null,
        "has_record": false,
        "note": null,
@@ -928,8 +962,10 @@
      "exercises": [
       {
        "display_name": "Присед",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 116.7кг (+5кг к 6 янв)",
        "exercise_id": 331,
+       "gold_e1rm": null,
        "group_tag": "ТРИЦЕПС",
        "has_record": false,
        "note": null,
@@ -981,8 +1017,10 @@
      "exercises": [
       {
        "display_name": "Отжимания",
+       "e1rm_bar": null,
        "e1rm_text": null,
        "exercise_id": 335,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": null,
@@ -1034,8 +1072,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 140кг",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": true,
        "note": null,
@@ -1110,8 +1150,10 @@
      "exercises": [
       {
        "display_name": "Тяга",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 106.7кг (+4.2кг к 9 янв)",
        "exercise_id": 332,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -1152,8 +1194,10 @@
      "exercises": [
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 140кг (−1.7кг к 9 янв)",
        "exercise_id": 333,
+       "gold_e1rm": null,
        "group_tag": "ПЛЕЧИ",
        "has_record": false,
        "note": null,
@@ -1194,8 +1238,10 @@
      "exercises": [
       {
        "display_name": "Отжимания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 160кг (−26.7кг к 9 янв)",
        "exercise_id": 335,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": null,
@@ -1247,8 +1293,10 @@
      "exercises": [
       {
        "display_name": "Присед",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 120кг (−23.5кг к 9 янв)",
        "exercise_id": 331,
+       "gold_e1rm": null,
        "group_tag": "ТРИЦЕПС",
        "has_record": false,
        "note": null,
@@ -1289,8 +1337,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 240кг",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": true,
        "note": null,
@@ -1353,8 +1403,10 @@
      "exercises": [
       {
        "display_name": "Странное",
+       "e1rm_bar": null,
        "e1rm_text": null,
        "exercise_id": 337,
+       "gold_e1rm": null,
        "group_tag": "СВОЯ",
        "has_record": false,
        "note": null,
@@ -1384,8 +1436,10 @@
      "exercises": [
       {
        "display_name": "Странное",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 120кг (+0.4кг к 9 янв)",
        "exercise_id": 337,
+       "gold_e1rm": null,
        "group_tag": "СВОЯ",
        "has_record": false,
        "note": null,
@@ -1448,8 +1502,10 @@
      "exercises": [
       {
        "display_name": "Присед",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 126.4кг (+6.4кг к 12 янв)",
        "exercise_id": 331,
+       "gold_e1rm": null,
        "group_tag": "ТРИЦЕПС",
        "has_record": false,
        "note": null,
@@ -1490,8 +1546,10 @@
      "exercises": [
       {
        "display_name": "Жим лёжа",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 150кг (+35.5кг к 6 янв)",
        "exercise_id": 330,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": true,
        "note": null,
@@ -1543,8 +1601,10 @@
      "exercises": [
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 135кг (−5кг к 12 янв)",
        "exercise_id": 333,
+       "gold_e1rm": null,
        "group_tag": "ПЛЕЧИ",
        "has_record": false,
        "note": null,
@@ -1585,8 +1645,10 @@
      "exercises": [
       {
        "display_name": "Тяга",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 153.8кг (+47.1кг к 12 янв)",
        "exercise_id": 332,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": true,
        "note": null,
@@ -1638,8 +1700,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 210кг (−30кг к 12 янв)",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -1703,8 +1767,10 @@
      "exercises": [
       {
        "display_name": "Тяга",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 88кг (−41.8кг к 19 янв)",
        "exercise_id": 332,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -1756,8 +1822,10 @@
      "exercises": [
       {
        "display_name": "Отжимания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 186.7кг (−2.3кг к 19 янв)",
        "exercise_id": 335,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": null,
@@ -1809,8 +1877,10 @@
      "exercises": [
       {
        "display_name": "Скручивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 126.7кг (+16.7кг к 19 янв)",
        "exercise_id": 336,
+       "gold_e1rm": null,
        "group_tag": null,
        "has_record": false,
        "note": null,
@@ -1851,8 +1921,10 @@
      "exercises": [
       {
        "display_name": "Жим лёжа",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 153.8кг (+10.2кг к 19 янв)",
        "exercise_id": 330,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": true,
        "note": null,
@@ -1893,8 +1965,10 @@
      "exercises": [
       {
        "display_name": "Странное",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 133.3кг (+43.3кг к 15 янв)",
        "exercise_id": 337,
+       "gold_e1rm": null,
        "group_tag": "СВОЯ",
        "has_record": false,
        "note": null,
@@ -1946,8 +2020,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": null,
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -2011,8 +2087,10 @@
      "exercises": [
       {
        "display_name": "Скручивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 151.5кг (+127кг к 30 янв)",
        "exercise_id": 336,
+       "gold_e1rm": null,
        "group_tag": null,
        "has_record": true,
        "note": "заметка 13/0",
@@ -2064,8 +2142,10 @@
      "exercises": [
       {
        "display_name": "Странное",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 144.9кг (+24.1кг к 30 янв)",
        "exercise_id": 337,
+       "gold_e1rm": null,
        "group_tag": "СВОЯ",
        "has_record": false,
        "note": "заметка 13/1",
@@ -2100,8 +2180,10 @@
       },
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 138кг (+13.4кг к 30 янв)",
        "exercise_id": 333,
+       "gold_e1rm": null,
        "group_tag": "ПЛЕЧИ",
        "has_record": false,
        "note": "заметка 13/2",
@@ -2142,8 +2224,10 @@
      "exercises": [
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 138кг (+13.4кг к 30 янв)",
        "exercise_id": 333,
+       "gold_e1rm": null,
        "group_tag": "ПЛЕЧИ",
        "has_record": false,
        "note": "заметка 13/2",
@@ -2195,8 +2279,10 @@
      "exercises": [
       {
        "display_name": "Жим лёжа",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 157кг (+34.1кг к 27 янв)",
        "exercise_id": 330,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": true,
        "note": "заметка 13/3",
@@ -2248,8 +2334,10 @@
      "exercises": [
       {
        "display_name": "Отжимания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 187.8кг (−53.5кг к 30 янв)",
        "exercise_id": 335,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": "заметка 13/4",
@@ -2290,8 +2378,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 157.5кг (−99.4кг к 30 янв)",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": "заметка 13/5",
@@ -2344,8 +2434,10 @@
      "exercises": [
       {
        "display_name": "Присед",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 156.9кг (+63.1кг к 23 мая)",
        "exercise_id": 331,
+       "gold_e1rm": null,
        "group_tag": "ТРИЦЕПС",
        "has_record": false,
        "note": null,
@@ -2386,8 +2478,10 @@
      "exercises": [
       {
        "display_name": "Скручивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 164.2кг (+128.2кг к 21 мая)",
        "exercise_id": 336,
+       "gold_e1rm": null,
        "group_tag": null,
        "has_record": false,
        "note": null,
@@ -2439,8 +2533,10 @@
      "exercises": [
       {
        "display_name": "Отжимания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 249.3кг (−12.5кг к 23 мая)",
        "exercise_id": 335,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": null,
@@ -2492,8 +2588,10 @@
      "exercises": [
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 129.6кг (+7.8кг к 22 мая)",
        "exercise_id": 333,
+       "gold_e1rm": null,
        "group_tag": "ПЛЕЧИ",
        "has_record": false,
        "note": null,
@@ -2545,8 +2643,10 @@
      "exercises": [
       {
        "display_name": "Жим лёжа",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 121.8кг (−40.5кг к 23 мая)",
        "exercise_id": 330,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": null,
@@ -2587,8 +2687,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 156.6кг",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -2652,8 +2754,10 @@
      "exercises": [
       {
        "display_name": "Отжимания",
+       "e1rm_bar": null,
        "e1rm_text": null,
        "exercise_id": 335,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": null,
@@ -2705,8 +2809,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 208.5кг",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -2758,8 +2864,10 @@
      "exercises": [
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 101.5кг (−20.3кг к 22 мая)",
        "exercise_id": 333,
+       "gold_e1rm": null,
        "group_tag": "ПЛЕЧИ",
        "has_record": false,
        "note": null,
@@ -2822,8 +2930,10 @@
      "exercises": [
       {
        "display_name": "Странное",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 84.9кг (−42.9кг к 23 мая)",
        "exercise_id": 337,
+       "gold_e1rm": null,
        "group_tag": "СВОЯ",
        "has_record": false,
        "note": null,
@@ -2875,8 +2985,10 @@
      "exercises": [
       {
        "display_name": "Присед",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 146кг (+52.2кг к 23 мая)",
        "exercise_id": 331,
+       "gold_e1rm": null,
        "group_tag": "ТРИЦЕПС",
        "has_record": false,
        "note": null,
@@ -2928,8 +3040,10 @@
      "exercises": [
       {
        "display_name": "Скручивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 131.9кг (+95.9кг к 21 мая)",
        "exercise_id": 336,
+       "gold_e1rm": null,
        "group_tag": null,
        "has_record": false,
        "note": null,
@@ -3004,8 +3118,10 @@
      "exercises": [
       {
        "display_name": "Присед",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 153.3кг (+7.3кг к 24 мая)",
        "exercise_id": 331,
+       "gold_e1rm": null,
        "group_tag": "ТРИЦЕПС",
        "has_record": false,
        "note": null,
@@ -3057,8 +3173,10 @@
      "exercises": [
       {
        "display_name": "Отжимания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 284.2кг",
        "exercise_id": 335,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": true,
        "note": null,
@@ -3121,8 +3239,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 144.5кг (−64кг к 24 мая)",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -3163,8 +3283,10 @@
      "exercises": [
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 127.8кг (+26.3кг к 24 мая)",
        "exercise_id": 333,
+       "gold_e1rm": null,
        "group_tag": "ПЛЕЧИ",
        "has_record": false,
        "note": null,
@@ -3227,8 +3349,10 @@
      "exercises": [
       {
        "display_name": "Тяга",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 101.5кг (+14.5кг к 23 мая)",
        "exercise_id": 332,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -3280,8 +3404,10 @@
      "exercises": [
       {
        "display_name": "Жим лёжа",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 146кг (+24.2кг к 24 мая)",
        "exercise_id": 330,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": null,
@@ -3334,8 +3460,10 @@
      "exercises": [
       {
        "display_name": "Жим лёжа",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 167.2кг (−3.7кг к 30 сен)",
        "exercise_id": 330,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": null,
@@ -3387,8 +3515,10 @@
      "exercises": [
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 93.7кг (−69.4кг к 25 сен)",
        "exercise_id": 333,
+       "gold_e1rm": null,
        "group_tag": "ПЛЕЧИ",
        "has_record": false,
        "note": null,
@@ -3440,8 +3570,10 @@
      "exercises": [
       {
        "display_name": "Тяга",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 167.2кг (−3.8кг к 30 сен)",
        "exercise_id": 332,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -3504,8 +3636,10 @@
      "exercises": [
       {
        "display_name": "Присед",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 141кг (−14.3кг к 30 сен)",
        "exercise_id": 331,
+       "gold_e1rm": null,
        "group_tag": "ТРИЦЕПС",
        "has_record": false,
        "note": null,
@@ -3568,8 +3702,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 278.4кг (+43.5кг к 26 сен)",
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": null,
@@ -3621,8 +3757,10 @@
      "exercises": [
       {
        "display_name": "Скручивания",
+       "e1rm_bar": null,
        "e1rm_text": "↳ e1RM 174.8кг (−1.9кг к 30 сен)",
        "exercise_id": 336,
+       "gold_e1rm": null,
        "group_tag": null,
        "has_record": false,
        "note": null,
@@ -3686,8 +3824,10 @@
      "exercises": [
       {
        "display_name": "Жим лёжа",
+       "e1rm_bar": null,
        "e1rm_text": null,
        "exercise_id": 330,
+       "gold_e1rm": null,
        "group_tag": "ГРУДЬ",
        "has_record": false,
        "note": "заметка 150/0",
@@ -3728,8 +3868,10 @@
      "exercises": [
       {
        "display_name": "Тяга",
+       "e1rm_bar": null,
        "e1rm_text": null,
        "exercise_id": 332,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": true,
        "note": "заметка 150/1",
@@ -3775,8 +3917,10 @@
       },
       {
        "display_name": "Странное",
+       "e1rm_bar": 179.4,
        "e1rm_text": null,
        "exercise_id": 337,
+       "gold_e1rm": 196.0,
        "group_tag": "СВОЯ",
        "has_record": true,
        "note": "заметка 150/2",
@@ -3828,8 +3972,10 @@
      "exercises": [
       {
        "display_name": "Странное",
+       "e1rm_bar": 179.4,
        "e1rm_text": null,
        "exercise_id": 337,
+       "gold_e1rm": 189.0,
        "group_tag": "СВОЯ",
        "has_record": true,
        "note": "заметка 150/2",
@@ -3870,8 +4016,10 @@
      "exercises": [
       {
        "display_name": "Присед",
+       "e1rm_bar": 177.8,
        "e1rm_text": null,
        "exercise_id": 331,
+       "gold_e1rm": 209.0,
        "group_tag": "ТРИЦЕПС",
        "has_record": true,
        "note": "заметка 150/3",
@@ -3923,8 +4071,10 @@
      "exercises": [
       {
        "display_name": "Подтягивания",
+       "e1rm_bar": null,
        "e1rm_text": null,
        "exercise_id": 334,
+       "gold_e1rm": null,
        "group_tag": "БИЦЕПС",
        "has_record": false,
        "note": "заметка 150/4",
@@ -3965,8 +4115,10 @@
      "exercises": [
       {
        "display_name": "Жим стоя",
+       "e1rm_bar": 172.9,
        "e1rm_text": null,
        "exercise_id": 333,
+       "gold_e1rm": 210.0,
        "group_tag": "ПЛЕЧИ",
        "has_record": true,
        "note": "заметка 150/5",

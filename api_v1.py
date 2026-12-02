@@ -2535,10 +2535,32 @@ async def _workout_detail_json(workout, user=None, *, group_lang: Optional[str] 
                     exercise_id=be["exercise_id"],
                     formula=gold_formula,
                 )
+            # Почему 🥇 — рекорд: табличка рекорда в приложении показывает
+            # расчётный 1ПМ подхода и планку, которую он побил («1ПМ 148.8 ·
+            # было 145»), — по весу и повторам на табличке это непрозрачно
+            # (владелец). Только у рекорда по e1RM (не по повторам своим
+            # весом) и при включённых доп. цифрах — как 🔥 e1RM у бота.
+            gold_e1rm = e1rm_bar = None
+            bar = best_before.get(be["exercise_id"])
+            if (
+                gold_index is not None and bar is not None
+                and lang_user is not None and lang_user["show_extra_stats"]
+                and not (
+                    seed_data.exercise_is_reps_only(rows.exercises.get(be["exercise_id"]))
+                    and all(s["weight"] == 0 for s in own_sets)
+                )
+            ):
+                gold_set = own_sets[gold_index]
+                gold_e1rm = round(
+                    analytics.e1rm(db.load_of(gold_set), gold_set["reps"], gold_formula, gold_set["rpe"]), 1
+                )
+                e1rm_bar = round(bar, 1)
             exercises_json.append(
                 {
                     "exercise_id": be["exercise_id"],
                     "display_name": be["display_name"],
+                    "gold_e1rm": gold_e1rm,
+                    "e1rm_bar": e1rm_bar,
                     # Своим весом без доп. веса — живой трекер спрашивает
                     # только повторы (seed_data.is_reps_only).
                     "reps_only": seed_data.exercise_is_reps_only(

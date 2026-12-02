@@ -347,10 +347,10 @@ def test_numeric_date_order_by_language():
 @pytest.mark.parametrize(
     "lang,notes,expected",
     [
-        ("en", "03/12 Bench 100 5", "2026-03-12"),
-        ("ru", "03.12 Жим 100 5", "2025-12-03"),
-        ("en", "Mar 12 Bench 100 5", "2026-03-12"),
-        ("ru", "Mar 12 Жим 100 5", "2026-03-12"),
+        ("en", "03/12 Bench 100 5", "-03-12"),
+        ("ru", "03.12 Жим 100 5", "-12-03"),
+        ("en", "Mar 12 Bench 100 5", "-03-12"),
+        ("ru", "Mar 12 Жим 100 5", "-03-12"),
     ],
 )
 async def test_convert_reads_numeric_dates_in_athlete_order(fresh_db, monkeypatch, lang, notes, expected):
@@ -363,7 +363,10 @@ async def test_convert_reads_numeric_dates_in_athlete_order(fresh_db, monkeypatc
     await fresh_db.set_user_lang(uid, lang)
     r = await c.post("/import/text/convert", json={"text": notes})
     assert r.status_code == 200, r.text
-    assert r.json()["csv"].splitlines()[1].startswith(expected + ",")
+    # Порядок дня и месяца — суть теста; год зависит от сегодняшней даты
+    # («03.12» после 3 декабря — этот год, до — прошлый), и с жёстким годом
+    # тест падал в день, когда «сегодня» дошло до 03.12.
+    assert r.json()["csv"].splitlines()[1].split(",")[0].endswith(expected)
     assert order_seen == ["month/day" if lang == "en" else "day.month"]
     # Системный промпт — общий кэшируемый префикс, язык в нём не живёт.
     assert prompts_seen == [text_import._SYSTEM_PROMPT]
