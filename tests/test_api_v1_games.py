@@ -194,9 +194,9 @@ async def test_default_rate_limit_is_modest():
 async def test_games_empty_state(fresh_db):
     client = await _client(fresh_db)
     body = (await client.get("/games")).json()
-    assert [g["game"] for g in body["games"]] == ["catch", "weigh", "sort", "runner"]
+    assert [g["game"] for g in body["games"]] == ["catch", "weigh", "runner"]
     assert all(g == {"game": g["game"], "best": None, "best_at": None, "plays": 0} for g in body["games"])
-    assert [b["code"] for b in body["badges"]] == ["catch_100", "catch_50_run", "weigh_10", "sort_5", "runner_1km"]
+    assert [b["code"] for b in body["badges"]] == ["catch_100", "catch_50_run", "weigh_10", "runner_1km"]
     assert all(b["earned_at"] is None for b in body["badges"])
     assert body["show_name"] is False
 
@@ -227,10 +227,10 @@ async def test_badges_earned_at_and_texts(fresh_db, lang):
     assert badges["catch_100"]["earned_at"] == "2026-10-04"
     assert badges["catch_50_run"]["earned_at"] == "2026-10-07"
     assert badges["weigh_10"]["earned_at"] is None
-    assert badges["sort_5"]["earned_at"] == "2026-10-03"
+    assert "sort_5" not in badges  # игра выпилена — и значка нет
     assert badges["runner_1km"]["earned_at"] == "2026-10-08"
     # Взятый — констатацией, невзятый — целью.
-    assert badges["sort_5"]["description"] == i18n.t_in(lang, "games.badge.sort_5.description")
+    assert badges["runner_1km"]["description"] == i18n.t_in(lang, "games.badge.runner_1km.description")
     assert badges["weigh_10"]["description"] == i18n.t_in(lang, "games.badge.weigh_10.goal")
     assert badges["catch_100"]["title"] == i18n.t_in(lang, "games.badge.catch_100.title")
     if lang == "en":
