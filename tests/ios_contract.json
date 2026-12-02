@@ -897,7 +897,7 @@
      "type": "String",
      "optional": true
     },
-    "goldE1rm": {
+    "goldE1Rm": {
      "type": "Double",
      "optional": true,
      "default": true
@@ -6858,5 +6858,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "33f4cb8b0496a1e8f3b3edbd7cd7754ce4287805"
+ "_ios_commit": "5366b13cc2a0bc31e507a8e10b30aa0734eff2c7"
 }

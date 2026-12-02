@@ -152,6 +152,7 @@ async def test_gold_set_carries_its_e1rm_and_the_bar_it_beat(fresh_db, client_fa
     body = (await client.get("/workouts/active")).json()
     bench = _exercise_entry(body, exercise_id)
     assert bench["gold_e1rm"] == 135.0
+    assert bench["goldE1rm"] == 135.0  # ключ, который читает сборка 166
     assert bench["e1rm_bar"] == round(100 * (1 + 5 / 30), 1)
     other = _exercise_entry(body, other_id)
     assert other["gold_e1rm"] is None and other["e1rm_bar"] is None
