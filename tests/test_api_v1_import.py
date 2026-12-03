@@ -383,3 +383,19 @@ async def test_kg_file_read_as_lb_is_flagged_and_bad_unit_rejected(fresh_db, cli
     for path in ("/import/csv/preview", "/import/csv"):
         resp = await client.post(path, json={"csv": csv_text, "file_unit": "stone"})
         assert resp.status_code == 400
+
+
+async def test_unreadable_file_reaches_the_failure_summary_with_its_code(fresh_db, client_factory, monkeypatch):
+    """Отказ предпросмотра несёт в сводку отказов свой машинный код: файл
+    атлета, который не разобрать, — ожидаемый (ops_alerts.EXPECTED_API_ERROR_CODES),
+    а не тревога админу."""
+    import ops_alerts
+
+    seen = []
+    monkeypatch.setattr(ops_alerts, "note_api_failure", lambda *args: seen.append(args))
+    client = await _linked_client(fresh_db, client_factory)
+    resp = await client.post("/import/csv/preview", json={"csv": "a,b\n1,2\n"})
+    assert resp.status_code == 400
+    assert seen == [("POST", "/import/csv/preview", "/import/csv/preview", 400, resp.json()["error"])]
+    assert resp.json()["error"] == "too_few_columns"
+    assert ops_alerts._expected_api_failure("POST", "/import/csv/preview", 400, "too_few_columns")
