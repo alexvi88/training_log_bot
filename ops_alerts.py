@@ -414,6 +414,27 @@ EXPECTED_API_FAILURES: dict[tuple[str, str, int], str] = {
     ),
     ("POST", "/ai/program/save", 409): "имя программы занято — приложение спрашивает «заменить?»",
 }
+
+# Ожидаемые отказы, которые узнаются только по машинному коду (`error` в теле,
+# ApiError.code): тот же статус у той же ручки бывает и кривым запросом
+# приложения — тот должен приходить тревогой.
+_IMPORT_FILE_UNREADABLE = (
+    "в файле атлета нет того, что можно перенести (нет подходов, мало колонок, битая "
+    "строка) — он видит, что не так с файлом, и что делать; кривой запрос приложения "
+    "приходит другим кодом (bad_request), а незнакомый формат — unrecognized_columns"
+)
+EXPECTED_API_ERROR_CODES: dict[tuple[str, str, str], str] = {
+    ("POST", "/import/csv/preview", "no_sets_found"): _IMPORT_FILE_UNREADABLE,
+    ("POST", "/import/csv/preview", "too_few_columns"): _IMPORT_FILE_UNREADABLE,
+    ("POST", "/import/csv/preview", "invalid_csv"): _IMPORT_FILE_UNREADABLE,
+    ("POST", "/import/csv", "no_sets_found"): _IMPORT_FILE_UNREADABLE,
+    ("POST", "/import/csv", "too_few_columns"): _IMPORT_FILE_UNREADABLE,
+    ("POST", "/import/csv", "invalid_csv"): _IMPORT_FILE_UNREADABLE,
+    ("POST", "/import/text/convert", "no_sets_found"): (
+        "модель не нашла в тексте подходов или дат — атлет видит, что дописать; "
+        "сбой модели — 502 text_import_failed"
+    ),
+}
 API_FAILURE_REPEAT_SECONDS = 24 * 60 * 60
 API_FAILURE_LINES = 10
 
@@ -421,43 +442,56 @@ _api_failures: dict[tuple[str, str, int], list] = {}  # вид → [скольк
 _api_failure_alerted: dict[tuple[str, str, int], float] = {}
 
 
-def _expected_api_failure(method: str, template: str, status: int) -> bool:
+def _expected_api_failure(method: str, template: str, status: int, error_code: Optional[str] = None) -> bool:
+    if error_code is not None and (method, template, error_code) in EXPECTED_API_ERROR_CODES:
+        return True
     return any(
         (m in ("*", method)) and (t in ("*", template)) and code == status
         for m, t, code in EXPECTED_API_FAILURES
     )
 
 
-def note_api_failure(method: str, template: str, path: str, status: int) -> None:
-    """Отказ /v1 с кодом 4xx — в часовую сводку (5xx уже тревога из лога)."""
-    if not 400 <= status < 500 or _expected_api_failure(method, template, status):
+def note_api_failure(
+    method: str, template: str, path: str, status: int, error_code: Optional[str] = None,
+) -> None:
+    """Отказ /v1 с кодом 4xx — в часовую сводку (5xx уже тревога из лога).
+    `error_code` — машинный код ApiError (`error` в теле), в сводке рядом со
+    статусом: по нему видно, что именно не так."""
+    if not 400 <= status < 500 or _expected_api_failure(method, template, status, error_code):
         return
-    entry = _api_failures.setdefault((method, template, status), [0, path])
+    entry = _api_failures.setdefault((method, template, status), [0, path, {}])
     entry[0] += 1
+    if error_code:
+        entry[2][error_code] = entry[2].get(error_code, 0) + 1
 
 
 def take_api_failures_text(now: Optional[float] = None) -> Optional[str]:
     """Сводка новых за сутки видов отказа за прошедший час; счётчики — с нуля."""
     now = time.time() if now is None else now
     fresh = []
-    for key, (count, sample) in sorted(_api_failures.items(), key=lambda kv: -kv[1][0]):
+    for key, (count, sample, codes) in sorted(_api_failures.items(), key=lambda kv: -kv[1][0]):
         last = _api_failure_alerted.get(key)
         if last is not None and now - last < API_FAILURE_REPEAT_SECONDS:
             continue
         _api_failure_alerted[key] = now
-        fresh.append((key, count, sample))
+        fresh.append((key, count, sample, codes))
     _api_failures.clear()
     if not fresh:
         return None
     lines = ["⚠️ <b>Отказы /v1 за час</b> (новые за сутки):"]
-    for (method, template, status), count, sample in fresh[:API_FAILURE_LINES]:
+    for (method, template, status), count, sample, codes in fresh[:API_FAILURE_LINES]:
         line = f"• <code>{escape(method)} {escape(template)}</code> → {status} ×{count}"
+        if codes:
+            line += " " + ", ".join(
+                f"<code>{escape(c)}</code>" + (f" ×{n}" if n != count else "")
+                for c, n in sorted(codes.items(), key=lambda kv: -kv[1])
+            )
         if sample != template:
             line += f" (напр. <code>{escape(sample)}</code>)"
         lines.append(line)
     if len(fresh) > API_FAILURE_LINES:
         lines.append(f"…и ещё {len(fresh) - API_FAILURE_LINES}")
-    lines.append("Ожидаемый отказ — добавь в ops_alerts.EXPECTED_API_FAILURES с причиной.")
+    lines.append("Ожидаемый отказ — добавь в ops_alerts.EXPECTED_API_FAILURES (или EXPECTED_API_ERROR_CODES по коду) с причиной.")
     return "\n".join(lines)
 
 

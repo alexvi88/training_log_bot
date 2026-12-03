@@ -293,3 +293,22 @@ def test_api_4xx_summary_once_per_day_and_skips_expected(monkeypatch):
     ops_alerts.note_api_failure("GET", "/media/exercises/{name}", "/media/exercises/x_r1_1.jpg", 404)
     assert ops_alerts.take_api_failures_text(now=1_000_000.0 + 25 * 3600) is not None
     assert ops_alerts.take_api_failures_text(now=1_000_000.0 + 26 * 3600) is None
+
+
+def test_api_4xx_summary_names_the_error_code_and_skips_expected_codes(monkeypatch):
+    """Код ApiError — рядом со статусом; файл атлета, который не разобрать, —
+    ожидаемый отказ по коду, а кривой запрос той же ручки — тревога."""
+    monkeypatch.setattr(ops_alerts, "_api_failures", {})
+    monkeypatch.setattr(ops_alerts, "_api_failure_alerted", {})
+    preview = "/import/csv/preview"
+    ops_alerts.note_api_failure("POST", preview, preview, 400, "no_sets_found")
+    ops_alerts.note_api_failure("POST", preview, preview, 400, "invalid_csv")
+    ops_alerts.note_api_failure("POST", "/import/text/convert", "/import/text/convert", 400, "no_sets_found")
+    assert ops_alerts.take_api_failures_text(now=2_000_000.0) is None
+
+    ops_alerts.note_api_failure("POST", preview, preview, 400, "unrecognized_columns")
+    ops_alerts.note_api_failure("POST", preview, preview, 400, "unrecognized_columns")
+    ops_alerts.note_api_failure("POST", preview, preview, 400, "bad_request")
+    text = ops_alerts.take_api_failures_text(now=2_000_000.0)
+    assert "→ 400 ×3 <code>unrecognized_columns</code> ×2, <code>bad_request</code> ×1" in text
+

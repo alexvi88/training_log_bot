@@ -313,17 +313,21 @@ class LogApiActions(BaseHTTPMiddleware):
 
             install = _install_id(request)
             who = f"anon install={install[:8]}" if install else "anon"
+        error_code = getattr(request.state, "api_error_code", None)
         logger.warning(
-            "[ios] %s | %s %s | %s | %s",
+            "[ios] %s | %s %s | %s | %s%s",
             who,
             request.method.upper(),
             request.url.path,
             template,
             response.status_code,
+            f" {error_code}" if error_code else "",
         )
         import ops_alerts
 
-        ops_alerts.note_api_failure(request.method.upper(), template, request.url.path, response.status_code)
+        ops_alerts.note_api_failure(
+            request.method.upper(), template, request.url.path, response.status_code, error_code,
+        )
 
     async def _record(
         self, request, response, body: dict | None = None, voice: str | None = None

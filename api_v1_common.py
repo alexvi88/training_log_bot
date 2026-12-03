@@ -190,6 +190,10 @@ def human_error_message(exc: ApiError, lang: str) -> str:
 
 
 async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
+    # Машинный код отказа — для журнала и сводки отказов (api_v1_activity →
+    # ops_alerts.note_api_failure): по одному статусу 400 не понять, кривой
+    # ли запрос приложения или просто файл атлета, который не разобрать.
+    request.state.api_error_code = exc.code
     return JSONResponse(
         {
             "error": exc.code,
