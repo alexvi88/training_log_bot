@@ -78,7 +78,8 @@ async def test_same_words_go_into_existing_bench_in_preview_and_commit(fresh_db,
     before = await _exercise_count(fresh_db, 111)
 
     status, unknown = await _preview_entry(client, file_name)
-    assert status == {"name": file_name, "status": "existing", "exercise_id": bench, "needs_choice": False}
+    assert status == {"name": file_name, "status": "existing", "exercise_id": bench, "needs_choice": False,
+                      "catalog_match": None}
     assert unknown["suggested_exercise_id"] == bench
     assert unknown["needs_choice"] is False
     assert unknown["candidates"][0] == {"exercise_id": bench, "name": "Жим штанги лёжа"}
@@ -103,7 +104,10 @@ async def test_shorter_name_is_a_choice_not_a_guess(fresh_db, file_name):
     before = await _exercise_count(fresh_db, 111)
 
     status, unknown = await _preview_entry(client, file_name)
-    assert status == {"name": file_name, "status": "new_will_create", "exercise_id": None, "needs_choice": True}
+    assert status == {
+        "name": file_name, "status": "new_will_create", "exercise_id": None, "needs_choice": True,
+        "catalog_match": None,
+    }
     assert unknown["suggested_exercise_id"] is None
     assert unknown["needs_choice"] is True
     assert unknown["candidates"][0] == {"exercise_id": bench, "name": "Жим штанги лёжа"}
@@ -178,8 +182,14 @@ async def test_unknown_name_still_goes_to_new(fresh_db):
     client = await _client(fresh_db)
     await _fork(fresh_db, 111, "Жим штанги лёжа")
     status, unknown = await _preview_entry(client, "Турецкий подъём")
-    assert status == {"name": "Турецкий подъём", "status": "new_will_create", "exercise_id": None, "needs_choice": False}
-    assert unknown == {"name": "Турецкий подъём", "suggested_exercise_id": None, "needs_choice": False, "candidates": []}
+    assert status == {
+        "name": "Турецкий подъём", "status": "new_will_create", "exercise_id": None, "needs_choice": False,
+        "catalog_match": None,
+    }
+    assert unknown == {
+        "name": "Турецкий подъём", "suggested_exercise_id": None, "needs_choice": False, "candidates": [],
+        "catalog_match": None,
+    }
 
     resp = await client.post("/import/csv", json={"csv": _csv("Турецкий подъём")})
     assert resp.status_code == 200, resp.text
@@ -271,3 +281,52 @@ async def test_two_file_names_for_one_new_template_share_one_exercise(fresh_db):
     assert resp.status_code == 200, resp.text
     assert resp.json()["workouts_imported"] == 2
     assert await _identity_count(fresh_db, 111, "Жим штанги лёжа") == 1
+
+
+async def test_recognized_catalog_name_is_marked_in_preview(fresh_db):
+    """Предпросмотр говорит, что узнал: новое «Bench Press (Barbell)» ляжет
+    с привязкой к каталогу — в ответе шаблон (id, имя на языке атлета, кадр),
+    чтобы приложение показало «Узнал: …» и карточку для проверки."""
+    client = await _client(fresh_db, lang="en")
+    status, unknown = await _preview_entry(client, "Bench Press (Barbell)")
+    assert status["status"] == "new_will_create"
+    match = unknown["catalog_match"]
+    assert match is not None and status["catalog_match"] == match
+    assert match["name"] == "Barbell Bench Press"
+    template = await fresh_db._find_global_template_by_name("Жим штанги лёжа")
+    assert match["template_id"] == template["id"]
+
+
+async def test_identity_match_into_own_exercise_is_marked_too(fresh_db):
+    client = await _client(fresh_db)
+    bench = await _fork(fresh_db, 111, "Жим штанги лёжа")
+    status, unknown = await _preview_entry(client, "Bench Press (Barbell)")
+    assert status["exercise_id"] == bench
+    assert unknown["catalog_match"]["name"] == "Жим штанги лёжа"
+
+
+async def test_unticked_catalog_match_is_created_without_link(fresh_db):
+    """Атлет снял галочку «Узнал: …» — упражнение заводится своим, без
+    идентичности каталога (ни кадров, ни техники от шаблона)."""
+    client = await _client(fresh_db)
+    resp = await client.post(
+        "/import/csv", json={"csv": _csv("Bench Press (Barbell)"), "unlink_catalog": ["Bench Press (Barbell)"]},
+    )
+    assert resp.status_code == 200, resp.text
+    created = await fresh_db.find_exercise_by_name(111, "Bench Press (Barbell)")
+    assert created is not None
+    assert created["original_name"] in (None, "Bench Press (Barbell)")
+    assert await _identity_count(fresh_db, 111, "Жим штанги лёжа") == 0
+
+
+async def test_linked_by_default_without_unlink(fresh_db):
+    client = await _client(fresh_db)
+    resp = await client.post("/import/csv", json={"csv": _csv("Bench Press (Barbell)")})
+    assert resp.status_code == 200, resp.text
+    assert await _identity_count(fresh_db, 111, "Жим штанги лёжа") == 1
+
+
+async def test_unlink_catalog_must_be_a_list_of_names(fresh_db):
+    client = await _client(fresh_db)
+    resp = await client.post("/import/csv", json={"csv": _csv("Bench Press (Barbell)"), "unlink_catalog": "x"})
+    assert resp.status_code == 400

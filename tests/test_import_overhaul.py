@@ -277,7 +277,10 @@ async def test_h3_rest_preview_and_commit_use_the_same_identity(fresh_db):
     bench = await _fork(db, 111, "Жим штанги лёжа")
     preview = (await client.post("/import/csv/preview", json={"csv": OWNER_CSV})).json()
     entry = next(e for e in preview["exercises"] if e["name"] == "Bench Press (Barbell)")
-    assert entry == {"name": "Bench Press (Barbell)", "status": "existing", "exercise_id": bench, "needs_choice": False}
+    assert {k: v for k, v in entry.items() if k != "catalog_match"} == {
+        "name": "Bench Press (Barbell)", "status": "existing", "exercise_id": bench, "needs_choice": False,
+    }
+    assert entry["catalog_match"]["name"] == "Жим штанги лёжа"  # узнано — это видно в предпросмотре
     await client.post("/import/csv", json={"csv": OWNER_CSV})
     assert len(await _q(db, "SELECT id FROM exercises WHERE user_id = 111 AND original_name = 'Жим штанги лёжа'")) == 1
 
