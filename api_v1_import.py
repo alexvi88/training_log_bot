@@ -58,8 +58,10 @@ import api_v1_ai
 import api_v1_common as common
 import config
 import db
+import exercise_media
 import formatting
 import i18n
+import seed_data
 import text_import
 import timeutil
 from api_v1_common import JSONResponse
@@ -327,6 +329,30 @@ async def _validated_mapping(body: dict[str, Any], user_id: int) -> dict[str, in
     return mapping
 
 
+async def _catalog_match(match, lang: str) -> dict[str, Any] | None:
+    """Чем имя из файла узнано в каталоге — для пометки «Узнал: …» в
+    предпросмотре: атлет тапает, смотрит карточку каталога и, если не оно,
+    снимает галочку (commit → unlink_catalog). Узнано — новое ляжет с
+    привязкой к шаблону (`template_name`) или имя легло в своё упражнение той
+    же идентичности (via="identity"). Иначе None — «не узнал, заведу своим»."""
+    if match.exact:
+        return None
+    identity = match.template_name
+    if identity is None and match.via == "identity" and match.exercise_id is not None:
+        own = await db.get_exercise(match.exercise_id)
+        identity = own["original_name"] if own is not None else None
+    if not identity:
+        return None
+    template = await db._find_global_template_by_name(identity)
+    if template is None:
+        return None
+    return {
+        "template_id": template["id"],
+        "name": seed_data.localized_exercise_name(template["name"], lang),
+        "thumb": exercise_media.thumb_url_for(template),
+    }
+
+
 def _new_decision(match) -> dict:
     if match.template_name:
         return {"kind": "template", "template": match.template_name}
@@ -410,6 +436,10 @@ async def preview_csv(request: Request) -> JSONResponse:
     rows = await _candidate_rows(matches)
     tz_offset = await db.user_tz_offset(user_id)
     used = {e["name"] for w in ready for e in w["entries"]}
+    catalog_matches = {
+        n: cm for n, m in matches.items()
+        if n in used and (cm := await _catalog_match(m, user["lang"])) is not None
+    }
     new_sets = sum(len(e["sets"]) for i, w in enumerate(ready) if i not in dup for e in w["entries"])
 
     return JSONResponse(
@@ -423,6 +453,7 @@ async def preview_csv(request: Request) -> JSONResponse:
                     "status": "existing" if name in resolved else "new_will_create",
                     "exercise_id": resolved.get(name),
                     "needs_choice": m.needs_choice,
+                    "catalog_match": catalog_matches.get(name),
                 }
                 for name, m in matches.items() if name in used
             ],
@@ -437,6 +468,7 @@ async def preview_csv(request: Request) -> JSONResponse:
                     "name": n,
                     "suggested_exercise_id": None if m.needs_choice else m.exercise_id,
                     "needs_choice": m.needs_choice,
+                    "catalog_match": catalog_matches.get(n),
                     "candidates": [
                         {"exercise_id": i, "name": rows[i]["display_name"]}
                         for i in m.candidates if i in rows
@@ -495,6 +527,17 @@ async def import_csv(request: Request) -> JSONResponse:
         bot_csv_import._saving.discard(user_id)
 
 
+def _unlink_catalog(body: dict[str, Any]) -> set[str]:
+    """`unlink_catalog` коммита: имена из файла, у которых атлет снял
+    «Узнал: …» в предпросмотре. Нет поля — пусто."""
+    raw = body.get("unlink_catalog")
+    if raw is None:
+        return set()
+    if not isinstance(raw, list) or not all(isinstance(n, str) for n in raw):
+        raise ApiError(400, "bad_request", "unlink_catalog must be a list of names")
+    return set(raw)
+
+
 async def _do_import_csv(request: Request, user_id: int) -> JSONResponse:
     user = await db.get_user(user_id)
     body = await common.json_body(request)
@@ -513,6 +556,13 @@ async def _do_import_csv(request: Request, user_id: int) -> JSONResponse:
         user_id, all_names, use_model=await _use_model(request, user_id), source=stats["source"],
     )
     decisions = _decisions_by_choice(matches, mapping, create_missing)
+    # Узнанное в каталоге, с которого атлет снял галочку в предпросмотре, —
+    # своим упражнением без привязки к шаблону (без кадров и техники).
+    for name in _unlink_catalog(body):
+        decision = decisions.get(name)
+        if decision is not None and decision.get("kind") == "template":
+            template = await db._find_global_template_by_name(decision["template"])
+            decisions[name] = {"kind": "new", "group_id": template["primary_group_id"] if template else None}
     if not create_missing:
         decisions = {n: d for n, d in decisions.items() if d["kind"] == "existing"}
     unresolved = sorted(n for n in matches if n not in decisions)
