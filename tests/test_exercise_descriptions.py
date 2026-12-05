@@ -96,3 +96,72 @@ def test_unknown_lang_never_reaches_the_file_system():
         assert exercise_descriptions.get_description(name, lang) == english
     assert exercise_descriptions._other_language_descriptions.cache_info().currsize == 0
     assert exercise_descriptions.get_description(name, "de")
+
+
+# ---------- «Частые ошибки» (mistakes_for) ----------
+
+BENCH = "Жим штанги лёжа"
+BENCH_KEY = "seo.ex.barbell_bench_press_medium_grip.mistakes"
+
+
+def _no_cyrillic(lines):
+    return not any(any("а" <= ch.lower() <= "я" or ch in "ёЁ" for ch in line) for line in lines)
+
+
+def test_mistakes_for_template_in_russian():
+    lines = exercise_descriptions.mistakes_for({"name": BENCH}, "ru")
+    assert lines and all(line == line.strip() and line for line in lines)
+    assert lines == [m.strip() for m in i18n.t_in("ru", BENCH_KEY).split("\n") if m.strip()]
+
+
+def test_mistakes_for_fork_keyed_by_original_name_in_english():
+    """Переименованная копия держит ошибки шаблона: ключ — original_name."""
+    fork = {"name": "My bench", "original_name": BENCH}
+    lines = exercise_descriptions.mistakes_for(fork, "en")
+    assert lines and _no_cyrillic(lines)
+    assert lines[0] == i18n.t_in("en", BENCH_KEY).split("\n")[0].strip()
+
+
+def test_mistakes_for_new_language_uses_own_catalog_then_english_never_russian(monkeypatch):
+    own = exercise_descriptions.mistakes_for({"name": BENCH}, "es")
+    assert own and _no_cyrillic(own)
+    assert own != exercise_descriptions.mistakes_for({"name": BENCH}, "en")
+
+    es = dict(i18n._load_catalog("es"))
+    es.pop(BENCH_KEY)
+    monkeypatch.setitem(i18n._catalogs, "es", es)
+    assert exercise_descriptions.mistakes_for({"name": BENCH}, "es") == exercise_descriptions.mistakes_for(
+        {"name": BENCH}, "en"
+    )
+
+    en = dict(i18n._load_catalog("en"))
+    en.pop(BENCH_KEY)
+    monkeypatch.setitem(i18n._catalogs, "en", en)
+    # В русском ключ есть, но испанцу и англичанину русский не отдаётся.
+    assert exercise_descriptions.mistakes_for({"name": BENCH}, "es") is None
+    assert exercise_descriptions.mistakes_for({"name": BENCH}, "en") is None
+    assert exercise_descriptions.mistakes_for({"name": BENCH}, "ru")
+
+
+def test_mistakes_for_pt_pt_and_unknown_lang():
+    assert _no_cyrillic(exercise_descriptions.mistakes_for({"name": BENCH}, "pt-PT"))
+    # `?lang=` из запроса — не путь к файлу: чужое значение читается как английский.
+    assert exercise_descriptions.mistakes_for({"name": BENCH}, "../ru") == exercise_descriptions.mistakes_for(
+        {"name": BENCH}, "en"
+    )
+
+
+def test_mistakes_for_custom_exercise_is_none():
+    assert exercise_descriptions.mistakes_for({"name": "Моё упражнение", "original_name": "Моё упражнение"}, "ru") is None
+    assert exercise_descriptions.mistakes_for({"name": "pull down", "original_name": None}, "en") is None
+
+
+def test_mistakes_for_template_without_mistakes_is_none():
+    # В каталоге со слагом, но без блока ошибок на сайте.
+    assert exercise_descriptions.mistakes_for({"name": "Жим на блоках сидя"}, "ru") is None
+    assert exercise_descriptions.mistakes_for({"name": "Жим на блоках сидя"}, "en") is None
+
+
+def test_mistakes_for_follows_current_language():
+    with i18n.use_lang("en"):
+        assert _no_cyrillic(exercise_descriptions.mistakes_for({"name": BENCH}))

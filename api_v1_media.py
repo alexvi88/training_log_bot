@@ -133,7 +133,13 @@ async def get_exercise_description(request: Request) -> JSONResponse:
     text = exercise_descriptions.effective_description(exercise, lang)
     if not text:
         raise ApiError(404, "not_found", "no description for this exercise")
-    return JSONResponse({"description": text})
+    return JSONResponse({
+        "description": text,
+        # «Частые ошибки» по идентичности каталога (original_name); своё
+        # упражнение вне каталога — null. Своё описание атлета их не прячет:
+        # ошибки — про технику шаблона, а не про текст.
+        "mistakes": exercise_descriptions.mistakes_for(exercise, lang),
+    })
 
 
 async def get_media_file(request: Request) -> Any:

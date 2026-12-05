@@ -136,6 +136,36 @@ async def test_description_present_for_known_template(fresh_db, client_factory):
 
 
 @pytest.mark.asyncio
+async def test_description_carries_mistakes_in_athletes_language(fresh_db, client_factory):
+    client = await _linked_client(fresh_db, client_factory)
+    await fresh_db.set_user_lang(111, "en")
+    exercise_id = await _create_exercise(fresh_db, 111, "Жим штанги лёжа")
+
+    body = (await client.get(f"/exercises/{exercise_id}/description")).json()
+    assert body["mistakes"] and all(isinstance(m, str) and m for m in body["mistakes"])
+    assert not any("а" <= ch.lower() <= "я" for m in body["mistakes"] for ch in m)
+
+    ru = (await client.get(f"/exercises/{exercise_id}/description", params={"lang": "ru"})).json()
+    assert ru["mistakes"] and ru["mistakes"] != body["mistakes"]
+
+
+@pytest.mark.asyncio
+async def test_description_mistakes_null_without_catalog_mistakes(fresh_db, client_factory):
+    client = await _linked_client(fresh_db, client_factory)
+    # В каталоге и с описанием, но без блока ошибок.
+    exercise_id = await _create_exercise(fresh_db, 111, "Жим на блоках сидя")
+    resp = await client.get(f"/exercises/{exercise_id}/description")
+    assert resp.status_code == 200, resp.text
+    assert "mistakes" in resp.json() and resp.json()["mistakes"] is None
+
+    own_id = await _create_exercise(fresh_db, 111, "Моё упражнение")
+    await fresh_db.set_exercise_description(own_id, "Своя техника")
+    resp = await client.get(f"/exercises/{own_id}/description")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["mistakes"] is None
+
+
+@pytest.mark.asyncio
 async def test_description_404_when_absent(fresh_db, client_factory):
     client = await _linked_client(fresh_db, client_factory)
     exercise_id = await _create_exercise(fresh_db, 111, "Совсем неизвестное упражнение")

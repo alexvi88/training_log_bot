@@ -104,6 +104,8 @@ def _template_list_json(template, lang: str) -> dict[str, Any]:
 def _template_detail_json(template, lang: str) -> dict[str, Any]:
     data = _template_list_json(template, lang)
     data["description"] = exercise_descriptions.effective_description(template, lang)
+    # «Частые ошибки» техники — строки блока `.mistakes` сайта; null — у шаблона их нет.
+    data["mistakes"] = exercise_descriptions.mistakes_for(template, lang)
     data["media"] = _media_json(template)
     return data
 

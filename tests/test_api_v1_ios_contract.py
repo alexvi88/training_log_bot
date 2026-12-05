@@ -590,10 +590,16 @@ async def _import_flow(fresh_db, lang: str) -> list[_Walker]:
         for i, (name, kind, weight, reps) in enumerate((
             ("Barbell Bench Press", "warmup", 20, 10), ("Barbell Bench Press", "normal", 100, 5),
             ("Barbell Bench Press", "normal", 320, 3), ("Zottman Curl Machine X", "normal", 15, 12),
+            # Своей копии нет, а в каталоге есть — превью несёт catalog_match
+            # (ImportCatalogMatch в приложении).
+            ("Barbell Squat", "normal", 120, 5),
         ))
     )
     preview = (await w.call("POST", "/import/csv/preview", json={"csv": hevy, "file_unit": "kg"}, expect=200)).json()
     assert preview["skipped"], "разминка обязана попасть в пропуски"
+    assert any(e.get("catalog_match") for e in preview["exercises"] + preview.get("unrecognized_exercises", [])), (
+        "превью обязано узнать каталожное упражнение"
+    )
     ambiguous = "date,exercise,weight,reps\n03/09/2026,Barbell Bench Press,100,5\n04/09/2026,Barbell Bench Press,100,5\n"
     await w.call("POST", "/import/csv/preview", json={"csv": ambiguous}, expect=200)
     await w.call("POST", "/import/csv/preview", json={"csv": hevy, "file_unit": "lb"}, expect=200)
