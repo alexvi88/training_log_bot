@@ -242,11 +242,12 @@ def _preview_workouts(
         w = workouts[i]
         entries = []
         for entry in w["entries"]:
-            top = max(entry["sets"], key=lambda s: (s[0] or 0, s[1]))
+            # Кардио-запись без силовых подходов — веса и повторов нет (нули).
+            top = max(entry["sets"], key=lambda s: (s[0] or 0, s[1]), default=(0, 0, None))
             kg = formatting.to_kg(top[0] or 0, account_unit)
             entries.append({
                 "name": entry["name"],
-                "sets": len(entry["sets"]),
+                "sets": len(entry["sets"]) + len(entry.get("cardio") or []),
                 "top_weight_kg": round(kg, 1),
                 "top_weight_lb": round(kg * config.LB_PER_KG, 1),
                 "top_reps": top[1],
@@ -440,12 +441,17 @@ async def preview_csv(request: Request) -> JSONResponse:
         n: cm for n, m in matches.items()
         if n in used and (cm := await _catalog_match(m, user["lang"])) is not None
     }
-    new_sets = sum(len(e["sets"]) for i, w in enumerate(ready) if i not in dup for e in w["entries"])
+    new_sets = sum(
+        len(e["sets"]) + len(e.get("cardio") or [])
+        for i, w in enumerate(ready) if i not in dup for e in w["entries"]
+    )
 
     return JSONResponse(
         {
             "workout_count": len(ready),
-            "set_count": sum(len(entry["sets"]) for w in ready for entry in w["entries"]),
+            "set_count": sum(
+                len(entry["sets"]) + len(entry.get("cardio") or []) for w in ready for entry in w["entries"]
+            ),
             "date_range": _date_range(ready),
             "exercises": [
                 {

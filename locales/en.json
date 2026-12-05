@@ -2297,7 +2297,7 @@
   "btn.unmerge": "↩️ Unmerge",
   "btn.open_exercise": "⚙️ Open exercise",
   "import.skipped.warmup": "{n, plural, one{# warm-up set} other{# warm-up sets}} — I don't log warm-ups",
-  "import.skipped.cardio": "{n, plural, one{# cardio line} other{# cardio lines}} — I don't track distance and time yet",
+  "import.skipped.cardio": "{n, plural, one{# cardio line} other{# cardio lines}} — no time, nothing to log",
   "import.skipped.duration_only": "{n, plural, one{# timed exercise} other{# timed exercises}} — no weight or reps to log",
   "import.skipped.no_weight": "{n, plural, one{# set with no weight} other{# sets with no weight}} — a loaded lift with an empty weight won't become a record",
   "import.skipped.bad_line": "{n, plural, one{# line I couldn't read} other{# lines I couldn't read}}",

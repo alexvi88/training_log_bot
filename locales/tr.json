@@ -2297,7 +2297,7 @@
   "btn.unmerge": "↩️ Ayır",
   "btn.open_exercise": "⚙️ Egzersizi aç",
   "import.skipped.warmup": "{n, plural, one{# ısınma seti} other{# ısınma seti}} — ısınmaları kaydetmiyorum",
-  "import.skipped.cardio": "{n, plural, one{# kardiyo satırı} other{# kardiyo satırı}} — mesafe ve süreyi henüz takip etmiyorum",
+  "import.skipped.cardio": "{n, plural, one{# kardiyo satırı} other{# kardiyo satırı}} — süre olmadan kaydedecek bir şey yok",
   "import.skipped.duration_only": "{n, plural, one{# süreli egzersiz} other{# süreli egzersiz}} — kaydedecek ağırlık ya da tekrar yok",
   "import.skipped.no_weight": "{n, plural, one{# ağırlıksız set} other{# ağırlıksız set}} — ağırlığı boş bir yüklü hareket rekor olmaz",
   "import.skipped.bad_line": "{n, plural, one{# okuyamadığım satır} other{# okuyamadığım satır}}",

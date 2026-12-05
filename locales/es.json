@@ -2297,7 +2297,7 @@
   "btn.unmerge": "↩️ Separar",
   "btn.open_exercise": "⚙️ Abrir ejercicio",
   "import.skipped.warmup": "{n, plural, one{# serie de calentamiento} other{# series de calentamiento}} — no anoto calentamientos",
-  "import.skipped.cardio": "{n, plural, one{# línea de cardio} other{# líneas de cardio}} — aún no registro distancia ni tiempo",
+  "import.skipped.cardio": "{n, plural, one{# línea de cardio} other{# líneas de cardio}} — sin tiempo no hay nada que anotar",
   "import.skipped.duration_only": "{n, plural, one{# ejercicio por tiempo} other{# ejercicios por tiempo}} — sin peso ni reps que anotar",
   "import.skipped.no_weight": "{n, plural, one{# serie sin peso} other{# series sin peso}} — un ejercicio con carga y el peso vacío no va a ser récord",
   "import.skipped.bad_line": "{n, plural, one{# línea que no pude leer} other{# líneas que no pude leer}}",

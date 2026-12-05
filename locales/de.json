@@ -2297,7 +2297,7 @@
   "btn.unmerge": "↩️ Trennen",
   "btn.open_exercise": "⚙️ Übung öffnen",
   "import.skipped.warmup": "{n, plural, one{# Aufwärmsatz} other{# Aufwärmsätze}} — Aufwärmen trage ich nicht ein",
-  "import.skipped.cardio": "{n, plural, one{# Cardio-Zeile} other{# Cardio-Zeilen}} — Strecke und Zeit erfasse ich noch nicht",
+  "import.skipped.cardio": "{n, plural, one{# Cardio-Zeile} other{# Cardio-Zeilen}} — ohne Zeit gibt es nichts einzutragen",
   "import.skipped.duration_only": "{n, plural, one{# Zeitübung} other{# Zeitübungen}} — kein Gewicht und keine Wdh. zum Eintragen",
   "import.skipped.no_weight": "{n, plural, one{# Satz ohne Gewicht} other{# Sätze ohne Gewicht}} — eine Übung mit Gewicht und leerem Gewichtsfeld wird kein Rekord",
   "import.skipped.bad_line": "{n, plural, one{# Zeile, die ich nicht lesen konnte} other{# Zeilen, die ich nicht lesen konnte}}",
