@@ -1732,7 +1732,9 @@ async def materialize_decisions(
     него; иначе новое под ИМЕНЕМ ИЗ ФАЙЛА, привязанное к шаблону (группа,
     фото, техника) — тот же порядок имён и у ручного выбора шаблона, и у
     модели: «Bench Press (Barbell)» не переименовывается в «Жим штанги
-    лёжа». Несколько имён файла на один шаблон — одно упражнение.
+    лёжа». Исключение — decision["display_name"] (атлет попросил назвать
+    узнанное по-своему): тогда под ним, а имя файла — привязкой.
+    Несколько имён файла на один шаблон — одно упражнение.
     new: новое как есть, в выбранной группе или в «Другое».
     Выбор человека (decision["chosen"]) закрепляется за упражнением
     (exercise_aliases): следующий импорт того же имени не переспрашивает.
@@ -1761,11 +1763,18 @@ async def materialize_decisions(
             key = search_terms.fold(decision["template"])
             ex_id = owners.get(key) or by_template.get(key)
             if ex_id is None:
+                # «Узнанные — моими названиями» (catalog_names у /v1): новое
+                # заводится под именем каталога на языке атлета, а имя из
+                # файла становится привязкой (exercise_aliases) — повторный
+                # импорт того же файла ляжет в то же упражнение.
+                shown = decision.get("display_name") or name
                 ex_id = await created(
-                    name, db.create_exercise_matching_catalog_name(user_id, name, decision["template"]),
+                    shown, db.create_exercise_matching_catalog_name(user_id, shown, decision["template"]),
                 )
                 if ex_id is not None:
                     by_template[key] = ex_id
+                    if shown != name:
+                        await db.set_exercise_alias(user_id, name, ex_id, "import")
         if ex_id is None:
             group_id = decision.get("group_id")
             if group_id is None and decision.get("group"):

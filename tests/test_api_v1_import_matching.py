@@ -330,3 +330,62 @@ async def test_unlink_catalog_must_be_a_list_of_names(fresh_db):
     client = await _client(fresh_db)
     resp = await client.post("/import/csv", json={"csv": _csv("Bench Press (Barbell)"), "unlink_catalog": "x"})
     assert resp.status_code == 400
+
+
+# ---------- «Узнанные — моими названиями» (catalog_names) ----------
+
+
+async def test_catalog_names_creates_recognized_under_the_athletes_language(fresh_db):
+    """Галка в превью: «Bench Press (Barbell)» из Hevy заводится как «Жим
+    штанги лёжа», а имя из файла остаётся привязкой — повторный импорт того
+    же файла ложится в то же упражнение, дубля нет."""
+    client = await _client(fresh_db)
+    csv_text = _csv("Bench Press (Barbell)")
+    resp = await client.post("/import/csv", json={"csv": csv_text, "catalog_names": True})
+    assert resp.status_code == 200, resp.text
+    assert await fresh_db.find_exercise_by_name(111, "Bench Press (Barbell)") is None
+    renamed = await fresh_db.find_exercise_by_name(111, "Жим штанги лёжа")
+    assert renamed is not None and renamed["original_name"] == "Жим штанги лёжа"
+
+    again = "date,exercise,weight,reps\n2024-01-10,Bench Press (Barbell),85,8\n"
+    resp = await client.post("/import/csv", json={"csv": again, "catalog_names": True})
+    assert resp.status_code == 200, resp.text
+    assert await _identity_count(fresh_db, 111, "Жим штанги лёжа") == 1
+    sets = await _count(fresh_db, "SELECT COUNT(*) FROM sets WHERE exercise_id = ?", renamed["id"])
+    assert sets == 3
+
+
+async def test_catalog_names_uses_the_athletes_language_not_russian(fresh_db):
+    client = await _client(fresh_db, lang="de")
+    resp = await client.post("/import/csv", json={"csv": _csv("Bench Press (Barbell)"), "catalog_names": True})
+    assert resp.status_code == 200, resp.text
+    import seed_data
+
+    german = seed_data.localized_exercise_name("Жим штанги лёжа", "de")
+    assert german != "Жим штанги лёжа"
+    assert await fresh_db.find_exercise_by_name(111, german) is not None
+
+
+async def test_catalog_names_leaves_unrecognized_and_unlinked_as_in_the_file(fresh_db):
+    client = await _client(fresh_db)
+    csv_text = _csv("Bench Press (Barbell)") + "2024-01-03,Zottman Curl Machine X,15,12\n"
+    resp = await client.post("/import/csv", json={
+        "csv": csv_text, "catalog_names": True, "unlink_catalog": ["Bench Press (Barbell)"],
+    })
+    assert resp.status_code == 200, resp.text
+    assert await fresh_db.find_exercise_by_name(111, "Bench Press (Barbell)") is not None
+    assert await fresh_db.find_exercise_by_name(111, "Zottman Curl Machine X") is not None
+    assert await fresh_db.find_exercise_by_name(111, "Жим штанги лёжа") is None
+
+
+async def test_catalog_names_off_keeps_the_file_name(fresh_db):
+    client = await _client(fresh_db)
+    resp = await client.post("/import/csv", json={"csv": _csv("Bench Press (Barbell)"), "catalog_names": False})
+    assert resp.status_code == 200, resp.text
+    assert await fresh_db.find_exercise_by_name(111, "Bench Press (Barbell)") is not None
+
+
+async def test_catalog_names_must_be_a_boolean(fresh_db):
+    client = await _client(fresh_db)
+    resp = await client.post("/import/csv", json={"csv": _csv("Bench Press (Barbell)"), "catalog_names": "yes"})
+    assert resp.status_code == 400
