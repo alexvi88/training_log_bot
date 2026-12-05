@@ -85,3 +85,55 @@
 ## Известные огрехи
 
 - Чёрточки мелом у «Всё тело» не всегда ровно 2 и 3.
+
+## Шесть программ второй партии (2026-12-05)
+
+Тот же стиль и те же префиксы, что выше. Muse отдаёт кадр с чёрными полями — поля обрезаны по краю картинки, квадрат взят от верха (голова не режется) и ужат до 1024.
+
+### 🪑 Первый месяц на тренажёрах
+
+- ключ: `machines1`, slug: `start_machines`
+- выбран: `machines_3.jpg` из трёх
+- промпт:
+
+> Square 1:1 fitness program cover, bold poster style. Same coach character: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm and confident. Bold black outline, cel shading, western comic look. Near-black background, no clutter, one hard warm amber spotlight, strong rim light, very high contrast; tan and gold are the bright spots. Clean graphic composition, readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: FIRST MONTH ON MACHINES, for complete beginners. The coach stands next to a weight-stack gym machine (a seated chest press / leg extension machine), one hand resting on the machine, the other pulling the selector pin out of the weight stack; the weight stack and the pin catch the amber spotlight. Friendly, welcoming, inviting pose — like showing a newcomer how to set the machine. Only this one machine, nothing else.
+
+### 🌷 Старт для девушек — 2 дня
+
+- ключ: `womenstart`, slug: `women_start2`
+- выбран: `wstart_1.jpg` из трёх
+- промпт:
+
+> Square 1:1 fitness program cover, bold poster style. Bold black outline, flat fills with soft cel shading, western comic look, no photorealism. Near-black background with only a hint of dark brick, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast. Athletic, strong, confident, natural feminine proportions, fully clothed in the sports top and leggings, not sexualized. Clean graphic composition readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: BEGINNER START FOR WOMEN. She sits on a weight-stack hip abduction machine (seated outer-thigh machine), calm and smiling, one hand pulling the selector pin of the weight stack, which glows in the amber spotlight. Friendly, welcoming first-day-in-the-gym mood. Only this one machine.
+
+### 🏠 Дома с гантелями
+
+- ключ: `homedb`, slug: `home_dumbbells`
+- выбран: `home_3.jpg` из трёх
+- промпт:
+
+> Square 1:1 fitness program cover, bold poster style. Same coach character: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm and confident. Bold black outline, cel shading, western comic look. Near-black background, no clutter, one hard warm amber spotlight, strong rim light, very high contrast; tan and gold are the bright spots. Clean graphic composition, readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: HOME WORKOUT WITH DUMBBELLS. A dark cozy living room at night instead of a gym: a sofa and a floor lamp in deep shadow, a rug on the floor. The coach stands on the rug doing a dumbbell biceps curl with a pair of adjustable dumbbells, warm floor-lamp light on him. Clearly a home, clearly only dumbbells.
+
+### 🌸 Всё тело для девушек — 3 дня
+
+- ключ: `womenfb3`, slug: `women_full_body3`
+- выбран: `women_3.jpg` из трёх
+- промпт:
+
+> Square 1:1 fitness program cover, bold poster style. Bold black outline, flat fills with soft cel shading, western comic look, no photorealism. Near-black background with only a hint of dark brick, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast. Athletic, strong, confident, natural feminine proportions, fully clothed in the sports top and leggings, not sexualized. Clean graphic composition readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: FULL BODY FOR WOMEN, 3 days a week. She stands front-facing, relaxed and confident, holding a light dumbbell in one hand down by her side; her shoulders, arms, core, glutes and legs all glow evenly with a warm amber anatomy-chart highlight through the clothes, the whole body evenly highlighted. On the dark brick behind her, three thick vertical chalk strokes, nothing else written.
+
+### 🍑 Низ и верх для девушек — 4 дня
+
+- ключ: `womenlu4`, slug: `women_lower_upper4`
+- выбран: `wlower_3.jpg` из трёх
+- промпт:
+
+> Square 1:1 fitness program cover, bold poster style. Bold black outline, flat fills with soft cel shading, western comic look, no photorealism. Near-black background with only a hint of dark brick, no gym clutter, one hard warm amber spotlight, strong rim light, very high contrast. Athletic, strong, confident, natural feminine proportions, fully clothed in the sports top and leggings, not sexualized. Clean graphic composition readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: LOWER AND UPPER BODY, 4 days a week. A 2x2 grid of four square panels separated by thin black gaps, the same woman in each: top-left Bulgarian split squat with dumbbells (rear foot on a bench), top-right cable kickback with an ankle strap, bottom-left seated lat pulldown, bottom-right seated dumbbell shoulder press. Each panel lit by its own amber spotlight.
+
+### 🔥 Сила + масса — 4 дня
+
+- ключ: `powerbuild`, slug: `power_size4`
+- выбран: `power_2.jpg` из трёх
+- промпт:
+
+> Square 1:1 fitness program cover, bold poster style. Same coach character: huge middle-aged bodybuilder, deep tan, heavy square jaw, short dark-blond hair combed back, gold aviator sunglasses, thick gold chain, black tank top; calm and confident. Bold black outline, cel shading, western comic look. Near-black background, no clutter, one hard warm amber spotlight, strong rim light, very high contrast; tan and gold are the bright spots. Clean graphic composition, readable at thumbnail size. The bottom quarter fades to pure black and stays empty. No text, no letters, no numbers, no logos, no other people. Concept: STRENGTH PLUS SIZE, 4 days a week. A 2x2 grid of four square panels separated by thin black gaps, the same coach in each: top-left heavy barbell bench press with big plates (strength), top-right heavy barbell back squat (strength), bottom-left dumbbell incline press with a pump (size), bottom-right dumbbell biceps curl with a pump (size). Each panel lit by its own amber spotlight.
