@@ -849,6 +849,7 @@ def logging_keyboard(
     last_reps: int | None = None,
     is_first_set: bool = False,
     can_swap: bool = False,
+    cardio_toggle: str | None = None,
 ) -> InlineKeyboardMarkup:
     """Set-logging keyboard: tabs to switch between exercises open in parallel, plus controls.
 
@@ -917,6 +918,11 @@ def logging_keyboard(
     b.row(*top_row)
     if active_id is not None and can_swap:
         b.row(InlineKeyboardButton(text=i18n.t("btn.swap"), callback_data="live:swap"))
+    # «🏃 Кардио: нет/да» — у своего упражнения, пока у него нет ни одного
+    # подхода (только что заведённое в подборе): время и дистанция вместо веса
+    # и повторов. С подходами тип уже не меняется (db.set_exercise_measure).
+    if active_id is not None and cardio_toggle:
+        b.row(InlineKeyboardButton(text=cardio_toggle, callback_data=f"live:cardio:{active_id}"))
     if has_sets:
         b.row(InlineKeyboardButton(text=i18n.t("btn.undo_last"), callback_data="live:undo"))
     b.row(InlineKeyboardButton(text=i18n.t("btn.finish_exercise"), callback_data="live:finish_exercise"))

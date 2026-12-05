@@ -562,6 +562,7 @@ def _exercise_detail_view(
     b = InlineKeyboardBuilder()
     if bodyweight_toggle:
         b.button(**_bodyweight_button(ex, "new"))
+        b.button(**_cardio_button(ex, "new"))
     b.button(text=i18n.t("exercises.btn.progress"), callback_data=f"prog:ex:{ex['id']}:m")
     b.button(text=i18n.t("exercises.btn.edit"), callback_data=f"exm:editmenu:{ex['id']}")
     b.button(text=i18n.t("exercises.btn.share"), callback_data=f"share:ex:{ex['id']}")
@@ -574,7 +575,7 @@ def _exercise_detail_view(
         b.button(text=i18n.t("btn.swap"), callback_data=f"exm:alt:{ex['id']}")
     b.button(text=i18n.t("btn.back"), callback_data=back_cb)
     if bodyweight_toggle:
-        b.adjust(1, 2, 2, 1)
+        b.adjust(1, 1, 2, 2, 1)
     else:
         b.adjust(2, 2, 1)
     # Even when the details went out as a photo caption, the button screen keeps
@@ -587,6 +588,7 @@ def _exercise_detail_view(
     )
     if bodyweight_toggle:
         text += "\n\n" + i18n.t("exercises.new.bodyweight_hint")
+        text += "\n" + i18n.t("exercises.new.cardio_hint")
     return text, b.as_markup()
 
 
@@ -600,6 +602,37 @@ def _bodyweight_button(ex, origin: str) -> dict:
     нажатия: «new» — карточка нового упражнения, «edit» — меню правки."""
     key = "exercises.btn.bodyweight_on" if _is_bodyweight(ex) else "exercises.btn.bodyweight_off"
     return {"text": i18n.t(key), "callback_data": f"exm:bw:{ex['id']}:{origin}"}
+
+
+def _cardio_button(ex, origin: str) -> dict:
+    """Переключатель «🏃 Кардио» — время и дистанция вместо веса и повторов
+    (`measure` в /v1); origin — как у _bodyweight_button."""
+    key = "exercises.btn.cardio_on" if seed_data.is_cardio(ex) else "exercises.btn.cardio_off"
+    return {"text": i18n.t(key), "callback_data": f"exm:cardio:{ex['id']}:{origin}"}
+
+
+@router.callback_query(F.data.startswith("exm:cardio:"))
+async def exm_toggle_cardio(callback: CallbackQuery, state: FSMContext):
+    """«🏃 Кардио» у своего упражнения: та же запись, что `measure` у
+    POST/PATCH /v1/exercises (db.set_exercise_measure). С подходами тип не
+    меняется — подходы пришлось бы переписывать."""
+    _, _, raw_id, origin = callback.data.split(":")
+    ex = await db.get_exercise(int(raw_id))
+    if ex is None or ex["user_id"] != callback.from_user.id:
+        await ui.alert_exercise_not_found(callback)
+        return
+    cardio = not seed_data.is_cardio(ex)
+    if not await db.set_exercise_measure(ex["id"], seed_data.MEASURE_CARDIO if cardio else None):
+        await callback.answer(i18n.t("api.error.measure_has_sets"), show_alert=True)
+        return
+    ex = await db.get_exercise(ex["id"])
+    await state.set_state(ExerciseManage.picking_exercise)
+    if origin == "new":
+        text, kb = await _exercise_detail_payload(ex, state, bodyweight_toggle=True)
+    else:
+        text, kb = await _exercise_edit_menu_payload(ex)
+    await ui.safe_edit(callback, text, reply_markup=kb, parse_mode="HTML")
+    await callback.answer(i18n.t("exercises.cardio_toast_on" if cardio else "exercises.cardio_toast_off"))
 
 
 async def _bodyweight_editable(ex) -> bool:
@@ -637,6 +670,7 @@ def _exercise_edit_menu_keyboard(ex, bodyweight_editable: bool = False) -> Inlin
         b.button(text=i18n.t("exercises.btn.delete_photo"), callback_data=f"exm:delphotoask:{ex['id']}")
     if bodyweight_editable:
         b.button(**_bodyweight_button(ex, "edit"))
+        b.button(**_cardio_button(ex, "edit"))
     b.button(text=i18n.t("btn.back"), callback_data=f"exm:ex:{ex['id']}")
     # Дальше по одной в ряд: «Удалить фото», «Своим весом», «Назад» — что есть.
     b.adjust(2, 2, 2, 1)

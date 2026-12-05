@@ -98,6 +98,8 @@ def _template_list_json(template, lang: str) -> dict[str, Any]:
         # и сортирует по этому полю: сначала главное из каждой группы, а не
         # вся «Спина» подряд, потом вся «Грудь».
         "popularity": seed_data.catalog_popularity(template["name"]),
+        # "weight_reps" или "cardio" — как `measure` у своего упражнения.
+        "measure": seed_data.measure_of(template),
     }
 
 

@@ -132,6 +132,8 @@ MACHINE_KEYS = {
     "app_link",
     # Идентификатор мини-игры (catch/weigh/sort/runner) — название рисует приложение.
     "game",
+    # Чем меряется подход упражнения: weight_reps | cardio — перечисление.
+    "measure",
     # Маршрут пуша и строки «Уведомлений» (push_ios.ios_route): экран и неделя
     # — машинные значения, имя упражнения в нём — показываемое и проверяется.
     "screen", "week",
@@ -836,6 +838,33 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
                            json={"exercise_id": pull_id, "weight": 0, "reps": 8}, expect=201)).json()
     assert logged["bodyweight_prompt"] == {"kind": "missing"}
     await w.call("POST", "/bodyweight/prompt/later", expect=200)
+    # Кардио: своё упражнение с `measure`, форк шаблона каталога «Кардио»,
+    # подход временем и дистанцией, строкой и с ошибками — тексты отказов на
+    # языке атлета.
+    cardio_id = (await w.call("POST", "/exercises", json={"name": text["exercise2"] + " 9", "measure": "cardio"},
+                              expect=201)).json()["id"]
+    await w.call("POST", "/exercises", json={"name": text["exercise2"] + " 8", "measure": "swim"}, expect=400)
+    cardio_tpl = None
+    for group in (await w.call("GET", "/muscle-groups", expect=200)).json():
+        listed = (await w.call("GET", f"/exercise-templates?group_id={group['id']}", expect=200)).json()
+        cardio_tpl = next((t for t in listed if t["measure"] == "cardio"), cardio_tpl)
+    assert cardio_tpl is not None
+    run_id = (await w.call("POST", f"/exercise-templates/{cardio_tpl['id']}/add", expect=(200, 201))).json()["id"]
+    await w.call("POST", f"/workouts/{wid}/sets",
+                 json={"exercise_id": run_id, "duration_sec": 1680, "distance_m": 5200}, expect=201)
+    await w.call("POST", f"/workouts/{wid}/sets", json={"exercise_id": run_id, "weight": 10, "reps": 5},
+                 expect=400)
+    await w.call("POST", f"/workouts/{wid}/sets", json={"exercise_id": run_id, "duration_sec": 999999},
+                 expect=400)
+    await w.call("POST", f"/workouts/{wid}/sets",
+                 json={"exercise_id": run_id, "duration_sec": 60, "distance_m": 0}, expect=400)
+    await w.call("POST", f"/workouts/{wid}/sets",
+                 json={"exercise_id": forked_id, "weight": 100, "reps": 5, "duration_sec": 60}, expect=400)
+    await w.call("POST", f"/workouts/{wid}/sets/parse", json={"exercise_id": cardio_id, "text": "25"},
+                 expect=201)
+    await w.call("POST", f"/workouts/{wid}/sets/parse", json={"exercise_id": cardio_id, "text": "???"},
+                 expect=400)
+    await w.call("PATCH", f"/exercises/{cardio_id}", json={"measure": "weight_reps"}, expect=409)
     await w.call("GET", "/workouts/active", expect=200)
     await w.call("GET", f"/workouts/{wid}", expect=200)
     await w.call("GET", f"/workouts/{wid}/exercises/{forked_id}/next-target", expect=200)
@@ -880,6 +909,8 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("DELETE", f"/workouts/{wid}/exercises/{own_id}", expect=200)
     await w.call("GET", f"/exercises/{forked_id}/progress", expect=200)
     await w.call("GET", f"/exercises/{forked_id}/progress/sessions", expect=200)
+    await w.call("GET", f"/exercises/{run_id}/progress/sessions", expect=200)
+    await w.call("GET", f"/exercises/{run_id}/progress", expect=200)
     await w.call("GET", "/export/csv", expect=200)
     # ZIP: README.txt внутри на языке атлета держит tests/test_full_export.py.
     await w.call("GET", "/export/archive", expect=200)

@@ -360,6 +360,14 @@ MUSCLES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "Супинация с гантелью лёжа": (("forearm",), ()),
     "Шея с блином лёжа лицом вниз": (("neck",), ("trapezius",)),
     "Шея с блином лёжа лицом вверх": (("neck",), ("trapezius",)),
+    # ---------- Кардио ----------
+    "Бег на дорожке": (("quadriceps", "hamstring", "calves"), ("gluteal", "abs")),
+    "Бег на улице": (("quadriceps", "hamstring", "calves"), ("gluteal", "abs")),
+    "Велотренажёр": (("quadriceps",), ("hamstring", "gluteal", "calves")),
+    "Эллипс": (("quadriceps", "gluteal"), ("hamstring", "calves", "deltoids", "upper-back")),
+    "Гребной тренажёр": (("upper-back", "quadriceps"), ("gluteal", "hamstring", "biceps", "lower-back", "deltoids")),
+    "Скакалка": (("calves",), ("quadriceps", "deltoids", "forearm")),
+    "Ходьба в гору на дорожке": (("gluteal", "calves"), ("quadriceps", "hamstring")),
 }
 
 

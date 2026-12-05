@@ -30,6 +30,7 @@ import db
 import formatting
 import i18n
 import keyboards
+import parser
 import search_terms
 import seed_data
 import text_import
@@ -149,9 +150,14 @@ SYNONYMS = {
     # Длительность сессии у Strong («1h 5m») и Lyfta («00:03:31»): конец
     # тренировки = начало + она.
     "workout_duration": {"duration"},
-    # Кардио и упражнения на время: строки с дистанцией или секундами без
-    # веса и повторов пропускаем, но называем в отчёте (а не теряем молча).
-    "distance": {"distance_km", "distance_miles", "distance_m", "distance"},
+    # Кардио и упражнения на время: строка с секундами и дистанцией (или
+    # секундами у кардио из каталога) — кардио-подход (_cardio_row); только
+    # секунды у прочих (планка) или дистанция без времени — пропуск с причиной
+    # в отчёте. Единица дистанции — по заголовку (_row_distance_m).
+    "distance_km": {"distance_km"},
+    "distance_mi": {"distance_miles", "distance_mi"},
+    "distance_m": {"distance_m", "distance_meters"},
+    "distance": {"distance"},
     "seconds": {"duration_seconds", "seconds"},
     # Заметки: к упражнению (Hevy exercise_notes, Strong Notes) и ко всей
     # тренировке (Hevy description, Strong Workout Notes).
@@ -706,6 +712,44 @@ def _seconds_or_zero(text: str) -> float:
     return duration.total_seconds() if duration is not None else 0.0
 
 
+def _row_distance_m(row: list[str], mapping: dict[str, int], account_unit: str = "kg") -> float:
+    """Дистанция строки в метрах: distance_km (Hevy), distance_miles (Hevy в
+    милях), distance_m, или просто Distance (Strong, Lyfta) — в единице
+    аккаунта: кто считает в фунтах, у того и Strong пишет мили. 0 — нет."""
+    for field, factor in (("distance_km", 1000.0), ("distance_mi", 1609.344), ("distance_m", 1.0)):
+        value = _number_or_zero(_cell(row, mapping, field))
+        if value > 0:
+            return value * factor
+    value = _number_or_zero(_cell(row, mapping, "distance"))
+    if value > 0:
+        return value * (1609.344 if account_unit == "lb" else 1000.0)
+    return 0.0
+
+
+def _cardio_row(
+    row: list[str], mapping: dict[str, int], account_unit: str = "kg"
+) -> Optional[tuple[int, Optional[float]]]:
+    """(секунды, метры или None), если строка — кардио-подход: без повторов,
+    со временем и либо с дистанцией, либо с именем кардио-шаблона каталога
+    («Jump Rope» — только время). Секунды без дистанции у прочих (планка) —
+    не кардио: это duration_only, как и раньше. Время больше суток — не
+    кардио (битая ячейка)."""
+    if _number_or_zero(_cell(row, mapping, "reps")) > 0:
+        return None
+    seconds = int(round(_seconds_or_zero(_cell(row, mapping, "seconds"))))
+    if seconds <= 0 or seconds > parser.CARDIO_MAX_SECONDS:
+        return None
+    distance = _row_distance_m(row, mapping, account_unit)
+    if distance <= 0:
+        identity = seed_data.import_catalog_identity(_cell(row, mapping, "exercise"))
+        if identity not in seed_data.CARDIO_TEMPLATES:
+            return None
+        return seconds, None
+    if distance > parser.CARDIO_MAX_METERS:
+        return seconds, None
+    return seconds, round(distance, 1)
+
+
 def _row_skip_reason(row: list[str], mapping: dict[str, int]) -> Optional[str]:
     """Почему строку не превращать в подход — или None, если она подход.
 
@@ -731,7 +775,8 @@ def _row_skip_reason(row: list[str], mapping: dict[str, int]) -> Optional[str]:
     reps = _number_or_zero(reps_text)
     if reps > 0:
         return None
-    if _number_or_zero(_cell(row, mapping, "distance")) > 0:
+    if _row_distance_m(row, mapping) > 0:
+        # Дистанция без времени: кардио-подходу время обязательно.
         return "cardio"
     if _seconds_or_zero(_cell(row, mapping, "seconds")) > 0:
         return "duration_only"
@@ -945,27 +990,10 @@ def _build_workout_groups(
     slash_order, ambiguous = _slash_date_order(_date_column_values(rows, mapping))
     month_first = slash_order == "mdy"
 
-    for line_no, row in enumerate(rows, start=first_line):
-        if not row or all(not c.strip() for c in row):
-            continue
-        reason = _row_skip_reason(row, mapping)
-        if reason is not None:
-            if reason == "warmup":
-                warmups += 1
-            else:
-                no_load += 1
-            add_skip(stats, reason, _skip_example(row, mapping))
-            continue
-        try:
-            date_val, name, weight, reps, round_val, rpe_val = _parse_set_row(
-                row, mapping, line_no, today, month_first, weight_factor, account_unit,
-            )
-        except ParseError as e:
-            first_error = first_error or e
-            add_skip(stats, "bad_line", e.message)
-            continue
+    def _session_entry(row, mapping, date_val, month_first, name) -> dict:
+        """Запись упражнения в сессии этой строки — заведённая при первой
+        встрече (сессия — начало и название, см. докстринг выше)."""
         name = name_by_fold.setdefault(db._fold_exercise_name(name), name)
-
         title = _cell(row, mapping, "title") or None
         key = (date_val.isoformat(), _cell(row, mapping, "date"), title)
         session = sessions.get(key)
@@ -989,6 +1017,39 @@ def _build_workout_groups(
             session["_entries"][name] = entry
             session["_order"].append(name)
         entry["note"] = entry["note"] or (_cell(row, mapping, "exercise_note") or None)
+        return entry
+
+    for line_no, row in enumerate(rows, start=first_line):
+        if not row or all(not c.strip() for c in row):
+            continue
+        cardio = None if _is_warmup(row, mapping) else _cardio_row(row, mapping, account_unit)
+        if cardio is not None:
+            try:
+                date_val, name = _parse_cardio_row(row, mapping, line_no, today, month_first)
+            except ParseError as e:
+                first_error = first_error or e
+                add_skip(stats, "bad_line", e.message)
+                continue
+            entry = _session_entry(row, mapping, date_val, month_first, name)
+            entry.setdefault("cardio", []).append(list(cardio))
+            continue
+        reason = _row_skip_reason(row, mapping)
+        if reason is not None:
+            if reason == "warmup":
+                warmups += 1
+            else:
+                no_load += 1
+            add_skip(stats, reason, _skip_example(row, mapping))
+            continue
+        try:
+            date_val, name, weight, reps, round_val, rpe_val = _parse_set_row(
+                row, mapping, line_no, today, month_first, weight_factor, account_unit,
+            )
+        except ParseError as e:
+            first_error = first_error or e
+            add_skip(stats, "bad_line", e.message)
+            continue
+        entry = _session_entry(row, mapping, date_val, month_first, name)
         entry["rows"].append((round_val, weight, reps, rpe_val))
 
     workouts = []
@@ -1001,6 +1062,11 @@ def _build_workout_groups(
             if all(r[0] is not None for r in rows_for_ex):
                 rows_for_ex = sorted(rows_for_ex, key=lambda r: r[0])
             out = {"name": name, "sets": [[w, r, rpe] for _, w, r, rpe in rows_for_ex]}
+            # Кардио-подходы — [секунды, метры|None] отдельным списком: в
+            # `sets` (вес, повторы, rpe) их нет, и всё, что считает вес,
+            # их не видит.
+            if entry.get("cardio"):
+                out["cardio"] = entry["cardio"]
             if entry["superset"] is not None:
                 out["superset"] = entry["superset"]
             if entry["note"]:
@@ -1033,6 +1099,32 @@ def _ambiguous_example(rows: list[list[str]], mapping: dict[str, int]) -> Option
             except ParseError:
                 continue
     return None
+
+
+def _parse_cardio_row(
+    row: list[str], mapping: dict[str, int], line_no: int, today: Optional[dt.date], month_first: bool,
+) -> tuple[dt.date, str]:
+    """Дата и имя кардио-строки (вес и повторы у неё пусты). ParseError — с
+    номером строки, как у _parse_set_row."""
+    try:
+        date_val = _parse_row_date(row[mapping["date"]], today, month_first=month_first)
+        name = formatting.strip_control_chars(
+            _unescape_formula_cell(row[mapping["exercise"]].strip())
+        ).strip()
+    except ParseError as e:
+        raise ParseError(i18n.t("import.err_line", n=line_no, message=e.message)) from None
+    except IndexError:
+        raise ParseError(
+            i18n.t("import.err_line", n=line_no, message=i18n.t("import.err_too_few_cells", len=len(row)))
+        ) from None
+    if not name:
+        raise ParseError(i18n.t("import.err_line", n=line_no, message=i18n.t("import.err_empty_name")))
+    if len(name) > config.MAX_EXERCISE_NAME_LENGTH:
+        raise ParseError(i18n.t(
+            "import.err_line", n=line_no,
+            message=i18n.t("import.err_name_too_long", max=config.MAX_EXERCISE_NAME_LENGTH),
+        ))
+    return date_val, name
 
 
 def _parse_set_row(
@@ -1550,7 +1642,7 @@ async def drop_unweighted_sets(
                         continue
                     weight = 0.0
                 kept.append([weight, reps, rpe])
-            if kept:
+            if kept or entry.get("cardio"):
                 entries.append({**entry, "sets": kept})
         if entries:
             out.append({**w, "entries": entries})
@@ -1585,6 +1677,8 @@ def _signature(w: dict, resolved: dict[str, int]) -> Optional[tuple]:
             return None
         for weight, reps, _rpe in entry["sets"]:
             items.append((ex_id, round(float(weight or 0), 1), int(reps)))
+        # Кардио-подход в базе — 0×0 (list_session_fingerprints читает вес и повторы).
+        items.extend((ex_id, 0.0, 0) for _ in entry.get("cardio") or [])
     return tuple(sorted(items))
 
 
@@ -1630,6 +1724,7 @@ async def _duplicate_dates(
 
 async def materialize_decisions(
     user_id: int, decisions: dict[str, dict], names: Iterable[str], batch_id: Optional[str] = None,
+    cardio_names: Iterable[str] = (),
 ) -> dict[str, int]:
     """Завести то, что решено завести, — уже после «Загрузить». Имя → id.
 
@@ -1647,6 +1742,7 @@ async def materialize_decisions(
     resolved: dict[str, int] = {}
     owners = await _identity_owners(user_id)
     by_template: dict[str, int] = {}
+    cardio_names = set(cardio_names or ())
 
     async def created(name: str, make) -> Optional[int]:
         # make — ещё не запущенная корутина создания: сначала смотрим, было ли
@@ -1683,7 +1779,12 @@ async def materialize_decisions(
             group_id = decision.get("group_id")
             if group_id is None and decision.get("group"):
                 group_id = await db.builtin_muscle_group_id(decision["group"])
-            ex_id = await created(name, db.create_exercise(user_id, name, group_id))
+            measure = seed_data.MEASURE_CARDIO if name in cardio_names else None
+            ex_id = await created(name, db.create_exercise(user_id, name, group_id, measure=measure))
+        elif name in cardio_names and ex_id is not None:
+            # Своё упражнение без подходов, в которое лягут кардио-строки, —
+            # кардио (set_exercise_measure не трогает упражнение с подходами).
+            await db.set_exercise_measure(ex_id, seed_data.MEASURE_CARDIO)
         resolved[name] = ex_id
         if decision.get("chosen"):
             await db.set_exercise_alias(user_id, name, ex_id, "import")
@@ -1843,7 +1944,23 @@ async def _write_session(
         groups.append(group)
         if key is not None:
             by_superset[key] = group
-    total = sum(len(e["sets"]) for e in w["entries"])
+    # Кардио-строки идут в упражнение-кардио следом за силовыми подходами той
+    # же записи; в силовое упражнение с историей (тип уже не сменить) они не
+    # пишутся — «0×0» вместо пробежки хуже, чем ничего.
+    cardio_ok: dict[int, bool] = {}
+    for entry in w["entries"]:
+        if entry.get("cardio"):
+            ex_id = resolved[entry["name"]]
+            if ex_id not in cardio_ok:
+                cardio_ok[ex_id] = seed_data.is_cardio(await db.get_exercise(ex_id))
+
+    def items_of(entry) -> list:
+        items = [("set", *s) for s in entry["sets"]]
+        if entry.get("cardio") and cardio_ok.get(resolved[entry["name"]]):
+            items += [("cardio", *c) for c in entry["cardio"]]
+        return items
+
+    total = sum(len(items_of(e)) for e in w["entries"])
     start = dt.datetime.fromisoformat(started_at)
     span = (dt.datetime.fromisoformat(finished_at) - start).total_seconds()
     position = 0
@@ -1855,18 +1972,27 @@ async def _write_session(
             await db.touch_exercise_last_used(ex_id)
             if entry.get("note"):
                 await db.set_workout_exercise_note(workout_id, ex_id, entry["note"])
-        rounds = max(len(e["sets"]) for e in group)
+        group_items = [items_of(e) for e in group]
+        rounds = max((len(items) for items in group_items), default=0)
         for idx in range(rounds):
             for order, entry in enumerate(group):
-                if idx >= len(entry["sets"]):
+                if idx >= len(group_items[order]):
                     continue
-                weight, reps, rpe = entry["sets"][idx]
+                item = group_items[order][idx]
                 offset = span * position / (total - 1) if total > 1 else 0
                 created = (start + dt.timedelta(seconds=offset)).isoformat(timespec="seconds")
-                await db.add_set(
-                    block_id, entry["ex_id"], idx + 1, order, weight or 0.0, reps, rpe,
-                    created_at=created,
-                )
+                if item[0] == "cardio":
+                    _kind, seconds, meters = item
+                    await db.add_set(
+                        block_id, entry["ex_id"], idx + 1, order, 0.0, 0, None,
+                        created_at=created, duration_sec=int(seconds), distance_m=meters,
+                    )
+                else:
+                    _kind, weight, reps, rpe = item
+                    await db.add_set(
+                        block_id, entry["ex_id"], idx + 1, order, weight or 0.0, reps, rpe,
+                        created_at=created,
+                    )
                 position += 1
     return total
 
@@ -1888,8 +2014,11 @@ async def run_import(
     Возвращает {"batch_id" (None, если ничего не записалось), "imported", "failed", "sets", "achievements",
     "resolved"}."""
     names = [e["name"] for w in workouts for e in w["entries"]]
+    cardio_names = {e["name"] for w in workouts for e in w["entries"] if e.get("cardio")}
     batch_id = await db.create_import_batch(user_id, source)
-    resolved = await materialize_decisions(user_id, decisions, names, batch_id=batch_id)
+    resolved = await materialize_decisions(
+        user_id, decisions, names, batch_id=batch_id, cardio_names=cardio_names,
+    )
     report: dict = {}
     imported, failed = await apply_import(
         user_id, workouts, resolved, batch_id=batch_id, report=report,

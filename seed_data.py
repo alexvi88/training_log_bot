@@ -60,7 +60,12 @@ MUSCLE_GROUP_PRESETS = [
     # вместе с предплечьями и трапециями, и недельный объём его не видел вовсе
     # (см. formatting.VOLUME_HIDDEN_GROUPS).
     ("Пресс", "🍫", 7),
-    ("Другое", "🔥", 8),
+    # Кардио меряется временем и дистанцией, а не весом × повторы
+    # (exercises.measure = 'cardio'): в недельный объём, тоннаж и рекорды
+    # такие подходы не идут (db.CARDIO_SET_SQL). «Другое» — по-прежнему
+    # последней: сборная корзина в конце списка.
+    ("Кардио", "🏃", 8),
+    ("Другое", "🔥", 9),
 ]
 
 # Имя встроенной группы пресса — идентичность строки в базе (как и у
@@ -77,6 +82,10 @@ OTHER_GROUP_NAME = "Другое"
 # говорит методика в промпте, так судит и отчёт о балансе.
 LEGS_GROUP_NAME = "Ноги"
 
+# Встроенная группа кардио — туда же падает своё кардио-упражнение, заведённое
+# без группы (api_v1.create_exercise с `measure: cardio`, бот «🏃 Кардио»).
+CARDIO_GROUP_NAME = "Кардио"
+
 # Locale-catalog slug for each preset group's English name — English's own
 # small, hand-written table (only 8 entries, no risk of drifting the way 100
 # exercise names would) rather than a locale key derived from the Russian
@@ -89,6 +98,7 @@ _MUSCLE_GROUP_SLUGS: dict[str, str] = {
     "Спина": "back",
     "Ноги": "legs",
     "Пресс": "abs",
+    "Кардио": "cardio",
     "Другое": "other",
 }
 
@@ -217,6 +227,53 @@ TIMED_TEMPLATES: frozenset[str] = frozenset({
 })
 
 PROGRESSION_KINDS = ("weight", "bodyweight", "no_load", "timed")
+
+# ---------- кардио ----------
+# Чем меряется подход упражнения (exercises.measure): NULL в базе — вес ×
+# повторы, MEASURE_CARDIO — время и необязательная дистанция. В /v1 поле
+# `measure` всегда строка: "weight_reps" или "cardio".
+MEASURE_CARDIO = "cardio"
+MEASURE_WEIGHT_REPS = "weight_reps"
+MEASURES = (MEASURE_WEIGHT_REPS, MEASURE_CARDIO)
+
+# Шаблоны кардио каталога → слаг имени в каталогах локалей
+# (`exercise.<слаг>.name`). Отдельно от exercise_media.EXERCISE_IMAGE_SLUGS:
+# кадров «старт — конец» у бега и велотренажёра нет (и в free-exercise-db их
+# нет), а тот словарь обещает пару картинок на диске каждому слагу. Карточка
+# без кадров показывает просто текст — как своё упражнение без фото.
+CARDIO_TEMPLATE_SLUGS: dict[str, str] = {
+    "Бег на дорожке": "treadmill_running",
+    "Бег на улице": "outdoor_running",
+    "Велотренажёр": "stationary_bike",
+    "Эллипс": "elliptical_trainer",
+    "Гребной тренажёр": "rowing_machine",
+    "Скакалка": "jump_rope",
+    "Ходьба в гору на дорожке": "incline_treadmill_walk",
+}
+CARDIO_TEMPLATES: frozenset[str] = frozenset(CARDIO_TEMPLATE_SLUGS)
+
+
+def template_name_slug(canonical_name: str) -> Optional[str]:
+    """Слаг имени шаблона в каталогах локалей: кадровый
+    (exercise_media.EXERCISE_IMAGE_SLUGS) или кардио без кадров."""
+    return exercise_media.EXERCISE_IMAGE_SLUGS.get(canonical_name) or CARDIO_TEMPLATE_SLUGS.get(
+        canonical_name
+    )
+
+
+def is_cardio(row) -> bool:
+    """Кардио ли упражнение (строка exercises, sqlite3.Row или dict)."""
+    if row is None:
+        return False
+    try:
+        return row["measure"] == MEASURE_CARDIO
+    except (KeyError, IndexError):
+        return False
+
+
+def measure_of(row) -> str:
+    """`measure` упражнения для /v1 — всегда строка."""
+    return MEASURE_CARDIO if is_cardio(row) else MEASURE_WEIGHT_REPS
 
 
 def _fold_identity(name: str) -> str:
@@ -357,6 +414,17 @@ HEVY_CATALOG_ALIASES = {
     "Triceps Rope Pushdown": "Разгибание на трицепс на блоке с канатом",
     "Overhead Triceps Extension (Cable)": "Разгибание на трицепс из-за головы на блоке",
     "Skullcrusher (Dumbbell)": "Французский жим с гантелями",
+    # Кардио (CARDIO_TEMPLATES). Hevy «Cycling» — велосипед на улице, его
+    # шаблона нет: остаётся своим кардио-упражнением.
+    "Treadmill": "Бег на дорожке",
+    "Running": "Бег на улице",
+    "Elliptical Trainer": "Эллипс",
+    "Rowing Machine": "Гребной тренажёр",
+    "Jump Rope": "Скакалка",
+    # Те же движения именами Strong (словарь Hevy сверяется с любым файлом).
+    "Running (Treadmill)": "Бег на дорожке",
+    "Cycling (Indoor)": "Велотренажёр",
+    "Rowing (Machine)": "Гребной тренажёр",
 }
 
 _HEVY_ALIASES_BY_FOLD = {name.strip().lower(): target for name, target in HEVY_CATALOG_ALIASES.items()}
@@ -899,6 +967,14 @@ EXERCISE_TEMPLATES = [
     ("Другое", "Супинация с гантелью лёжа"),
     ("Другое", "Шея с блином лёжа лицом вниз"),
     ("Другое", "Шея с блином лёжа лицом вверх"),
+    # ---------- Кардио (время и дистанция, CARDIO_TEMPLATE_SLUGS) ----------
+    ("Кардио", "Бег на дорожке"),
+    ("Кардио", "Бег на улице"),
+    ("Кардио", "Велотренажёр"),
+    ("Кардио", "Эллипс"),
+    ("Кардио", "Гребной тренажёр"),
+    ("Кардио", "Ходьба в гору на дорожке"),
+    ("Кардио", "Скакалка"),
 ]
 
 # Четыре базовых движения — идентичности шаблонов каталога (русское имя
@@ -989,6 +1065,10 @@ CATALOG_POPULAR_FIRST: dict[str, tuple[str, ...]] = {
         "Колесо для пресса", "Обратные скручивания", "Боковая планка",
     ),
     "Другое": ("Шраги с гантелями", "Шраги со штангой", "Сгибание запястий со штангой"),
+    "Кардио": (
+        "Бег на дорожке", "Велотренажёр", "Эллипс", "Бег на улице", "Гребной тренажёр",
+        "Ходьба в гору на дорожке", "Скакалка",
+    ),
 }
 
 
@@ -1022,7 +1102,7 @@ CATALOG_TOP_ALL: tuple[str, ...] = (
 # своей группе — какая группа ходовее), затем весь пресс, в самом конце
 # «Другое» (шраги, запястья): их по кругу было вровень с грудью.
 _POPULAR_GROUP_ORDER = ("Грудь", "Спина", "Ноги", "Плечи", "Бицепс", "Трицепс")
-_CATALOG_TAIL_GROUPS = ("Пресс", "Другое")
+_CATALOG_TAIL_GROUPS = ("Пресс", "Кардио", "Другое")
 
 
 # Редкие упражнения, которые каталог и поиск больше не показывают (владелец:
@@ -1179,7 +1259,7 @@ def localized_exercise_name(canonical_name: str, lang: str) -> str:
     """
     if lang == i18n.DEFAULT_LANG:
         return canonical_name
-    slug = exercise_media.EXERCISE_IMAGE_SLUGS.get(canonical_name)
+    slug = template_name_slug(canonical_name)
     if slug is None:
         return canonical_name
     return i18n.t_in(lang, f"exercise.{slug}.name")

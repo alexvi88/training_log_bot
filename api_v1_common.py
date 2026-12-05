@@ -528,6 +528,10 @@ def exercise_json(row) -> dict[str, Any]:
         # спрашивает только повторы, вес 0. Подход с весом ≠ 0 сервер отвергает
         # 400 `weight_on_bodyweight_exercise` (reject_weight_on_reps_only).
         "reps_only": seed_data.exercise_is_reps_only(row),
+        # Чем меряется подход: "weight_reps" (вес × повторы) или "cardio" —
+        # время `duration_sec` и необязательная дистанция `distance_m`
+        # (exercises.measure). Всегда строка.
+        "measure": seed_data.measure_of(row),
         # Вес «для старта» у упражнения без истории (exercise_start_weights):
         # по идентичности каталога, полу и единице атлета; null — своё
         # упражнение вне каталога или веса нет по смыслу. Живой трекер
@@ -888,6 +892,70 @@ def set_reps(value: Any, field: str = "reps") -> int:
             key="input.reps_too_many", max=parser.MAX_REPS,
         )
     return value
+
+
+# ---------- кардио ----------
+
+def measure_field(body: dict[str, Any], field: str = "measure") -> Optional[str]:
+    """`measure` из тела: "weight_reps" → None (вес × повторы, как в базе),
+    "cardio" → seed_data.MEASURE_CARDIO. Другое — 400 `bad_measure`.
+    Вызывающий сам проверяет, прислано ли поле вообще."""
+    value = body.get(field)
+    if value not in seed_data.MEASURES:
+        raise ApiError(400, "bad_measure", f"{field} must be one of {', '.join(seed_data.MEASURES)}")
+    return seed_data.MEASURE_CARDIO if value == seed_data.MEASURE_CARDIO else None
+
+
+def _present(body: dict[str, Any], field: str) -> bool:
+    return body.get(field) is not None
+
+
+def cardio_duration(value: Any, field: str = "duration_sec") -> int:
+    """Время кардио-подхода в секундах: целое > 0 и не больше суток."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ApiError(400, "cardio_duration_required", f"{field} must be a positive int")
+    seconds = int(round(value))
+    if seconds <= 0:
+        raise ApiError(400, "cardio_duration_required", f"{field} must be a positive int")
+    if seconds > parser.CARDIO_MAX_SECONDS:
+        raise ApiError(
+            400, "bad_duration", f"{field} must be at most {parser.CARDIO_MAX_SECONDS}",
+            key="input.cardio_too_long",
+        )
+    return seconds
+
+
+def cardio_distance(value: Any, field: str = "distance_m") -> Optional[float]:
+    """Дистанция кардио-подхода в метрах: null или число > 0 (до 1000 км)."""
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ApiError(400, "bad_distance", f"{field} must be a positive number or null")
+    if value <= 0:
+        raise ApiError(400, "bad_distance", f"{field} must be a positive number or null")
+    if value > parser.CARDIO_MAX_METERS:
+        raise ApiError(
+            400, "bad_distance", f"{field} must be at most {parser.CARDIO_MAX_METERS:.0f}",
+            key="input.cardio_too_far",
+        )
+    return round(float(value), 1)
+
+
+def cardio_set_fields(body: dict[str, Any], exercise) -> Optional[tuple[int, Optional[float]]]:
+    """Время и дистанция подхода из тела — у кардио-упражнения (`duration_sec`
+    обязателен, `distance_m` — нет, вес и повторы не нужны), иначе None.
+    Время или дистанция у силового упражнения — 400 `duration_not_for_strength`:
+    молча записать «0×0» вместо пробежки хуже, чем сказать."""
+    if not seed_data.is_cardio(exercise):
+        if _present(body, "duration_sec") or _present(body, "distance_m"):
+            raise ApiError(
+                400, "duration_not_for_strength",
+                "duration_sec/distance_m are only accepted for a cardio exercise",
+            )
+        return None
+    if not _present(body, "duration_sec"):
+        raise ApiError(400, "cardio_duration_required", "missing field: duration_sec")
+    return cardio_duration(body["duration_sec"]), cardio_distance(body.get("distance_m"))
 
 
 def set_rpe(value: Any, field: str = "rpe") -> Optional[float]:

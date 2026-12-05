@@ -41,8 +41,11 @@ import search_terms
 from seed_data import (
     ABS_GROUP_NAME,
     BODYWEIGHT_TEMPLATES,
+    CARDIO_GROUP_NAME,
+    CARDIO_TEMPLATES,
     EXERCISE_TEMPLATES,
     LEGACY_PROGRAM_TEXTS,
+    MEASURE_CARDIO,
     MUSCLE_GROUP_PRESETS,
     OTHER_GROUP_NAME,
     PROGRAM_BY_KEY,
@@ -274,6 +277,10 @@ CREATE TABLE IF NOT EXISTS exercises (
     -- Своя цель отдыха атлета у этого упражнения, секунды (PATCH
     -- /v1/exercises/{id}); NULL — общая цель атлета или авто (rest_defaults.py).
     rest_seconds INTEGER,
+    -- Чем меряется подход: NULL — вес × повторы (обычное железо), 'cardio' —
+    -- время и необязательная дистанция (sets.duration_sec/distance_m), без
+    -- тоннажа, e1RM и рекордов (см. CARDIO_SET_SQL).
+    measure TEXT,
     FOREIGN KEY (primary_group_id) REFERENCES muscle_groups (id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_exercises_user_name_ci
@@ -367,6 +374,12 @@ CREATE TABLE IF NOT EXISTS sets (
     -- колонки: читатели берут COALESCE(load_weight, weight), поэтому старые
     -- данные считаются ровно как раньше.
     load_weight REAL,
+    -- Кардио-подход (exercises.measure = 'cardio'): время в секундах и
+    -- необязательная дистанция в метрах; weight и reps у него 0. NULL у
+    -- обычного подхода — по `duration_sec IS NOT NULL` кардио и отличается
+    -- от силового (CARDIO_SET_SQL).
+    duration_sec INTEGER,
+    distance_m REAL,
     created_at TEXT NOT NULL,
     FOREIGN KEY (block_id) REFERENCES workout_blocks (id),
     FOREIGN KEY (exercise_id) REFERENCES exercises (id)
@@ -1939,9 +1952,17 @@ async def _migrate_schema() -> None:
             "ALTER TABLE exercises ADD COLUMN bodyweight_factor REAL NOT NULL DEFAULT 1.0"
         )
 
+    if "measure" not in exercise_cols:
+        # NULL всем: до кардио всё было вес × повторы.
+        await _conn.execute("ALTER TABLE exercises ADD COLUMN measure TEXT")
+
     set_cols = await _column_names("sets")
     if "load_weight" not in set_cols:
         await _conn.execute("ALTER TABLE sets ADD COLUMN load_weight REAL")
+    if "duration_sec" not in set_cols:
+        await _conn.execute("ALTER TABLE sets ADD COLUMN duration_sec INTEGER")
+    if "distance_m" not in set_cols:
+        await _conn.execute("ALTER TABLE sets ADD COLUMN distance_m REAL")
 
     # Таблица завелась вместе с OAuth и уже могла уехать на прод без этой колонки:
     # первая версия писала только created_at, который обновление токена переписывало.
@@ -2476,6 +2497,7 @@ async def _sync_exercise_templates() -> None:
                     "AND (bodyweight_load != ? OR bodyweight_factor != ?)",
                     (load, factor, ex_name, load, factor),
                 )
+            await _sync_template_measures(db)
             await db.commit()
         return
 
@@ -2505,7 +2527,25 @@ async def _sync_exercise_templates() -> None:
                 "WHERE is_template = 1 AND user_id IS NULL AND name = ?",
                 (load, factor, ex_name),
             )
+        await _sync_template_measures(db)
         await db.commit()
+
+
+async def _sync_template_measures(db) -> None:
+    """`measure` шаблонов каталога — по CARDIO_TEMPLATES (кардио) и NULL у
+    остальных. Под _write_lock вызывающего, без commit."""
+    names = sorted(CARDIO_TEMPLATES)
+    marks = _placeholders(names)
+    await db.execute(
+        f"UPDATE exercises SET measure = ? WHERE is_template = 1 AND user_id IS NULL "
+        f"AND name IN ({marks}) AND measure IS NOT ?",
+        (MEASURE_CARDIO, *names, MEASURE_CARDIO),
+    )
+    await db.execute(
+        f"UPDATE exercises SET measure = NULL WHERE is_template = 1 AND user_id IS NULL "
+        f"AND name NOT IN ({marks}) AND measure IS NOT NULL",
+        tuple(names),
+    )
 
 
 # Bumped whenever a one-shot migration is added to _run_one_shot_migrations.
@@ -2616,6 +2656,17 @@ async def builtin_muscle_group_id(name: str) -> Optional[int]:
     )
     row = await cur.fetchone()
     return row["id"] if row else None
+
+
+async def cardio_muscle_group_id() -> Optional[int]:
+    """Id встроенной группы «Кардио» — куда падает кардио без группы."""
+    cur = await conn().execute(
+        "SELECT id FROM muscle_groups WHERE user_id IS NULL AND name = ? "
+        "ORDER BY is_archived, id LIMIT 1",
+        (CARDIO_GROUP_NAME,),
+    )
+    row = await cur.fetchone()
+    return row["id"] if row else await other_muscle_group_id()
 
 
 async def other_muscle_group_id() -> Optional[int]:
@@ -5088,8 +5139,14 @@ async def create_exercise(
     unilateral: bool = False,
     attachment: Optional[str] = None,
     notes: Optional[str] = None,
+    *,
+    measure: Optional[str] = None,
 ) -> int:
     """Create a new exercise, reusing an existing one with the same display name.
+
+    `measure` — MEASURE_CARDIO у кардио (время и дистанция вместо веса ×
+    повторы), None — обычное железо. Найденному по имени старому упражнению
+    без подходов ставится тот же `measure`; с подходами — остаётся как было.
 
     A name collision (e.g. typing the same name twice, or forking the same template
     a second time) would otherwise hit the unique index and raise an unhandled
@@ -5101,12 +5158,17 @@ async def create_exercise(
     упражнение без группы получает группу, с которой его сейчас заводят.
     """
     if group_id is None:
-        group_id = await other_muscle_group_id()
+        group_id = (
+            await cardio_muscle_group_id() if measure == MEASURE_CARDIO
+            else await other_muscle_group_id()
+        )
     display_name = build_display_name(name, equipment, unilateral, attachment)
 
     existing = await find_exercise_by_display_name(user_id, display_name)
     if existing:
         await _revive_existing_exercise(existing, group_id)
+        if measure is not None and existing["measure"] != measure:
+            await set_exercise_measure(existing["id"], measure)
         return existing["id"]
 
     async with _write_lock:
@@ -5114,8 +5176,8 @@ async def create_exercise(
             cur = await conn().execute(
                 "INSERT INTO exercises "
                 "(user_id, name, primary_group_id, equipment, unilateral, attachment, "
-                " display_name, original_name, notes, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " display_name, original_name, notes, measure, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     user_id,
                     name,
@@ -5126,6 +5188,7 @@ async def create_exercise(
                     display_name,
                     name,
                     notes,
+                    measure or None,
                     now_iso(),
                 ),
             )
@@ -5215,7 +5278,36 @@ async def fork_exercise_from_template(
             (template["name"], template["bodyweight_load"], template["bodyweight_factor"], ex_id),
         )
         await conn().commit()
+    # Кардио — тоже свойство движения: форк «Бега на дорожке» меряется
+    # временем. Своё упражнение с подходами под тем же именем не трогаем.
+    if template["measure"]:
+        await set_exercise_measure(ex_id, template["measure"])
     return ex_id
+
+
+async def exercise_has_sets(exercise_id: int) -> bool:
+    cur = await conn().execute("SELECT 1 FROM sets WHERE exercise_id = ? LIMIT 1", (exercise_id,))
+    return await cur.fetchone() is not None
+
+
+async def set_exercise_measure(exercise_id: int, measure: Optional[str]) -> bool:
+    """Сменить, чем меряется упражнение (MEASURE_CARDIO или None — вес ×
+    повторы). False — у упражнения уже есть подходы и `measure` другой: их
+    пришлось бы переписывать («80×8» стали бы «0 минут»), так что не меняем."""
+    measure = measure or None
+    ex = await get_exercise(exercise_id)
+    if ex is None:
+        return False
+    if (ex["measure"] or None) == measure:
+        return True
+    if await exercise_has_sets(exercise_id):
+        return False
+    async with _write_lock:
+        await conn().execute(
+            "UPDATE exercises SET measure = ? WHERE id = ?", (measure, exercise_id)
+        )
+        await conn().commit()
+    return True
 
 
 async def update_exercise_name(exercise_id: int, name: str) -> bool:
@@ -6737,6 +6829,33 @@ async def count_workouts_by_exercise(user_id: int, query: str) -> int:
 # продуктом» считается без чужой истории: подсказки новичку, пуши о паузе.
 IMPORTED_WORKOUT_SQL = "(import_batch_id IS NOT NULL OR source = 'import')"
 
+# Кардио-подход (exercises.measure = 'cardio'): время и дистанция, вес и
+# повторы 0. В тоннаж, число подходов силовой статистики, e1RM, рекорды,
+# место в зале, недельный объём по группам и прогрессию он не идёт — читатели
+# этих сводок ставят `AND {STRENGTH_SET_SQL}` (с алиасом `s.` у sets).
+CARDIO_SET_SQL = "s.duration_sec IS NOT NULL"
+STRENGTH_SET_SQL = "s.duration_sec IS NULL"
+
+
+async def workout_cardio_totals(workout_id: int) -> tuple[int, Optional[float]]:
+    """(секунды кардио, метры или None) за тренировку — строка «🏃 Кардио» под
+    карточкой и `cardio_sec`/`cardio_distance_m` в /v1."""
+    cur = await conn().execute(
+        "SELECT COALESCE(SUM(s.duration_sec), 0) AS sec, SUM(s.distance_m) AS dist FROM sets s "
+        f"JOIN workout_blocks b ON b.id = s.block_id WHERE b.workout_id = ? AND {CARDIO_SET_SQL}",
+        (workout_id,),
+    )
+    row = await cur.fetchone()
+    return int(row["sec"] or 0), (round(row["dist"], 1) if row["dist"] else None)
+
+
+def is_cardio_set(row) -> bool:
+    """Кардио ли подход — для уже прочитанной строки sets."""
+    try:
+        return row["duration_sec"] is not None
+    except (KeyError, IndexError):
+        return False
+
 
 def is_imported_workout(row) -> bool:
     """То же, что IMPORTED_WORKOUT_SQL, для уже прочитанной строки."""
@@ -7067,7 +7186,7 @@ async def achievement_extremes(
         "  FROM sets s "
         "  JOIN workout_blocks b ON b.id = s.block_id "
         "  JOIN workouts w ON w.id = b.workout_id "
-        "  WHERE w.user_id = ? AND w.status = 'finished' "
+        "  WHERE w.user_id = ? AND w.status = 'finished' AND s.duration_sec IS NULL "
         "  GROUP BY w.id"
         ")",
         (user_id,),
@@ -7267,7 +7386,7 @@ async def hall_of_fame_aggregates(
         "FROM sets s "
         "JOIN workout_blocks b ON b.id = s.block_id "
         "JOIN workouts w ON w.id = b.workout_id "
-        f"WHERE w.user_id = ? AND w.status = 'finished'{without}",
+        f"WHERE w.user_id = ? AND w.status = 'finished' AND {STRENGTH_SET_SQL}{without}",
         (user_id, *without_params),
     )
     row = await cur.fetchone()
@@ -7299,7 +7418,7 @@ async def last_session_by_group(
     """
     day = _local_day("w.started_at", await _tz_offset_of(user_id, tz_offset))
     params: list = [user_id]
-    where = "WHERE w.user_id = ? AND w.status = 'finished'"
+    where = f"WHERE w.user_id = ? AND w.status = 'finished' AND {STRENGTH_SET_SQL}"
     if before is not None:
         where += f" AND {day} < ?"
         params.append(before)
@@ -7345,7 +7464,7 @@ async def weekly_volume_by_group(
         "JOIN workout_blocks b ON b.id = s.block_id "
         "JOIN workouts w ON w.id = b.workout_id "
         "JOIN exercises e ON e.id = s.exercise_id "
-        f"WHERE w.user_id = ? AND w.status = 'finished'{without} "
+        f"WHERE w.user_id = ? AND w.status = 'finished' AND {STRENGTH_SET_SQL}{without} "
         f"AND {day} BETWEEN ? AND ? "
         "GROUP BY e.primary_group_id",
         (user_id, *without_params, start_date, end_date),
@@ -7773,7 +7892,7 @@ async def week_workout_sets(
         "LEFT JOIN sets s ON s.block_id = b.id "
         "LEFT JOIN exercises x ON x.id = s.exercise_id "
         "LEFT JOIN muscle_groups g ON g.id = x.primary_group_id "
-        f"WHERE w.user_id = ? AND w.status = 'finished' AND {day} BETWEEN ? AND ? "
+        f"WHERE w.user_id = ? AND w.status = 'finished' AND {STRENGTH_SET_SQL} AND {day} BETWEEN ? AND ? "
         "ORDER BY w.started_at, w.id, s.id",
         (user_id, start_date, end_date),
     )
@@ -7849,7 +7968,7 @@ async def daily_sets_by_group(
         "JOIN workout_blocks b ON b.id = s.block_id "
         "JOIN workouts w ON w.id = b.workout_id "
         "JOIN exercises e ON e.id = s.exercise_id "
-        "WHERE w.user_id = ? AND w.status = 'finished' "
+        f"WHERE w.user_id = ? AND w.status = 'finished' AND {STRENGTH_SET_SQL} "
         f"GROUP BY {day}, e.primary_group_id",
         (user_id,),
     )
@@ -8199,21 +8318,26 @@ async def add_set(
     rpe: Optional[float] = None,
     *,
     created_at: Optional[str] = None,
+    duration_sec: Optional[int] = None,
+    distance_m: Optional[float] = None,
 ) -> int:
     """`created_at` — время подхода, если оно известно не «сейчас»: импорт
     раскладывает подходы по настоящему времени сессии из файла, иначе
-    длительность перенесённой тренировки считалась бы по моменту загрузки."""
-    load_weight = await _load_weight_for(
-        exercise_id, weight, await _workout_date_of_block(block_id)
+    длительность перенесённой тренировки считалась бы по моменту загрузки.
+
+    `duration_sec`/`distance_m` — кардио-подход (вес и повторы у него 0)."""
+    load_weight = (
+        None if duration_sec is not None
+        else await _load_weight_for(exercise_id, weight, await _workout_date_of_block(block_id))
     )
     async with _write_lock:
         cur = await conn().execute(
             "INSERT INTO sets "
             "(block_id, exercise_id, round_index, order_in_round, weight, reps, rpe, "
-            " load_weight, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " load_weight, duration_sec, distance_m, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (block_id, exercise_id, round_index, order_in_round, weight, reps, rpe,
-             load_weight, created_at or now_iso()),
+             load_weight, duration_sec, distance_m, created_at or now_iso()),
         )
         await conn().commit()
         return cur.lastrowid
@@ -8243,8 +8367,13 @@ async def append_set(
     idempotency_key: Optional[str] = None,
     created_at: Optional[str] = None,
     analytics_source: Optional[str] = None,
+    duration_sec: Optional[int] = None,
+    distance_m: Optional[float] = None,
 ) -> int:
     """Insert a set with the next round_index, choosing it under the write lock.
+
+    `duration_sec`/`distance_m` — кардио-подход: время и дистанция, вес и
+    повторы 0 (вызывающий передаёт 0/0).
 
     aiogram handles updates concurrently, so two sets logged in quick succession
     (a typed set racing the "=" repeat, say) could both read the same
@@ -8265,8 +8394,9 @@ async def append_set(
     (lifecycle_events.SET_SOURCES); None — по клиенту (бот/приложение).
     Повтор по ключу события не пишет: подход уже был.
     """
-    load_weight = await _load_weight_for(
-        exercise_id, weight, await _workout_date_of_block(block_id)
+    load_weight = (
+        None if duration_sec is not None
+        else await _load_weight_for(exercise_id, weight, await _workout_date_of_block(block_id))
     )
     async with _write_lock:
         if idempotency_key:
@@ -8281,12 +8411,12 @@ async def append_set(
         cur = await conn().execute(
             "INSERT INTO sets "
             "(block_id, exercise_id, round_index, order_in_round, weight, reps, rpe, "
-            " load_weight, created_at) "
-            "SELECT ?, ?, COALESCE(MAX(round_index), 0) + 1, ?, ?, ?, ?, ?, ? "
+            " load_weight, duration_sec, distance_m, created_at) "
+            "SELECT ?, ?, COALESCE(MAX(round_index), 0) + 1, ?, ?, ?, ?, ?, ?, ?, ? "
             "FROM sets WHERE block_id = ? AND exercise_id = ?",
             (
                 block_id, exercise_id, order_in_round, weight, reps, rpe, load_weight,
-                created_at or now_iso(),
+                duration_sec, distance_m, created_at or now_iso(),
                 block_id, exercise_id,
             ),
         )
@@ -8632,6 +8762,19 @@ async def get_set_owner(set_id: int) -> Optional[int]:
     return row["user_id"] if row else None
 
 
+async def update_cardio_set(
+    set_id: int, duration_sec: int, distance_m: Optional[float]
+) -> None:
+    """Правка кардио-подхода: время и дистанция (вес и повторы остаются 0)."""
+    async with _write_lock:
+        await conn().execute(
+            "UPDATE sets SET weight = 0, reps = 0, rpe = NULL, load_weight = NULL, "
+            "duration_sec = ?, distance_m = ? WHERE id = ?",
+            (duration_sec, distance_m, set_id),
+        )
+        await conn().commit()
+
+
 async def update_set(set_id: int, weight: float, reps: int, rpe: Optional[float] = None) -> None:
     cur = await conn().execute(
         "SELECT s.exercise_id, w.started_at FROM sets s "
@@ -8813,7 +8956,7 @@ async def list_all_sets_by_exercise(user_id: int) -> list[aiosqlite.Row]:
         "JOIN workout_blocks b ON b.id = s.block_id "
         "JOIN workouts w ON w.id = b.workout_id "
         "JOIN exercises e ON e.id = s.exercise_id "
-        "WHERE w.user_id = ? AND w.status = 'finished' "
+        f"WHERE w.user_id = ? AND w.status = 'finished' AND {STRENGTH_SET_SQL} "
         "  AND e.is_archived = 0 AND e.is_template = 0 "
         "ORDER BY e.id, w.started_at, s.id",
         (user_id,),
@@ -8846,7 +8989,7 @@ async def list_all_sets_by_exercise_deduped(user_id: int) -> list[aiosqlite.Row]
         "JOIN workout_blocks b ON b.id = s.block_id "
         "JOIN workouts w ON w.id = b.workout_id "
         "JOIN exercises e ON e.id = s.exercise_id "
-        "WHERE w.user_id = ? AND w.status = 'finished' "
+        f"WHERE w.user_id = ? AND w.status = 'finished' AND {STRENGTH_SET_SQL} "
         "  AND e.is_archived = 0 AND e.is_template = 0 "
         f"GROUP BY e.id, w.id, {LOAD_WEIGHT_SQL}, s.reps, s.rpe "
         "ORDER BY e.id, w.started_at, first_set_id",
@@ -8900,7 +9043,7 @@ async def list_sets_by_exercise_since(user_id: int, since: str) -> list[aiosqlit
         "JOIN workouts w ON w.id = b.workout_id "
         "JOIN exercises e ON e.id = s.exercise_id "
         "LEFT JOIN muscle_groups g ON g.id = e.primary_group_id "
-        "WHERE w.user_id = ? AND w.status = 'finished' AND w.started_at >= ? "
+        f"WHERE w.user_id = ? AND w.status = 'finished' AND w.started_at >= ? AND {STRENGTH_SET_SQL} "
         "  AND e.is_archived = 0 AND e.is_template = 0 "
         "ORDER BY e.id, w.started_at, s.id",
         (user_id, since),
@@ -8930,7 +9073,7 @@ async def list_sets_for_coach(
         "JOIN workouts w ON w.id = b.workout_id "
         "JOIN exercises e ON e.id = s.exercise_id "
         "LEFT JOIN muscle_groups g ON g.id = e.primary_group_id "
-        "WHERE w.user_id = ? AND w.status = 'finished' AND w.started_at >= ? "
+        f"WHERE w.user_id = ? AND w.status = 'finished' AND w.started_at >= ? AND {STRENGTH_SET_SQL} "
         f"  AND e.is_template = 0{archived} "
         "ORDER BY e.id, w.started_at, w.id, s.id",
         (user_id, since),
@@ -11406,6 +11549,10 @@ async def create_exercise_matching_catalog_name(
             (template["name"], template["bodyweight_load"], template["bodyweight_factor"], ex_id),
         )
         await conn().commit()
+    # Кардио — тоже свойство движения: форк «Бега на дорожке» меряется
+    # временем. Своё упражнение с подходами под тем же именем не трогаем.
+    if template["measure"]:
+        await set_exercise_measure(ex_id, template["measure"])
     return ex_id
 
 
@@ -11742,7 +11889,7 @@ async def workout_exercise_targets(workout_id: int) -> dict[int, str]:
     cur = await conn().execute(
         "SELECT s.exercise_id, s.reps FROM sets s "
         "JOIN workout_blocks wb ON wb.id = s.block_id "
-        "WHERE wb.workout_id = ? ORDER BY s.id",
+        "WHERE wb.workout_id = ? AND s.duration_sec IS NULL ORDER BY s.id",
         (workout_id,),
     )
     reps_by_exercise: dict[int, list[int]] = {}
@@ -12854,8 +13001,18 @@ async def _emit_set_logged(block_id: int, set_ids: list[int], source: Optional[s
             how = props["source"]
         if how is not None:
             props["input"] = how
-        for _ in set_ids:
-            await _emit_event(user_id, lifecycle_events.SET_LOGGED, props)
+        # Кардио-подход — со свойством `cardio: yes` (время вместо веса ×
+        # повторы): воронке видно, пишут ли кардио вообще.
+        cur = await conn().execute(
+            f"SELECT id FROM sets WHERE id IN ({_placeholders(set_ids)}) AND duration_sec IS NOT NULL",
+            tuple(set_ids),
+        )
+        cardio_ids = {row["id"] for row in await cur.fetchall()}
+        for set_id in set_ids:
+            await _emit_event(
+                user_id, lifecycle_events.SET_LOGGED,
+                {**props, "cardio": "yes"} if set_id in cardio_ids else props,
+            )
         if await _has_event(user_id, lifecycle_events.FIRST_SET):
             return
         # Веха — по данным, а не только по ленте событий: события живут 13

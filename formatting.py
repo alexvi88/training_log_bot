@@ -429,6 +429,59 @@ def format_duration(seconds: float) -> str:
     return i18n.t("date.duration_m", m=minutes)
 
 
+# ---------- кардио: время и дистанция ----------
+
+METERS_PER_MILE = 1609.344
+
+
+def _decimal(value: float) -> str:
+    """«5,2» — дробная часть дистанции через запятую там, где так пишут
+    (все языки продукта, кроме английского), «5.2» по-английски."""
+    text = format_weight(round(value, 2))
+    return text if i18n.get_lang() == "en" else text.replace(".", ",")
+
+
+def format_cardio_duration(seconds: int | float) -> str:
+    """«25 мин», «28 мин 30 с», «1 ч 05 мин», «45 с» / «25 min», «1 h 05 min»."""
+    total = max(int(round(seconds or 0)), 0)
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        if minutes == 0:
+            return i18n.t("cardio.duration_h", h=hours)
+        return i18n.t("cardio.duration_h_m", h=hours, m=f"{minutes:02d}")
+    if minutes == 0:
+        return i18n.t("cardio.duration_s", s=secs)
+    if secs:
+        return i18n.t("cardio.duration_m_s", m=minutes, s=secs)
+    return i18n.t("cardio.duration_m", m=minutes)
+
+
+def format_cardio_distance(distance_m: float, unit: str = "kg") -> str:
+    """«5,2 км» у атлета в кг, «3,2 mi» — в фунтах (единица дистанции идёт за
+    единицей веса: кто считает в lb, тот бегает мили)."""
+    if unit == "lb":
+        return i18n.t("cardio.distance_mi", d=_decimal(distance_m / METERS_PER_MILE))
+    return i18n.t("cardio.distance_km", d=_decimal(distance_m / 1000))
+
+
+def format_cardio(duration_sec: int | float | None, distance_m: float | None, unit: str = "kg") -> str:
+    """Кардио-подход одной строкой: «5,2 км · 28 мин» или «25 мин» без
+    дистанции. Один помощник на бот, комментарии тренера, сводки и пуши."""
+    duration = format_cardio_duration(duration_sec or 0)
+    if distance_m:
+        return i18n.t(
+            "cardio.distance_duration",
+            distance=format_cardio_distance(distance_m, unit), duration=duration,
+        )
+    return duration
+
+
+def format_cardio_total(duration_sec: int | float, distance_m: float | None, unit: str = "kg") -> str:
+    """Итог кардио за тренировку — «🏃 Кардио: 5,2 км · 28 мин»."""
+    return i18n.t("cardio.total", value=format_cardio(duration_sec, distance_m, unit))
+
+
 @dataclass
 class ExerciseBlockView:
     group_name: str
@@ -467,6 +520,16 @@ class ExerciseBlockView:
     # атлета с подписями на своём языке, а группу — данные атлета — на языке
     # атлета (handlers.workout._finished_summary, data_lang). None — текущий.
     group_lang: str | None = None
+    # Кардио-упражнение (exercises.measure = 'cardio'): подходы — (секунды,
+    # метры или None), а `sets` пуст — в тоннаж, число подходов, e1RM и
+    # рекорды кардио не идёт.
+    cardio: list[tuple[int, float | None]] | None = None
+
+    def cardio_text(self, unit: str = "kg") -> str | None:
+        """Кардио-подходы через запятую («5,2 км · 28 мин, 10 мин») или None."""
+        if not self.cardio:
+            return None
+        return ", ".join(format_cardio(sec, dist, unit) for sec, dist in self.cardio)
 
     def load_for(self, index: int) -> float:
         """Нагрузка подхода — то, по чему считается e1RM (не то, что показано)."""
@@ -806,6 +869,8 @@ def _render_single_block(
         # строки — в одну строку экономить уже нечего.
         formatted = [format_set(w, r, block.rpe_for(i)) for i, (w, r) in enumerate(block.sets)]
         lines.append(f"  {', '.join(formatted)}")
+    elif block.cardio:
+        lines.append(f"  {escape(block.cardio_text(unit))}")
     else:
         lines.append(f"  <i>{i18n.t('card.no_sets')}</i>")
     # Прошлый рекорд стоял с прошлой же тренировки — тогда «+5.7кг к 3 авг» и
@@ -2066,6 +2131,8 @@ def build_workout_card(
             # is what pushes the line past the card's width.
             formatted = [format_set(w, r, block.rpe_for(i)) for i, (w, r) in enumerate(block.sets)]
             body.append("  " + ", ".join(formatted))
+        elif block.cardio:
+            body.append("  " + block.cardio_text(unit))
         else:
             body.append(f"  {i18n.t('card.no_sets_dash')}")
         # Рекорд едет и на картинку: её уносят в чат с друзьями, и «на 5.7кг
@@ -2130,7 +2197,7 @@ def workout_pick_block(index: int, date: str, exercises: list[tuple[str, str]]) 
 
 def build_workout_preview(
     started_at: dt.datetime, blocks: list[BlockView], note: str | None = None,
-    duration_seconds: float | None = None,
+    duration_seconds: float | None = None, unit: str = "kg",
 ) -> str:
     """Compact preview of a past workout before repeating it: one line per
     exercise plus a single comma-joined line of its sets — the same terse style
@@ -2147,6 +2214,8 @@ def build_workout_preview(
         lines.append(f"<b>{escape(block.exercise_name)}</b>")
         if block.sets:
             lines.append(", ".join(format_set(w, r, block.rpe_for(i)) for i, (w, r) in enumerate(block.sets)))
+        elif block.cardio:
+            lines.append(escape(block.cardio_text(unit)))
         else:
             lines.append(f"<i>{i18n.t('card.no_sets')}</i>")
     return "\n".join(lines)
@@ -2157,6 +2226,7 @@ def build_live_session_text(
     hint: str | None = None,
     active_exercise_id: int | None = None,
     note: str | None = None,
+    unit: str = "kg",
 ) -> str:
     body_lines = []
     for i, block in enumerate(blocks):
@@ -2175,10 +2245,15 @@ def build_live_session_text(
 
         if is_active:
             body_lines.extend(f"  • {set_str(i, w, r)}" for i, (w, r) in enumerate(block.sets))
+            body_lines.extend(
+                f"  • {escape(format_cardio(sec, dist, unit))}" for sec, dist in (block.cardio or [])
+            )
             if note:
                 body_lines.append(f"📝 <i>{escape(note)}</i>")
         elif block.sets:
             body_lines.append(", ".join(set_str(i, w, r) for i, (w, r) in enumerate(block.sets)))
+        elif block.cardio:
+            body_lines.append(escape(block.cardio_text(unit)))
     lines = list(body_lines)
     if not lines and not hint:
         lines = [i18n.t("card.add_exercise_to_start")]

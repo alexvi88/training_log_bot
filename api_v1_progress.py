@@ -43,6 +43,7 @@ import i18n
 import keyboards
 import progress_data
 import progression_data
+import seed_data
 import timeutil
 from api_v1_common import ApiError, JSONResponse, authed_user, authed_user_id, query_excluded_workouts, query_int
 
@@ -167,6 +168,8 @@ async def series_payload(
     """
     excluded = set(excluded)
     exercise = await db.get_exercise(exercise_id)
+    if seed_data.is_cardio(exercise):
+        return await _cardio_series_payload(exercise_id, owner, limit, excluded)
     sessions = await progress_data.load_sessions(exercise_id, owner["e1rm_formula"])
     # Тренировка, ждущая окна «Вернуть», выпадает до всех расчётов — из точек,
     # тренда, рекордов и сравнения разом (см. query_excluded_workouts).
@@ -235,6 +238,10 @@ async def series_payload(
                 # `value` в режиме повторов.
                 "max_reps": s.max_reps_in_set,
                 "note": notes.get(s.workout_id),
+                # Кардио за тренировку — только у кардио-упражнения
+                # (_cardio_series_payload); у силового null.
+                "duration_sec": None,
+                "distance_m": None,
             }
             for s, value in zip(shown, values, strict=True)
         ],
@@ -246,6 +253,54 @@ async def series_payload(
             values, series.is_bodyweight, len(shown) == len(series.points), owner["unit"]
         ),
         "has_rpe": has_rpe,
+    }
+
+
+async def _cardio_series_payload(
+    exercise_id: int, owner: Any, limit: int, excluded: set[int]
+) -> dict[str, Any]:
+    """Прогресс кардио-упражнения: точка на тренировку, `value` — минуты,
+    `duration_sec`/`distance_m` — суммы за тренировку, `metric: "cardio"`.
+    e1RM, тоннажа и рекордов у кардио нет — `records`/`comparison` null."""
+    rows = [
+        r for r in await db.list_sets_for_exercise(exercise_id)
+        if db.is_cardio_set(r) and r["workout_id"] not in excluded
+    ]
+    by_workout: dict[int, list[Any]] = {}
+    for r in rows:
+        by_workout.setdefault(r["workout_id"], []).append(r)
+    notes = await db.list_workout_notes_for_exercise(exercise_id)
+    points = []
+    for workout_id, sets in by_workout.items():
+        seconds = sum(int(x["duration_sec"]) for x in sets)
+        distances = [x["distance_m"] for x in sets if x["distance_m"]]
+        points.append({
+            "date": _local_date(sets[0]["started_at"], owner),
+            "workout_id": workout_id,
+            "value": round(seconds / 60, 1),
+            "top_set": None,
+            "sets": len(sets),
+            "sets_text": ", ".join(
+                formatting.format_cardio(x["duration_sec"], x["distance_m"], owner["unit"]) for x in sets
+            ),
+            "max_weight": 0.0,
+            "tonnage": 0.0,
+            "max_reps": 0,
+            "note": notes.get(workout_id),
+            "duration_sec": seconds,
+            "distance_m": round(sum(distances), 1) if distances else None,
+        })
+    shown = points[-limit:]
+    return {
+        "metric": "cardio",
+        "metric_label": i18n.t("cardio.metric_label"),
+        "unit": None,
+        "bodyweight_exercise": False,
+        "points": shown,
+        "trend": None,
+        "records": None,
+        "comparison": None,
+        "has_rpe": False,
     }
 
 
