@@ -538,6 +538,17 @@ def _unlink_catalog(body: dict[str, Any]) -> set[str]:
     return set(raw)
 
 
+def _catalog_names(body: dict[str, Any]) -> bool:
+    """`catalog_names` коммита: true — узнанные в каталоге упражнения, которых
+    у атлета ещё нет, заводятся под именем каталога на его языке («Bench Press
+    (Barbell)» → «Жим штанги лёжа»), имя из файла остаётся привязкой. Нет
+    поля — как раньше, имя из файла."""
+    raw = body.get("catalog_names", False)
+    if not isinstance(raw, bool):
+        raise ApiError(400, "bad_request", "catalog_names must be a boolean")
+    return raw
+
+
 async def _do_import_csv(request: Request, user_id: int) -> JSONResponse:
     user = await db.get_user(user_id)
     body = await common.json_body(request)
@@ -563,6 +574,13 @@ async def _do_import_csv(request: Request, user_id: int) -> JSONResponse:
         if decision is not None and decision.get("kind") == "template":
             template = await db._find_global_template_by_name(decision["template"])
             decisions[name] = {"kind": "new", "group_id": template["primary_group_id"] if template else None}
+    if _catalog_names(body):
+        # «Узнанные — моими названиями»: новое из каталога — под именем
+        # шаблона на языке атлета (язык запроса выставил authed_user_id).
+        lang = i18n.get_lang()
+        for decision in decisions.values():
+            if decision.get("kind") == "template":
+                decision["display_name"] = seed_data.localized_exercise_name(decision["template"], lang)
     if not create_missing:
         decisions = {n: d for n, d in decisions.items() if d["kind"] == "existing"}
     unresolved = sorted(n for n in matches if n not in decisions)
