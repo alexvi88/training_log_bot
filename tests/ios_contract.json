@@ -2157,6 +2157,11 @@
     "description": {
      "type": "String",
      "optional": false
+    },
+    "mistakes": {
+     "type": "[String]",
+     "optional": true,
+     "default": true
     }
    }
   },
@@ -2451,6 +2456,11 @@
     },
     "thumb": {
      "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "mistakes": {
+     "type": "[String]",
      "optional": true,
      "default": true
     }
@@ -3019,6 +3029,23 @@
     }
    }
   },
+  "ImportCatalogMatch": {
+   "file": "TrainingLog/Models/ParityModels.swift",
+   "fields": {
+    "templateId": {
+     "type": "Int",
+     "optional": false
+    },
+    "name": {
+     "type": "String",
+     "optional": false
+    },
+    "thumb": {
+     "type": "String",
+     "optional": true
+    }
+   }
+  },
   "ImportDateRange": {
    "file": "TrainingLog/Models/ParityModels.swift",
    "fields": {
@@ -3045,6 +3072,10 @@
     },
     "exerciseId": {
      "type": "Int",
+     "optional": true
+    },
+    "catalogMatch": {
+     "type": "ImportCatalogMatch",
      "optional": true
     }
    }
@@ -3288,6 +3319,10 @@
     },
     "needsChoice": {
      "type": "Bool",
+     "optional": true
+    },
+    "catalogMatch": {
+     "type": "ImportCatalogMatch",
      "optional": true
     }
    }
@@ -6858,5 +6893,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "5366b13cc2a0bc31e507a8e10b30aa0734eff2c7"
+ "_ios_commit": "f44a81973ce9cd5db28e9fc5b608eb25be5b968d"
 }
