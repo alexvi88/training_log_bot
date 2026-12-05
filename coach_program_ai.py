@@ -173,7 +173,10 @@ class ClientChat:
             # разговор, а программы атлета модель отсюда не трогает вовсе.
             tool_input = dict(tool_input)
             tool_input.pop("replaces_program", None)
-            payload, draft = await ai_trainer._propose_program(self.coach_id, tool_input)
+            # «Только знакомые» — знакомые атлету, а не тренеру.
+            payload, draft = await ai_trainer._propose_program(
+                self.coach_id, tool_input, known_owner_id=self.client_id
+            )
             if draft is not None:
                 await self._localize_draft(draft)
                 draft["replaces"] = None

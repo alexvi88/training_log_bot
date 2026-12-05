@@ -118,7 +118,14 @@ def _saved_profile_value(user: Any, slot: str) -> Optional[str]:
     if slot == "goal":
         return (user["goal"] or "").strip() or None
     if slot == "experience":
-        return (user["experience"] or "").strip() or None
+        import ai_trainer  # локально — цикл импортов
+
+        saved = (user["experience"] or "").strip()
+        # Записанный когда-то в опыт возраст — не ответ про стаж: кнопкой
+        # «Как раньше: мне 45» он снова ушёл бы модели стажем.
+        if ai_trainer.is_age_not_experience(saved):
+            return None
+        return saved or None
     if slot == "place":
         raw = (user["equipment"] or "").strip()
         if not raw:

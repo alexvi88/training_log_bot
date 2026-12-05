@@ -341,7 +341,10 @@ async def ask_trainer(callback: CallbackQuery, state: FSMContext) -> None:
 # экрану и нажавший «✅ Закончить упражнение», попадал сюда: тост «кнопка
 # устарела» и главное меню, то есть ровно то, что читается как «тренировку
 # потеряли». Так это и выглядело в логе 19.08 (💀 live:finish_exercise).
-_LIVE_PREFIX = "live:"
+# Кнопки трекера и подбора упражнения в нём (`pick:` — «⬅️ Назад», группы,
+# упражнения): ушёл к тренеру или в меню, вернулся и тапнул старый экран
+# подбора — тренировка жива, значит, возвращаем её, а не меню с отпиской.
+_LIVE_PREFIXES = ("live:", "pick:")
 
 
 async def _recover_live_workout(callback: CallbackQuery, state: FSMContext) -> bool:
@@ -354,7 +357,7 @@ async def _recover_live_workout(callback: CallbackQuery, state: FSMContext) -> b
     потери состояния известно лишь по догадке из базы; человеку возвращается
     рабочий экран, и второй тап делает то, что он хотел.
     """
-    if not (callback.data or "").startswith(_LIVE_PREFIX):
+    if not (callback.data or "").startswith(_LIVE_PREFIXES):
         return False
     message = getattr(callback, "message", None)
     # InaccessibleMessage (слишком старое или удалённое сообщение) не умеет
