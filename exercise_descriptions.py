@@ -1082,6 +1082,11 @@ EXERCISE_DESCRIPTIONS: dict[str, str] = {
         "2. На выдохе согни руки и подними гантели к плечам.\n"
         "3. На вдохе медленно опусти."
     ),
+    "Подъём гантелей на бицепс поочерёдно": (
+        "1. Встань прямо, гантели в опущенных руках, ладони смотрят на бёдра, локти прижаты к корпусу.\n"
+        "2. На выдохе подними одну гантель к плечу и по пути разверни ладонь к себе; плечо не двигается.\n"
+        "3. На вдохе медленно опусти и повтори другой рукой."
+    ),
     "Подъём гантелей молотом на наклонной скамье": (
         "1. Ляг спиной на наклонную скамью, гантели в опущенных руках, ладони смотрят на корпус.\n"
         "2. На выдохе согни руки и подними гантели к плечам, не вращая кисти.\n"
@@ -3012,6 +3017,11 @@ EXERCISE_DESCRIPTIONS_EN: dict[str, str] = {
         "1. Sit on a bench with back support, dumbbells hanging at your sides, palms forward.\n"
         "2. Exhale and curl the dumbbells up to your shoulders.\n"
         "3. Inhale and lower them slowly."
+    ),
+    "Подъём гантелей на бицепс поочерёдно": (
+        "1. Stand tall, dumbbells hanging at your sides, palms facing your thighs, elbows tucked in.\n"
+        "2. Exhale and curl one dumbbell to your shoulder, turning the palm up on the way; the upper arm stays still.\n"
+        "3. Inhale, lower it slowly and repeat with the other arm."
     ),
     "Подъём гантелей молотом на наклонной скамье": (
         "1. Lie back on an incline bench, dumbbells hanging with palms facing your body.\n"
