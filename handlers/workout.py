@@ -61,6 +61,7 @@ from parser import (
     bodyweight_warning,
     mentions_bodyweight_unit,
     parse_bodyweight_entry,
+    parse_cardio_line,
     parse_ru_date,
     parse_set_edit,
     parse_sets_line,
@@ -173,7 +174,9 @@ async def _refresh_live(bot, state: FSMContext, user, workout_id: int, hint, key
     )
     active = data.get("active_exercise_id")
     blocks = _move_open_exercises_last(blocks, data.get("open_exercises") or [], active)
-    text = formatting.build_live_session_text(blocks, hint, active_exercise_id=active, note=note)
+    text = formatting.build_live_session_text(
+        blocks, hint, active_exercise_id=active, note=note, unit=user["unit"]
+    )
     if data.get("is_backfill") and data.get("bf_date"):
         date = dt.date.fromisoformat(data["bf_date"])
         text = f"📅 {formatting.format_date_ru(date)}\n\n{text}"
@@ -785,14 +788,32 @@ async def _render_logging_screen(bot, state: FSMContext, user):
     active_note: str | None = None
     can_swap = False
     active_reps_only = False
+    active_ex = None
     for ex_id in open_ids:
         ex = await db.get_exercise(ex_id)
         names[ex_id] = ex["display_name"]
         if ex_id == active:
+            active_ex = ex
             can_swap = bool(exercise_alternatives.alternatives_for(exercise_media.catalog_key(ex)))
             active_reps_only = seed_data.exercise_is_reps_only(ex)
     if active is not None:
         active_note = await db.get_workout_exercise_note(data["workout_id"], active)
+    cardio_toggle = await _cardio_toggle_label(active_ex)
+    if seed_data.is_cardio(active_ex):
+        # Кардио: время и дистанция строкой — ни ряда повторов, ни «прошлого
+        # раза» весом, ни цели прогрессии.
+        open_items = [(ex_id, names[ex_id]) for ex_id in open_ids]
+        active_block_id = (data.get("open_blocks") or {}).get(active)
+        has_sets = bool(await db.list_sets_for_block(active_block_id)) if active_block_id else False
+        kb = keyboards.logging_keyboard(
+            open_items, active, has_sets, can_swap=can_swap and not has_sets,
+            cardio_toggle=cardio_toggle,
+        )
+        await _sync_sticky_photo(bot, state, active)
+        await _refresh_live(
+            bot, state, user, data["workout_id"], i18n.t("workout.cardio_hint"), kb, note=active_note
+        )
+        return
 
     open_items = [(ex_id, names[ex_id]) for ex_id in open_ids]
     active_block_id = (data.get("open_blocks") or {}).get(active)
@@ -862,9 +883,77 @@ async def _render_logging_screen(bot, state: FSMContext, user):
         # Замена нужна, пока к снаряду не подошёл: подход в этом упражнении
         # уже есть — значит снаряд нашёлся, и кнопка только занимает место.
         can_swap=can_swap and not today_sets,
+        cardio_toggle=cardio_toggle,
     )
     await _sync_sticky_photo(bot, state, active)
     await _refresh_live(bot, state, user, data["workout_id"], hint, kb, note=active_note)
+
+
+async def _cardio_total_line(workout_id: int, user) -> str:
+    """«🏃 Кардио: 5,2 км · 28 мин» под карточкой — итог кардио за тренировку
+    (в тоннаж оно не входит). Пусто, если кардио не было."""
+    seconds, distance = await db.workout_cardio_totals(workout_id)
+    if not seconds:
+        return ""
+    return "\n\n" + formatting.format_cardio_total(seconds, distance, user["unit"])
+
+
+async def _cardio_toggle_label(ex) -> str | None:
+    """Подпись «🏃 Кардио: нет/да» — только у своего упражнения без единого
+    подхода (только что заведённого в подборе): у копии каталога тип задан
+    каталогом, а с подходами его уже не сменить (db.set_exercise_measure)."""
+    if ex is None or await db.is_catalog_exercise(ex) or await db.exercise_has_sets(ex["id"]):
+        return None
+    key = "exercises.btn.cardio_on" if seed_data.is_cardio(ex) else "exercises.btn.cardio_off"
+    return i18n.t(key)
+
+
+@router.callback_query(StateFilter(WorkoutFlow.logging_set), F.data.startswith("live:cardio:"))
+async def live_toggle_cardio(callback: CallbackQuery, state: FSMContext):
+    """«🏃 Кардио» в живом трекере у только что заведённого своего упражнения:
+    время и дистанция вместо веса и повторов (то же, что `measure` в /v1)."""
+    ex = await db.get_exercise(int(callback.data.split(":")[2]))
+    if ex is None or ex["user_id"] != callback.from_user.id:
+        await ui.alert_exercise_not_found(callback)
+        return
+    cardio = not seed_data.is_cardio(ex)
+    if not await db.set_exercise_measure(ex["id"], seed_data.MEASURE_CARDIO if cardio else None):
+        await callback.answer(i18n.t("api.error.measure_has_sets"), show_alert=True)
+        return
+    user = await db.get_user(callback.from_user.id)
+    await _render_logging_screen(callback.bot, state, user)
+    await callback.answer(i18n.t("exercises.cardio_toast_on" if cardio else "exercises.cardio_toast_off"))
+
+
+async def _log_cardio_text(message: Message, state: FSMContext, data: dict, active: int, text: str) -> None:
+    """Кардио-подход строкой: «25», «5 км 28 мин», «1:05:00», «5.2km 28:30».
+    Ошибка — подсказка тренера, как у строки подходов."""
+    try:
+        cardio = parse_cardio_line(text)
+    except ParseError as e:
+        await _reply_transient(message, e.message)
+        return
+    block_id = (data.get("open_blocks") or {}).get(active)
+    try:
+        with lifecycle_events.set_input("typed"):
+            await _log_cardio(block_id, active, cardio.duration_sec, cardio.distance_m)
+    except WorkoutClosedError:
+        await _explain_workout_closed(message, state)
+        return
+    await _delete_message(message)
+    user = await db.get_user(message.from_user.id)
+    await _render_logging_screen(message.bot, state, user)
+
+
+async def _log_cardio(block_id: int, exercise_id: int, duration_sec: int, distance_m: float | None) -> None:
+    if not await db.block_accepts_sets(block_id):
+        raise WorkoutClosedError
+    try:
+        await db.append_set(
+            block_id, exercise_id, 0, 0.0, 0, None, duration_sec=duration_sec, distance_m=distance_m,
+        )
+    except sqlite3.IntegrityError as exc:
+        raise WorkoutClosedError from exc
 
 
 async def _back_after_cancel(callback: CallbackQuery, state: FSMContext, user):
@@ -3132,6 +3221,12 @@ async def _repeat_last_set(
     if not sets:
         return None
     last = sets[-1]
+    if db.is_cardio_set(last):
+        # «=» у кардио — тот же отрезок ещё раз: время и дистанция.
+        with lifecycle_events.set_input("repeat"):
+            await _log_cardio(block_id, active, last["duration_sec"], last["distance_m"])
+        await _render_logging_screen(bot, state, user)
+        return last["weight"], last["reps"], last["rpe"]
     with lifecycle_events.set_input("repeat"):
         await _log_one(block_id, active, last["weight"], last["reps"], last["rpe"])
     last_by = dict(data.get("last_by_exercise") or {})
@@ -3360,6 +3455,10 @@ async def log_set_text(message: Message, state: FSMContext):
         await _render_logging_screen(message.bot, state, user)
         return
 
+    if active is not None and seed_data.is_cardio(await db.get_exercise(active)):
+        await _log_cardio_text(message, state, data, active, text)
+        return
+
     try:
         edit = parse_set_edit(text)
     except ParseError as e:
@@ -3420,6 +3519,12 @@ async def log_set_voice(message: Message, state: FSMContext):
     Reuses the AI-trainer's transcription, then the same number parser as text."""
     if not ai_trainer.is_voice_configured():
         await message.reply(i18n.t("workout.voice_not_configured"))
+        return
+    active_id = (await state.get_data()).get("active_exercise_id")
+    if active_id is not None and seed_data.is_cardio(await db.get_exercise(active_id)):
+        # Голосом пишутся «вес повторы»; кардио — строкой. До расшифровки:
+        # платить за неё, чтобы потом отказать, незачем.
+        await message.reply(i18n.t("workout.cardio_hint"))
         return
     # Длина и лимиты — ДО скачивания и расшифровки: она стоит денег поминутно.
     if message.voice.duration and message.voice.duration > config.MAX_VOICE_SECONDS:
@@ -4224,6 +4329,7 @@ async def _finished_workout_card_text(workout, user, note: str | None, comment=_
     if equivalent:
         tonnage = formatting.format_tonnage(session_tonnage, user["unit"])
         suffix += "\n\n" + i18n.t("workout.session_tonnage_total", tonnage=tonnage, equivalent=equivalent)
+    suffix += await _cardio_total_line(workout["id"], user)
     effective_comment = workout["ai_comment"] if comment is _UNSET else comment
     if effective_comment:
         suffix += "\n" + formatting.build_ai_comment_block(effective_comment)
@@ -4433,6 +4539,7 @@ async def _finalize_workout(event, state: FSMContext, note: str | None):
     if equivalent:
         tonnage = formatting.format_tonnage(session_tonnage, user["unit"])
         suffix += "\n\n" + i18n.t("workout.session_tonnage_total", tonnage=tonnage, equivalent=equivalent)
+    suffix += await _cardio_total_line(workout_id, user)
     # Backfilled/imported past workouts shouldn't fire the "Nth workout" milestone —
     # they're entered out of order, so the running count isn't meaningful for them.
     if not is_backfill:

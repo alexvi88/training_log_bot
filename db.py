@@ -6837,6 +6837,18 @@ CARDIO_SET_SQL = "s.duration_sec IS NOT NULL"
 STRENGTH_SET_SQL = "s.duration_sec IS NULL"
 
 
+async def workout_cardio_totals(workout_id: int) -> tuple[int, Optional[float]]:
+    """(секунды кардио, метры или None) за тренировку — строка «🏃 Кардио» под
+    карточкой и `cardio_sec`/`cardio_distance_m` в /v1."""
+    cur = await conn().execute(
+        "SELECT COALESCE(SUM(s.duration_sec), 0) AS sec, SUM(s.distance_m) AS dist FROM sets s "
+        f"JOIN workout_blocks b ON b.id = s.block_id WHERE b.workout_id = ? AND {CARDIO_SET_SQL}",
+        (workout_id,),
+    )
+    row = await cur.fetchone()
+    return int(row["sec"] or 0), (round(row["dist"], 1) if row["dist"] else None)
+
+
 def is_cardio_set(row) -> bool:
     """Кардио ли подход — для уже прочитанной строки sets."""
     try:
