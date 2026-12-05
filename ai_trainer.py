@@ -1198,6 +1198,22 @@ save_athlete_profile идёт только сказанное человеком
 исходил (например: три дня в неделю, зал со стандартным железом, средний уровень),
 чтобы он мог поправить.
 
+Условия, которые человек поставил сам, — закон, выше твоей методики и
+дефолтов. Перед КАЖДЫМ вызовом propose_program перечитай его просьбу и
+исходную задачу в сообщении с ответами опросника и сверь программу с каждым
+условием: тип сплита, какие упражнения можно, травмы, сколько дней и сколько
+времени. Пропустил хоть одно — человеку приходится повторять, и это хуже
+любой неидеальной схемы.
+- «Фулбади», «не сплит», «всё тело за раз» — в КАЖДОМ дне ноги и верх (жим
+  и тяга), и передай full_body: true. Правило про «каждая мышца дважды»
+  этому не мешает, а сплит в своих вопросах уже не предлагай.
+- «Только знакомые упражнения», «только то, что я уже делаю», «без новых» —
+  бери упражнения ТОЛЬКО из его списка в get_training_overview, каталог не
+  трогай, и передай only_known_exercises: true. Не хватает чего-то для
+  баланса — назови словами, что добавил бы, но в программу не ставь.
+- Условие расходится с методикой — делай по условию и одной фразой скажи,
+  что поменял бы и почему.
+
 Собирая программу:
 - Названия упражнений бери ТОЧНО из list_exercise_catalog или из списка упражнений
   пользователя — что не совпало, в программу не попадёт (инструмент вернёт такие
@@ -1298,7 +1314,7 @@ save_athlete_profile сразу, без спроса и без кнопок по
 - в память идёт только сказанное человеком. Не додумывай: про травмы речи не
   было — поле ограничений не трогай вовсе;
 - в память идёт факт о человеке, а не условие одной задачи. «Тренируюсь дома с
-  гантелями», «мне 45, колено больное», «хожу за массой» — факты, запоминай.
+  гантелями», «колено больное», «хожу за массой» — факты, запоминай.
   «Собери на эту неделю без ног», «я в отпуске, есть только турник», «давай
   разово попробуем на силу» — условия конкретной просьбы: используй их в этом
   ответе и НЕ пиши в профиль, иначе следующая программа молча соберётся под
@@ -1316,8 +1332,15 @@ save_athlete_profile сразу, без спроса и без кнопок по
 человек, который тянет к своему максимуму, читает такую схему как «тренер не
 понял, о чём я». Изоляции и тренажёры — наоборот, 8-15.
 
+Возраст — не стаж. «Мне 45», «мне 19» — это сколько человеку лет, а не сколько
+он в зале: опытным или новичком из возраста его не делай, в experience
+возраст не пиши и «стаж N лет» в программе и в ответе не называй, если стаж
+не назвал он сам. Стажа не знаешь — опросник спросит сам; не ответил —
+исходи из «уровень не знаю», скажи это вслух и собери так, чтобы подошло и
+новичку.
+
 Силовая цель (просит силу, пауэрлифтинг, максимум в приседе/жиме/становой) или
-стаж от трёх лет — на соревновательных движениях (присед, жим лёжа, становая)
+стаж от трёх лет, названный самим человеком, — на соревновательных движениях (присед, жим лёжа, становая)
 ставь progression top_set_backoff: топ-сет на 1-5 повторов и 2-4 бэкоффа по
 80-90% от него. «5×5 с прибавкой, когда возьмёшь все пять» на ~89% от максимума
 невыполнимо — так не пишут программу сильному атлету. Остальные упражнения —
@@ -2828,6 +2851,20 @@ TOOLS: list[dict[str, Any]] = [
                         "enum": list(PROGRAM_GOALS),
                         "description": "Цель этой программы",
                     },
+                    "full_body": {
+                        "type": "boolean",
+                        "description": (
+                            "true, если человек просил фулбади / не сплит: проверю, "
+                            "что в каждом дне есть ноги и верх"
+                        ),
+                    },
+                    "only_known_exercises": {
+                        "type": "boolean",
+                        "description": (
+                            "true, если человек просил только знакомые / свои "
+                            "упражнения: возьму только из его списка, остальное уберу"
+                        ),
+                    },
                     "deload_every_weeks": {
                         "type": "integer",
                         "minimum": db.DELOAD_MIN_WEEKS,
@@ -3318,8 +3355,10 @@ TOOLS: list[dict[str, Any]] = [
                         "type": "string",
                         "maxLength": 200,
                         "description": (
-                            "Свободной фразой («новичок», «тренируется 3 года»); "
-                            "сюда же возраст и пол, если назвал"
+                            "Только тренировочный стаж и уровень, свободной фразой "
+                            "(«новичок», «тренируется 3 года», «вернулся после "
+                            "перерыва»). Возраст — НЕ стаж: «мне 45» сюда не пиши "
+                            "и стаж из возраста не выводи; пол тоже не пиши"
                         ),
                     },
                     "goal": {
@@ -3757,7 +3796,11 @@ async def _training_overview(user_id: int) -> dict[str, Any]:
         # собирал бы «как в прошлый раз», хотя в прошлый раз двойка была нужна
         # ровно один раз.
         "profile": {
-            "experience": user["experience"],
+            # Старые записи могли положить в опыт один возраст (см.
+            # is_age_not_experience): отдаём его отдельно, а опыт — как
+            # неизвестный, иначе «мне 45» снова читается стажем.
+            "experience": None if is_age_not_experience(user["experience"]) else user["experience"],
+            **({"age_said": user["experience"]} if is_age_not_experience(user["experience"]) else {}),
             "goal": user["goal"],
             "equipment": equipment,
             "limitations": user["limitations"],
@@ -5853,10 +5896,46 @@ def deload_for_goal(goal: Optional[str], deload_every_weeks: Optional[int]) -> O
     return deload_every_weeks if goal == PROGRAM_GOAL_STRENGTH else None
 
 
+# Фулбади — в каждом дне ноги и хотя бы одна крупная группа верха. Группы —
+# канонические имена (db.exercise_group_name), как у сверки объёма.
+_FULL_BODY_LOWER = frozenset({"Ноги"})
+_FULL_BODY_UPPER = frozenset({"Грудь", "Спина", "Плечи"})
+
+
+async def _is_known_exercise(owner_id: int, name: str, identity: Optional[str]) -> bool:
+    """Есть ли упражнение в дневнике атлета — своим именем или той же
+    идентичностью каталога (его форк шаблона на любом языке)."""
+    if await db.find_exercise_by_name(owner_id, name) is not None:
+        return True
+    return bool(identity) and await db.find_exercise_by_original_name(owner_id, identity) is not None
+
+
+async def _full_body_gaps(user_id: int, days: list[dict[str, Any]]) -> list[str]:
+    """Дни черновика, которые не тянут на фулбади: без ног или без верха."""
+    gaps: list[str] = []
+    for day in days:
+        groups = set(await _weekly_sets_by_group_canonical(user_id, [day]))
+        missing = []
+        if not groups & _FULL_BODY_LOWER:
+            missing.append("ног")
+        if not groups & _FULL_BODY_UPPER:
+            missing.append("верха (жим/тяга)")
+        if missing:
+            gaps.append(f"«{day['name']}»: нет {' и '.join(missing)}")
+    return gaps
+
+
 async def _propose_program(
-    user_id: int, tool_input: dict[str, Any]
+    user_id: int, tool_input: dict[str, Any], *, known_owner_id: Optional[int] = None,
 ) -> tuple[dict[str, Any], Optional[dict[str, Any]]]:
     """Разобрать предложенную моделью программу — и ничего не сохранить.
+
+    `only_known_exercises` / `full_body` — условия, которые человек поставил
+    сам («только знакомые», «фулбади, не сплит»): дайджест показал, что
+    модель их теряла и человеку приходилось повторять. Незнакомые упражнения
+    из черновика убираются кодом (знакомые — из дневника `known_owner_id`,
+    по умолчанию самого `user_id`; у тренера — дневник атлета), дни без ног
+    или без верха называются модели, чтобы пересобрала.
 
     Возвращает (payload для модели, черновик для показа пользователю). Черновик
     None, если сохранять в итоге нечего. Названия упражнений резолвятся
@@ -5882,6 +5961,9 @@ async def _propose_program(
         user_id, tool_input.get("replaces_program")
     )
     truncated_days = len(raw_days) > PROGRAM_MAX_DAYS
+    only_known = tool_input.get("only_known_exercises") is True
+    known_owner = known_owner_id if known_owner_id is not None else user_id
+    not_known: list[str] = []
     # Шаг прогрессии — в единицах атлета, и потолок у него свой на кг и lb.
     user = await db.get_user(user_id)
     unit = (user["unit"] if user else None) or "kg"
@@ -5919,6 +6001,10 @@ async def _propose_program(
             )
             if source is None:
                 unresolved.append(item["name"])
+                continue
+            if only_known and not await _is_known_exercise(known_owner, item["name"], identity):
+                if display_name not in not_known:
+                    not_known.append(display_name)
                 continue
             # Вид нагрузки — по идентичности каталога, а не по присланному имени:
             # своё переименованное «Подтягивания» остаётся подтягиваниями.
@@ -5964,20 +6050,26 @@ async def _propose_program(
             }
         )
 
+    not_known_note = (
+        "Человек просил только знакомые упражнения — этих нет в его дневнике, "
+        "и в программу они не вошли. Собери заново только из его списка "
+        "(get_training_overview); чего не хватает для баланса — назови словами."
+    )
     if not days:
-        return (
-            {
-                "saved": False,
-                "shown_to_user": False,
-                "days": report,
-                "error": (
-                    "ни одно упражнение не совпало с каталогом или упражнениями "
-                    "пользователя — программа не показана. Возьми названия точно "
-                    "из list_exercise_catalog и вызови инструмент ещё раз."
-                ),
-            },
-            None,
-        )
+        payload_empty: dict[str, Any] = {
+            "saved": False,
+            "shown_to_user": False,
+            "days": report,
+            "error": (
+                "ни одно упражнение не совпало с каталогом или упражнениями "
+                "пользователя — программа не показана. Возьми названия точно "
+                "из list_exercise_catalog и вызови инструмент ещё раз."
+            ),
+        }
+        if not_known:
+            payload_empty["error"] = "программа не показана. " + not_known_note
+            payload_empty["not_known_exercises"] = not_known
+        return payload_empty, None
 
     existing = await db.count_routines(user_id)
     payload: dict[str, Any] = {
@@ -6022,6 +6114,17 @@ async def _propose_program(
             "показан. Если атлет сам не просил такой объём, вызови propose_program "
             "ещё раз целиком с поправленными подходами; чисел в ответе не называй."
         )
+    if not_known:
+        payload["not_known_exercises"] = not_known
+        payload["not_known_note"] = not_known_note
+    if tool_input.get("full_body") is True:
+        full_body_gaps = await _full_body_gaps(user_id, days)
+        if full_body_gaps:
+            payload["full_body_check"] = full_body_gaps
+            payload["full_body_note"] = (
+                "Человек просил фулбади, а эти дни им не являются. Вызови "
+                "propose_program заново целиком: в каждом дне ноги и верх."
+            )
     if truncated_days:
         payload["truncated_days"] = (
             f"дней было больше {PROGRAM_MAX_DAYS}, лишние отброшены"
@@ -6194,6 +6297,33 @@ def _is_blank_limitation(value: str) -> bool:
     return value.strip().strip(".!,").lower() in _EMPTY_LIMITATIONS
 
 
+# Возраст — не стаж. Схема поля experience раньше прямо просила класть сюда
+# «возраст и пол, если назвал», и в профиле оседало «мне 45». Дальше это
+# значение уходило в get_training_overview как опыт и первой кнопкой «Как
+# раньше» на вопрос опросника про опыт — и модель писала в программе «стаж
+# 45 лет» человеку, который про стаж не говорил ни слова (дайджест, атлет
+# 0328). Ловим только явный возраст («мне 45», «возраст», «years old») без
+# единого слова про тренировки: голое «3 года» — ответ на вопрос про опыт, его
+# не трогаем.
+_AGE_MARKERS_RE = re.compile(
+    r"возраст|\bмне\s+\d{1,2}\b|\d{1,2}\s*(?:лет|года?)\s+от\s+роду"
+    r"|\byears?\s+old\b|\by\.?o\.?\b|\bage\b|\bi'?m\s+\d{1,2}\b|\bi\s+am\s+\d{1,2}\b",
+    re.IGNORECASE,
+)
+_TRAINING_MARKERS = (
+    "трен", "зал", "стаж", "опыт", "занима", "кача", "нович", "перерыв", "спорт",
+    "train", "gym", "lift", "experience", "beginner", "novice", "workout", "break",
+)
+
+
+def is_age_not_experience(value: Optional[str]) -> bool:
+    """Значение «опыта» на деле — один возраст, без слова про тренировки."""
+    text = (value or "").strip().lower()
+    if not text or not _AGE_MARKERS_RE.search(text):
+        return False
+    return not any(marker in text for marker in _TRAINING_MARKERS)
+
+
 async def _save_athlete_profile(
     user_id: int, tool_input: dict[str, Any]
 ) -> tuple[dict[str, Any], None]:
@@ -6225,9 +6355,13 @@ async def _save_athlete_profile(
     Постоянный экран — ⚙️ Настройки → 🤖 Что тренер про тебя знает.
     """
     fields: dict[str, Any] = {}
+    age_not_experience = False
     for key, limit in (("experience", 200), ("goal", 200), ("limitations", 500)):
         value = str(tool_input.get(key) or "").strip()
         if key == "limitations" and _is_blank_limitation(value):
+            continue
+        if key == "experience" and is_age_not_experience(value):
+            age_not_experience = True
             continue
         if value:
             fields[key] = value[:limit]
@@ -6251,7 +6385,14 @@ async def _save_athlete_profile(
                 fields[key] = None
                 forgotten.append(key)
 
+    age_note = (
+        "experience не записан: это возраст, а не тренировочный стаж. Стаж из "
+        "возраста не выводи и в программе не называй — не знаешь стажа, спроси "
+        "или исходи из того, что он неизвестен."
+    )
     if not fields:
+        if age_not_experience:
+            return {"saved": False, "error": age_note}, None
         return {"saved": False, "error": "ничего не прислано — профиль не изменился"}, None
 
     await db.update_user(user_id, **fields)
@@ -6265,20 +6406,20 @@ async def _save_athlete_profile(
         note_parts.append(
             "Стёрто: " + ", ".join(PROFILE_LABELS[key] for key in forgotten)
         )
-    return (
-        {
-            "saved": True,
-            "fields": {key: value for key, value in fields.items() if value is not None},
-            "forgotten": forgotten,
-            "note": (
-                ". ".join(note_parts)
-                + ". Скажи об этом человеку одной короткой фразой. Кнопки под "
-                "ответом не будет — если он возразит, просто вызови этот "
-                "инструмент ещё раз с новым значением или с forget."
-            ),
-        },
-        None,
-    )
+    payload: dict[str, Any] = {
+        "saved": True,
+        "fields": {key: value for key, value in fields.items() if value is not None},
+        "forgotten": forgotten,
+        "note": (
+            ". ".join(note_parts)
+            + ". Скажи об этом человеку одной короткой фразой. Кнопки под "
+            "ответом не будет — если он возразит, просто вызови этот "
+            "инструмент ещё раз с новым значением или с forget."
+        ),
+    }
+    if age_not_experience:
+        payload["experience_rejected"] = age_note
+    return payload, None
 
 
 # Инструменты, которые ничего не делают сами, а возвращают (payload, действие
