@@ -693,7 +693,10 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("GET", "/exercise-templates?query=" + ("bench" if lang != "ru" else "жим"), expect=200)
     templates = (await w.call("GET", f"/exercise-templates?group_id={chest_id}", expect=200)).json()
     template_id = templates[0]["id"]
-    await w.call("GET", f"/exercise-templates/{template_id}", expect=200)
+    template_detail = (await w.call("GET", f"/exercise-templates/{template_id}", expect=200)).json()
+    # «Частые ошибки» обязаны пройти через проверку языка непустыми — иначе
+    # инвариант их не видит.
+    assert template_detail["mistakes"], template_detail
     forked = (await w.call("POST", f"/exercise-templates/{template_id}/add", expect=(200, 201))).json()
     forked_id = forked["id"]
     squat_template = next(
@@ -710,7 +713,8 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("GET", f"/exercises?group_id={chest_id}", expect=200)
     await w.call("GET", "/exercises?query=" + text["exercise"][:4], expect=200)
     await w.call("PATCH", f"/exercises/{own_id}", json={"description": text["description"]}, expect=200)
-    await w.call("GET", f"/exercises/{forked_id}/description", expect=200)
+    forked_description = (await w.call("GET", f"/exercises/{forked_id}/description", expect=200)).json()
+    assert forked_description["mistakes"], forked_description
     await w.call("GET", f"/exercises/{own2_id}/description", expect=404)
     await w.call("GET", f"/exercises/{forked_id}/media", expect=200)
     await w.call("GET", f"/exercises/{squat_id}/alternatives", expect=200)

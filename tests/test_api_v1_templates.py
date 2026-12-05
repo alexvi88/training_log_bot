@@ -149,6 +149,29 @@ async def test_get_template_detail_has_media_and_description(fresh_db, client_fa
 
 
 @pytest.mark.asyncio
+async def test_get_template_detail_has_mistakes(fresh_db, client_factory):
+    client = await _linked_client(fresh_db, client_factory)
+    template = await _bench_press_template(fresh_db)
+
+    ru = (await client.get(f"/exercise-templates/{template['id']}")).json()
+    assert ru["mistakes"] and all(isinstance(m, str) and m.strip() == m and m for m in ru["mistakes"])
+
+    await db.set_user_lang(111, "de")
+    de = (await client.get(f"/exercise-templates/{template['id']}")).json()
+    assert de["mistakes"] and de["mistakes"] != ru["mistakes"]
+    assert not any("а" <= ch.lower() <= "я" for m in de["mistakes"] for ch in m)
+
+
+@pytest.mark.asyncio
+async def test_get_template_detail_mistakes_null_when_none(fresh_db, client_factory):
+    client = await _linked_client(fresh_db, client_factory)
+    template = dict((await fresh_db.search_exercise_templates(999999999, "Жим на блоках сидя"))[0])
+    assert template["name"] == "Жим на блоках сидя"
+    body = (await client.get(f"/exercise-templates/{template['id']}")).json()
+    assert "mistakes" in body and body["mistakes"] is None
+
+
+@pytest.mark.asyncio
 async def test_get_template_unknown_id_is_404(fresh_db, client_factory):
     client = await _linked_client(fresh_db, client_factory)
     resp = await client.get("/exercise-templates/999999")

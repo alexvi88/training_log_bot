@@ -3924,3 +3924,38 @@ def effective_description(ex, lang: str | None = None) -> str | None:
     text if they wrote one, else the built-in one for the template it came
     from."""
     return ex["description"] or catalog_description(ex, lang)
+
+
+def mistakes_for(ex, lang: str | None = None) -> list[str] | None:
+    """«Частые ошибки» техники — те же строки, что блок `.mistakes` на
+    странице упражнения сайта (seo_pages, ключ `seo.ex.<слаг>.mistakes`,
+    строки через `\\n`). Ключ — идентичность каталога
+    (exercise_media.catalog_key: `original_name` упражнения, `name` шаблона)
+    → слаг exercise_media.EXERCISE_IMAGE_SLUGS.
+
+    Язык — атлета (по умолчанию i18n.get_lang()); чего нет в его каталоге,
+    берётся по цепочке i18n (pt-PT → pt → en), но русский нерусскому не
+    отдаётся никогда: лучше `None`, чем чужой язык. `None` — своё упражнение
+    вне каталога, слага нет или текста нет."""
+    lang = lang or i18n.get_lang()
+    # `lang` может прийти из `?lang=` запроса (api_v1_media) — из него
+    # собирается путь к каталогу, поэтому только языки продукта.
+    if lang not in i18n.SUPPORTED:
+        lang = "en"
+    slug = exercise_media.EXERCISE_IMAGE_SLUGS.get(exercise_media.catalog_key(ex))
+    if not slug:
+        return None
+    key = f"seo.ex.{slug}.mistakes"
+    # Та же цепочка, что у i18n._resolve, только без русского для нерусского
+    # и без WARNING о пропавшем ключе: у большинства шаблонов ошибок нет, это
+    # не поломка каталога.
+    chain = [lang]
+    if lang == "pt-PT":
+        chain.append("pt")
+    if lang != i18n.DEFAULT_LANG and "en" not in chain:
+        chain.append("en")
+    found_in = next((code for code in chain if key in i18n._load_catalog(code)), None)
+    if found_in is None:
+        return None
+    lines = [line.strip() for line in i18n.t_in(found_in, key).split("\n")]
+    return [line for line in lines if line] or None
