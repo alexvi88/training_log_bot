@@ -142,7 +142,8 @@ async def test_legacy_archived_group_is_revived_not_duplicated(fresh_db):
 
     rows = await _global_groups(db, "Пресс")
     assert [(r["id"], r["is_archived"]) for r in rows] == [(abs_id, 0)]
-    assert (await _global_groups(db, "Другое"))[0]["sort_order"] == 8
+    # «Другое» — последняя (после «Кардио»).
+    assert (await _global_groups(db, "Другое"))[0]["sort_order"] == 9
     # Шаблон переехал на месте: его id живёт в уже отправленных кнопках.
     plank = await _template(db, "Планка")
     assert plank["id"] == plank_template_id

@@ -130,6 +130,10 @@ def _set_json(row) -> dict[str, Any]:
         "reps": row["reps"],
         "rpe": row["rpe"],
         "load_weight": row["load_weight"] if row["load_weight"] is not None else row["weight"],
+        # Кардио-подход: время в секундах и дистанция в метрах (вес и повторы
+        # у него 0); у силового оба null. Ключи есть всегда.
+        "duration_sec": row["duration_sec"],
+        "distance_m": row["distance_m"],
         "created_at": row["created_at"],
     }
 
@@ -881,7 +885,12 @@ async def create_exercise(request: Request) -> JSONResponse:
     # Галка «Своим весом»: необязательное `bodyweight` (по умолчанию false).
     # true — нагрузка подхода = вес тела, вес не вводится (`reps_only`).
     bodyweight = _bodyweight_flag(body)
-    exercise_id = await db.create_exercise(user_id, name, group_id)
+    # Необязательное `measure`: "cardio" — время и дистанция вместо веса ×
+    # повторы; без группы такое упражнение ложится во встроенную «Кардио».
+    measure = common.measure_field(body) if body.get("measure") is not None else None
+    if measure is not None and body.get("group_id") is None:
+        group_id = await db.cardio_muscle_group_id()
+    exercise_id = await db.create_exercise(user_id, name, group_id, measure=measure)
     if bodyweight:
         await db.set_exercise_bodyweight(exercise_id, True)
     row = await db.get_exercise(exercise_id)
@@ -910,6 +919,14 @@ async def update_exercise(request: Request) -> JSONResponse:
     # группой из того же тела не меняются.
     set_rest = "rest_seconds" in body
     rest_seconds = common.rest_seconds_field(body, "rest_seconds") if set_rest else None
+    # `measure` — тоже до записи: кривое значение — 400, упражнение с подходами
+    # другого типа — 409 `measure_has_sets` (подходы пришлось бы переписывать).
+    set_measure = body.get("measure") is not None
+    measure = common.measure_field(body) if set_measure else None
+    if set_measure:
+        current = await db.get_exercise(exercise_id)
+        if (current["measure"] or None) != measure and await db.exercise_has_sets(exercise_id):
+            raise ApiError(409, "measure_has_sets", "exercise already has sets of another kind")
 
     if "name" in body:
         name = _exercise_name(body)
@@ -949,6 +966,10 @@ async def update_exercise(request: Request) -> JSONResponse:
         # Своя цель таймера отдыха; null — снова общая атлета или авто
         # (rest_defaults.py).
         await db.set_exercise_rest_seconds(exercise_id, rest_seconds)
+
+    if set_measure and not await db.set_exercise_measure(exercise_id, measure):
+        # Подход успел появиться между проверкой и записью.
+        raise ApiError(409, "measure_has_sets", "exercise already has sets of another kind")
 
     row = await db.get_exercise(exercise_id)
     return JSONResponse(_exercise_json(row))
@@ -1107,6 +1128,9 @@ async def exercise_progress(request: Request) -> JSONResponse:
                 "reps": r["reps"],
                 "rpe": r["rpe"],
                 "load_weight": r["load_weight"] if r["load_weight"] is not None else r["weight"],
+                # Кардио-подход: секунды и метры; у силового null.
+                "duration_sec": r["duration_sec"],
+                "distance_m": r["distance_m"],
             }
             for r in rows
         ]
@@ -1467,16 +1491,23 @@ async def log_set(request: Request) -> JSONResponse:
         return JSONResponse({**_set_json(replay[0]), "is_record": False}, status_code=201)
     _require_open(workout)
     exercise_id = _require(body, "exercise_id", int)
-    # Те же границы, что у parser.py и у правки уже записанного подхода
-    # (api_v1_account): живая запись не должна принимать вес -100 и 10^9
-    # повторов, которые её же редактор отвергает с 400.
-    if "weight" not in body:
-        raise ApiError(400, "bad_request", "missing field: weight")
-    weight = common.set_weight(body["weight"])
-    if "reps" not in body:
-        raise ApiError(400, "bad_request", "missing field: reps")
-    reps = common.set_reps(body["reps"])
-    rpe = common.set_rpe(body.get("rpe"))
+    exercise = await _owned_exercise(exercise_id, user_id)
+    # Кардио — время `duration_sec` и необязательная дистанция `distance_m`,
+    # вес и повторы не нужны (пишутся нулями). Время у силового — 400.
+    cardio = common.cardio_set_fields(body, exercise)
+    if cardio is not None:
+        weight, reps, rpe = 0.0, 0, None
+    else:
+        # Те же границы, что у parser.py и у правки уже записанного подхода
+        # (api_v1_account): живая запись не должна принимать вес -100 и 10^9
+        # повторов, которые её же редактор отвергает с 400.
+        if "weight" not in body:
+            raise ApiError(400, "bad_request", "missing field: weight")
+        weight = common.set_weight(body["weight"])
+        if "reps" not in body:
+            raise ApiError(400, "bad_request", "missing field: reps")
+        reps = common.set_reps(body["reps"])
+        rpe = common.set_rpe(body.get("rpe"))
     # Ключ попытки — необязательный: старые сборки приложения его не шлют, и
     # тогда append_set работает буквально как раньше (см. её докстринг). Когда
     # он есть, это ключ, заведённый в момент нажатия кнопки на телефоне (а не
@@ -1485,7 +1516,6 @@ async def log_set(request: Request) -> JSONResponse:
     idempotency_key = common.optional_str(body, "idempotency_key")
     # Момент подхода, если он записан без связи и досылается позже.
     created_at = common.set_created_at(body, workout)
-    exercise = await _owned_exercise(exercise_id, user_id)
     common.reject_weight_on_reps_only(exercise, weight)
     block_id = await _block_for_exercise(workout_id, exercise_id)
     # Откуда подход — для события `set_logged`: кнопка повторов на экране
@@ -1503,14 +1533,17 @@ async def log_set(request: Request) -> JSONResponse:
             block_id, exercise_id, 0, weight, reps, rpe,
             user_id=user_id, idempotency_key=idempotency_key, created_at=created_at,
             analytics_source=source,
+            duration_sec=cardio[0] if cardio else None,
+            distance_m=cardio[1] if cardio else None,
         )
     cur = await db.conn().execute("SELECT * FROM sets WHERE id = ?", (set_id,))
     row = await cur.fetchone()
     user = await db.get_user(user_id)
     # Тот же 🔥, что бот ставит реакцией на сообщение с подходом
     # (handlers.workout._sets_beat_record) — здесь это поле в ответе, а не
-    # реакция: у приложения нет своих Telegram-сообщений на подход.
-    is_record = await view_builder.sets_beat_record(
+    # реакция: у приложения нет своих Telegram-сообщений на подход. У кардио
+    # рекордов пока нет.
+    is_record = cardio is None and await view_builder.sets_beat_record(
         exercise_id, workout_id, [(weight, reps, rpe)], user["e1rm_formula"]
     )
     return JSONResponse(
@@ -1581,6 +1614,8 @@ async def log_sets_from_text(request: Request) -> JSONResponse:
     exercise = await _owned_exercise(exercise_id, user_id)
 
     user = await db.get_user(user_id)
+    if seed_data.is_cardio(exercise):
+        return await _log_cardio_from_text(workout, exercise_id, text, body, user, idempotency_key)
     with i18n.use_lang(user["lang"] if user else "ru"):
         try:
             parsed = parser.parse_sets_line(text)
@@ -1605,6 +1640,32 @@ async def log_sets_from_text(request: Request) -> JSONResponse:
         )
     return JSONResponse(
         {"sets": created, "bodyweight_prompt": await db.bodyweight_prompt_for(user_id, workout_id)},
+        status_code=201,
+    )
+
+
+async def _log_cardio_from_text(
+    workout, exercise_id: int, text: str, body: dict[str, Any], user, idempotency_key: Optional[str]
+) -> JSONResponse:
+    """Строка кардио-подхода — «25», «5 км 28 мин», «5.2km 28:30» — тем же
+    разбором, что у бота (parser.parse_cardio_line). Ошибка — 400 с подсказкой
+    тренера на языке атлета, как у строки подходов."""
+    user_id = workout["user_id"]
+    with i18n.use_lang(user["lang"] if user else "ru"):
+        try:
+            cardio = parser.parse_cardio_line(text)
+        except parser.ParseError as exc:
+            raise ApiError(400, "unparsed_input", "cardio line not parsed", human=exc.message) from exc
+    block_id = await _block_for_exercise(workout["id"], exercise_id)
+    with lifecycle_events.set_input(lifecycle_events.client_set_input(body.get("input")) or "typed"):
+        set_id = await db.append_set(
+            block_id, exercise_id, 0, 0.0, 0, None,
+            user_id=user_id, idempotency_key=idempotency_key,
+            created_at=common.set_created_at(body, workout),
+            duration_sec=cardio.duration_sec, distance_m=cardio.distance_m,
+        )
+    return JSONResponse(
+        {"sets": [_set_json(await db.get_set(set_id))], "bodyweight_prompt": None},
         status_code=201,
     )
 
@@ -1747,6 +1808,10 @@ async def log_set_from_voice(request: Request) -> JSONResponse:
     exercise_id = _require(body, "exercise_id", int)
     idempotency_key = common.optional_str(body, "idempotency_key")
     exercise = await _owned_exercise(exercise_id, user_id)
+    if seed_data.is_cardio(exercise):
+        # Голосом пишутся «вес повторы»; кардио — строкой или полями времени.
+        # До расшифровки: платить за неё, чтобы потом отказать, незачем.
+        raise ApiError(400, "cardio_duration_required", "voice input is not supported for cardio")
 
     user = await db.get_user(user_id)
     with i18n.use_lang(user["lang"] if user else "ru"):
@@ -2573,6 +2638,8 @@ async def _workout_detail_json(workout, user=None, *, group_lang: Optional[str] 
                     "reps_only": seed_data.exercise_is_reps_only(
                         rows.exercises.get(be["exercise_id"])
                     ),
+                    # "weight_reps" или "cardio" — как у объекта упражнения.
+                    "measure": seed_data.measure_of(rows.exercises.get(be["exercise_id"])),
                     # Вес «для старта» — в единице и по полу владельца
                     # тренировки (exercise_start_weights), как у объекта
                     # упражнения в GET /exercises.
@@ -2598,6 +2665,12 @@ async def _workout_detail_json(workout, user=None, *, group_lang: Optional[str] 
             )
         blocks_json.append({"id": block["id"], "type": block["type"], "exercises": exercises_json})
     data["blocks"] = blocks_json
+    # Кардио за тренировку: секунды (0 — кардио не было) и метры (null — без
+    # дистанции). В тоннаж и подходы итогов кардио не идёт.
+    cardio_sets = [s for sets in rows.sets_by_block.values() for s in sets if db.is_cardio_set(s)]
+    data["cardio_sec"] = sum(int(s["duration_sec"]) for s in cardio_sets)
+    distances = [s["distance_m"] for s in cardio_sets if s["distance_m"]]
+    data["cardio_distance_m"] = round(sum(distances), 1) if distances else None
     return data
 
 

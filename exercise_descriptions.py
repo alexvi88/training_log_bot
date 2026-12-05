@@ -1973,6 +1973,42 @@ EXERCISE_DESCRIPTIONS: dict[str, str] = {
         "2. На выдохе подними грудь и ноги от пола, напрягая поясницу и ягодицы.\n"
         "3. На вдохе медленно опустись."
     ),
+    # ---------- Кардио: время и дистанция, без кадров ----------
+    "Бег на дорожке": (
+        "1. Встань на дорожку, начни с шага 3–5 минут — разминка.\n"
+        "2. Подними скорость до лёгкого бега: держишь разговорный темп, корпус ровно, шаг короткий, приземляешься под себя.\n"
+        "3. Записывай время и дистанцию с табло — последние 2–3 минуты сбавь до шага."
+    ),
+    "Бег на улице": (
+        "1. Разомнись: 5 минут быстрым шагом или трусцой.\n"
+        "2. Беги в разговорном темпе: корпус ровно, руки согнуты, шаг короткий и частый.\n"
+        "3. Время и дистанцию бери с часов или телефона — в конце 3–5 минут шагом."
+    ),
+    "Велотренажёр": (
+        "1. Выставь седло так, чтобы в нижней точке нога была почти прямой, и начни крутить без сопротивления 3–5 минут.\n"
+        "2. Добавь сопротивление до ровного рабочего темпа: спина ровно, плечи расслаблены, колени идут прямо над стопами.\n"
+        "3. Записывай время и дистанцию с табло — в конце сбрось нагрузку и докрути пару минут легко."
+    ),
+    "Эллипс": (
+        "1. Встань на педали, возьмись за подвижные ручки и начни с лёгкого сопротивления 3–5 минут.\n"
+        "2. Двигайся ровно: стопы целиком на педалях, корпус прямо, руки толкают и тянут ручки вместе с ногами.\n"
+        "3. Записывай время и дистанцию с табло — в конце сбавь темп на пару минут."
+    ),
+    "Гребной тренажёр": (
+        "1. Закрепи стопы ремнями, возьмись за рукоять, спина ровно, колени согнуты — исходное положение.\n"
+        "2. Толкнись ногами, потом отклонись корпусом и дотяни рукоять к низу груди; обратно — руки, корпус, колени.\n"
+        "3. Ритм ровный, примерно 20–26 гребков в минуту. Время и дистанцию бери с монитора."
+    ),
+    "Скакалка": (
+        "1. Встань на середину скакалки и подтяни ручки к подмышкам — так подбирается длина.\n"
+        "2. Крути кистями, локти у корпуса, прыгай невысоко на носках.\n"
+        "3. Работай отрезками, например 1 минута прыжков — 30 секунд отдыха. Записывай общее время."
+    ),
+    "Ходьба в гору на дорожке": (
+        "1. Поставь наклон 8–12 % и скорость быстрого шага, 5–6 км/ч.\n"
+        "2. Иди не держась за поручни: корпус чуть вперёд, шаг полный, толкайся всей стопой.\n"
+        "3. Записывай время и дистанцию с табло — в конце убери наклон и пройди пару минут по ровному."
+    ),
 }
 
 
@@ -3925,6 +3961,42 @@ EXERCISE_DESCRIPTIONS_EN: dict[str, str] = {
         "1. Lie face down on the floor with your hands behind your head or reaching forward.\n"
         "2. Exhale and lift your chest and legs off the floor, squeezing your lower back and glutes.\n"
         "3. Inhale and lower slowly."
+    ),
+    # ---------- Cardio ----------
+    "Бег на дорожке": (
+        "1. Step on the treadmill and walk for 3–5 minutes to warm up.\n"
+        "2. Bring the speed up to an easy run: you can still talk, torso tall, short steps landing under you.\n"
+        "3. Log the time and distance from the display — walk the last 2–3 minutes to cool down."
+    ),
+    "Бег на улице": (
+        "1. Warm up with 5 minutes of brisk walking or a slow jog.\n"
+        "2. Run at a talking pace: torso tall, arms bent, short quick steps.\n"
+        "3. Take the time and distance from your watch or phone — finish with 3–5 minutes of walking."
+    ),
+    "Велотренажёр": (
+        "1. Set the saddle so your leg is almost straight at the bottom, then pedal with no resistance for 3–5 minutes.\n"
+        "2. Add resistance until you hit a steady working pace: back straight, shoulders loose, knees tracking over your feet.\n"
+        "3. Log the time and distance from the display — drop the resistance at the end and spin easy for a couple of minutes."
+    ),
+    "Эллипс": (
+        "1. Step onto the pedals, grab the moving handles and start on light resistance for 3–5 minutes.\n"
+        "2. Move smoothly: whole foot on the pedals, torso upright, arms pushing and pulling the handles in time with your legs.\n"
+        "3. Log the time and distance from the display — ease off the pace for the last couple of minutes."
+    ),
+    "Гребной тренажёр": (
+        "1. Strap your feet in, grab the handle, back straight, knees bent — that's the start.\n"
+        "2. Drive with your legs, then lean back and pull the handle to your lower chest; return arms, torso, then knees.\n"
+        "3. Keep a steady rhythm, around 20–26 strokes a minute. Take the time and distance from the monitor."
+    ),
+    "Скакалка": (
+        "1. Stand on the middle of the rope and pull the handles up to your armpits — that's the right length.\n"
+        "2. Turn it with your wrists, elbows close to your sides, and hop low on the balls of your feet.\n"
+        "3. Work in rounds, say 1 minute of jumping and 30 seconds of rest. Log the total time."
+    ),
+    "Ходьба в гору на дорожке": (
+        "1. Set the incline to 8–12% and the speed to a brisk walk, around 3–3.5 mph.\n"
+        "2. Walk without holding the rails: lean slightly forward, take full steps and push through the whole foot.\n"
+        "3. Log the time and distance from the display — drop the incline at the end and walk flat for a couple of minutes."
     ),
 }
 

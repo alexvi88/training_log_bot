@@ -390,3 +390,134 @@ def parse_ru_date(text: str, today: dt.date | None = None) -> dt.date:
     if date > (today or dt.date.today()):
         raise ParseError(i18n.t("input.date_in_future"))
     return date
+
+
+# ---------- кардио: время и дистанция ----------
+#
+# Подход кардио-упражнения (exercises.measure = 'cardio') — не «вес повторы»,
+# а время и необязательная дистанция: «25», «25 мин», «1:05:00», «28:30»,
+# «5 км 28 мин», «5.2km 28:30», «25 min», «5 km 28 min», «1 ч 05 мин», «3 mi
+# 30 min». Голое число — минуты. Дистанция всегда с единицей (км/km/k, mi/миль,
+# м/meters): голое «5 28» не угадываем — честное «не понял» лучше, чем пять
+# минут вместо пяти километров.
+
+# Потолки: сутки и тысяча километров — дальше это опечатка, а не кардио.
+CARDIO_MAX_SECONDS = 24 * 3600
+CARDIO_MAX_METERS = 1_000_000.0
+
+_CARDIO_CLOCK_RE = re.compile(r"^(?:(\d{1,2}):)?(\d{1,3}):(\d{2})$")
+_CARDIO_PART_RE = re.compile(
+    rf"(?P<num>\d+(?:[.,]\d+)?)\s*(?P<unit>{_LETTER}+)?\.?", re.IGNORECASE,
+)
+# Единицы времени — на всех языках продукта: подсказка ошибки у каждого языка
+# пишет пример своими словами («28 Min.», «28 dk»).
+_CARDIO_HOURS = (
+    "ч", "час", "часа", "часов", "h", "hr", "hrs", "hour", "hours",
+    "std", "stunde", "stunden", "sa", "saat", "hora", "horas", "heure", "heures",
+)
+_CARDIO_MINUTES = (
+    "мин", "минута", "минуты", "минут", "m", "min", "mins", "minute", "minutes",
+    "minuten", "minuto", "minutos", "dk", "dakika",
+)
+_CARDIO_SECONDS = (
+    "с", "сек", "секунд", "секунды", "s", "sec", "secs", "second", "seconds",
+    "sek", "sekunde", "sekunden", "seg", "segundo", "segundos", "seconde", "secondes",
+    "sn", "saniye",
+)
+_CARDIO_KM = ("км", "k", "km", "kms", "kilometer", "kilometers", "kilometre", "kilometres")
+_CARDIO_MI = ("mi", "mile", "miles", "миля", "мили", "миль")
+_CARDIO_METERS = ("м", "метр", "метра", "метров", "meter", "meters", "metre", "metres")
+_METERS_PER_MILE = 1609.344
+
+
+@dataclass
+class ParsedCardio:
+    duration_sec: int
+    distance_m: float | None = None
+
+
+def _cardio_error() -> ParseError:
+    return ParseError(i18n.t("input.cardio_not_understood"))
+
+
+def parse_cardio_line(text: str) -> ParsedCardio:
+    """Разобрать кардио-подход. ParseError с подсказкой тренера, если время не
+    понятно или его нет вовсе («5 км» без времени — тоже ошибка: время у кардио
+    обязательно)."""
+    raw = (text or "").strip().lower()
+    if not raw:
+        raise _cardio_error()
+    seconds = 0.0
+    has_time = False
+    distance: float | None = None
+    bare: list[float] = []
+    rest = raw.replace("·", " ")
+    # Часы на манер секундомера: «28:30», «1:05:00» — отдельным токеном.
+    tokens = rest.split()
+    leftovers: list[str] = []
+    for token in tokens:
+        clock = _CARDIO_CLOCK_RE.match(token)
+        if clock:
+            if has_time:
+                raise _cardio_error()
+            hours = int(clock.group(1) or 0)
+            minutes, secs = int(clock.group(2)), int(clock.group(3))
+            if secs >= 60 or (clock.group(1) and minutes >= 60):
+                raise _cardio_error()
+            seconds += hours * 3600 + minutes * 60 + secs
+            has_time = True
+        elif token:
+            leftovers.append(token)
+    rest = " ".join(leftovers)
+    pos = 0
+    for match in _CARDIO_PART_RE.finditer(rest):
+        between = rest[pos:match.start()].strip(" ,·-")
+        if between:
+            raise _cardio_error()
+        pos = match.end()
+        value = float(match.group("num").replace(",", "."))
+        unit = (match.group("unit") or "").lower()
+        if not unit:
+            bare.append(value)
+        elif unit in _CARDIO_HOURS:
+            seconds += value * 3600
+            has_time = True
+        elif unit in _CARDIO_MINUTES:
+            seconds += value * 60
+            has_time = True
+        elif unit in _CARDIO_SECONDS:
+            seconds += value
+            has_time = True
+        elif unit in _CARDIO_KM:
+            if distance is not None:
+                raise _cardio_error()
+            distance = value * 1000
+        elif unit in _CARDIO_MI:
+            if distance is not None:
+                raise _cardio_error()
+            distance = value * _METERS_PER_MILE
+        elif unit in _CARDIO_METERS:
+            if distance is not None:
+                raise _cardio_error()
+            distance = value
+        else:
+            raise _cardio_error()
+    if rest[pos:].strip(" ,·-"):
+        raise _cardio_error()
+    # Голое число — минуты, и только одно: «1 ч 5» читается как час пять минут.
+    if len(bare) > 1:
+        raise _cardio_error()
+    if bare:
+        seconds += bare[0] * 60
+        has_time = True
+    if not has_time or seconds <= 0:
+        raise _cardio_error()
+    total = int(round(seconds))
+    if total > CARDIO_MAX_SECONDS:
+        raise ParseError(i18n.t("input.cardio_too_long"))
+    if distance is not None:
+        if distance <= 0:
+            distance = None
+        elif distance > CARDIO_MAX_METERS:
+            raise ParseError(i18n.t("input.cardio_too_far"))
+    return ParsedCardio(duration_sec=total, distance_m=round(distance, 1) if distance else None)

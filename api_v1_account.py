@@ -27,6 +27,7 @@ import db
 import fsm_unit_rescale
 import i18n
 import lifecycle_events
+import seed_data
 from api_v1_common import JSONResponse
 from workout_edit_data import move_workout_to_date, on_workout_edited
 
@@ -470,6 +471,8 @@ def _set_json(row) -> dict[str, Any]:
         "reps": row["reps"],
         "rpe": row["rpe"],
         "load_weight": row["load_weight"] if row["load_weight"] is not None else row["weight"],
+        "duration_sec": row["duration_sec"],
+        "distance_m": row["distance_m"],
         "created_at": row["created_at"],
     }
 
@@ -509,6 +512,26 @@ async def update_workout_set(request: Request) -> JSONResponse:
     body = await _json_body(request)
     if not body:
         raise ApiError(400, "bad_request", "at least one of weight, reps, rpe is required")
+
+    exercise = await db.get_exercise(set_row["exercise_id"])
+    if seed_data.is_cardio(exercise):
+        # Кардио-подход: правятся время и дистанция (`distance_m: null` —
+        # убрать дистанцию); вес и повторы у него всегда 0.
+        duration = set_row["duration_sec"]
+        if body.get("duration_sec") is not None:
+            duration = common.cardio_duration(body["duration_sec"])
+        if not duration:
+            raise ApiError(400, "cardio_duration_required", "missing field: duration_sec")
+        distance = set_row["distance_m"]
+        if "distance_m" in body:
+            distance = common.cardio_distance(body["distance_m"])
+        await db.update_cardio_set(set_id, duration, distance)
+        await on_workout_edited(workout_id)
+        updated = await db.get_set(set_id)
+        if updated is None:
+            raise ApiError(404, "not_found", "set not found")
+        return JSONResponse(_set_json(updated))
+    common.cardio_set_fields(body, exercise)
 
     # Границы — общие с живой записью и с разбором строки (см. api_v1_common).
     weight = set_row["weight"]
@@ -598,12 +621,17 @@ async def add_workout_set(request: Request) -> JSONResponse:
         raise ApiError(404, "not_found", "exercise not found")
 
     body = await _json_body(request)
-    if "weight" not in body:
-        raise ApiError(400, "bad_request", "missing field: weight")
-    weight = common.set_weight(body["weight"])
-    common.reject_weight_on_reps_only(exercise, weight)
-    reps = common.set_reps(common.require(body, "reps", int))
-    rpe = common.set_rpe(body.get("rpe"))
+    # Кардио — время и дистанция вместо веса × повторы (api_v1.log_set).
+    cardio = common.cardio_set_fields(body, exercise)
+    if cardio is not None:
+        weight, reps, rpe = 0.0, 0, None
+    else:
+        if "weight" not in body:
+            raise ApiError(400, "bad_request", "missing field: weight")
+        weight = common.set_weight(body["weight"])
+        common.reject_weight_on_reps_only(exercise, weight)
+        reps = common.set_reps(common.require(body, "reps", int))
+        rpe = common.set_rpe(body.get("rpe"))
     idempotency_key = common.optional_str(body, "idempotency_key")
 
     block_id = await _find_block_for_exercise(workout_id, exercise_id)
@@ -626,6 +654,8 @@ async def add_workout_set(request: Request) -> JSONResponse:
         set_id = await db.append_set(
             block_id, exercise_id, order_in_round, weight, reps, rpe,
             user_id=user_id, idempotency_key=idempotency_key,
+            duration_sec=cardio[0] if cardio else None,
+            distance_m=cardio[1] if cardio else None,
         )
     await on_workout_edited(workout_id)
     created = await db.get_set(set_id)

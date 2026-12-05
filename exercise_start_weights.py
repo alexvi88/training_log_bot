@@ -368,6 +368,14 @@ START_WEIGHTS_KG: dict[str, Optional[tuple[int, int]]] = {
     "Супинация с гантелью лёжа": (5, 5),
     "Шея с блином лёжа лицом вниз": (5, 5),
     "Шея с блином лёжа лицом вверх": (5, 5),
+    # ---------- Кардио: время и дистанция, веса нет ----------
+    "Бег на дорожке": None,
+    "Бег на улице": None,
+    "Велотренажёр": None,
+    "Эллипс": None,
+    "Гребной тренажёр": None,
+    "Скакалка": None,
+    "Ходьба в гору на дорожке": None,
 }
 
 STEP_KG = 5
@@ -402,7 +410,12 @@ def in_unit(kg: Optional[int], unit: Optional[str]) -> Optional[float]:
 
 def start_weight(row: Any, *, unit: Optional[str], gender: Optional[str]) -> Optional[float]:
     """`start_weight` для строки упражнения: по `catalog_key` (original_name)
-    — своё упражнение вне каталога получает `None`."""
+    — своё упражнение вне каталога получает `None`, кардио — тоже."""
+    try:
+        if row["measure"] == "cardio":
+            return None
+    except (KeyError, IndexError, TypeError):
+        pass
     return in_unit(kg_for(exercise_media.catalog_key(row), gender), unit)
 
 

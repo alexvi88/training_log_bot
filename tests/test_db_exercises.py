@@ -848,6 +848,8 @@ async def test_all_catalog_starts_with_basics_and_ends_with_shrugs_and_abs():
     assert sum(group_of[n] == "Другое" for n in head) <= 1
     rest = shown[top:]
     groups = [group_of[n] for n in rest]
-    first_tail = next(i for i, g in enumerate(groups) if g in ("Пресс", "Другое"))
-    assert all(g in ("Пресс", "Другое") for g in groups[first_tail:])
+    # Хвост: пресс, кардио (seed_data._CATALOG_TAIL_GROUPS), в самом конце «Другое».
+    tail_groups = ("Пресс", "Кардио", "Другое")
+    first_tail = next(i for i, g in enumerate(groups) if g in tail_groups)
+    assert all(g in tail_groups for g in groups[first_tail:])
     assert groups[-1] == "Другое"

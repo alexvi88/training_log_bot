@@ -106,8 +106,16 @@ async def build_block_views(
                 "sets": [],
                 "loads": [],
                 "rpes": [],
+                "cardio": [],
             }
         entry = merged[ex_id]
+        # Кардио-подходы (время и дистанция) — отдельным списком: в `sets`
+        # (вес × повторы) их нет, и тоннаж, e1RM, рекорды и счёт подходов их
+        # не видят.
+        entry["cardio"].extend(
+            (int(s["duration_sec"]), s["distance_m"]) for s in sets if db.is_cardio_set(s)
+        )
+        sets = [s for s in sets if not db.is_cardio_set(s)]
         # Два разных числа на подход, и оба нужны: `sets` — то, что записал
         # человек, и то, что показывается ("0×12" подтягиваний), а `loads` —
         # фактическая нагрузка (db.load_of), по которой считают e1RM рекорды и
@@ -130,15 +138,17 @@ async def build_block_views(
     reps_only_ids = {
         ex_id for ex_id in order if seed_data.exercise_is_reps_only(merged[ex_id]["exercise"])
     }
-    if workout is not None and order:
+    # Кардио — без 🥇, рекордов и «прошлой»: мерить весом × повторы нечего.
+    strength = [ex_id for ex_id in order if not seed_data.is_cardio(merged[ex_id]["exercise"])]
+    if workout is not None and strength:
         best_before, best_reps_before = await gold_bars(
-            workout["user_id"], order, reps_only_ids, workout_id, formula
+            workout["user_id"], strength, reps_only_ids, workout_id, formula
         )
     before = previous_before or (workout["started_at"] if mark_records else None)
     prior_by_exercise: dict[int, list[analytics.SessionStats]] = {}
-    if before is not None and order:
+    if before is not None and strength:
         prior_by_exercise = await _prior_sessions_by_exercise(
-            order, workout_id, before, formula, last_session_only=not mark_records
+            strength, workout_id, before, formula, last_session_only=not mark_records
         )
 
     views: list[BlockView] = []
@@ -147,7 +157,7 @@ async def build_block_views(
         ex = entry["exercise"]
         gname = group_info(ex["primary_group_id"])
         gold_index = None
-        if workout is not None:
+        if workout is not None and entry["sets"]:
             gold_index = gold_index_for(
                 [
                     (load, reps, rpe)
@@ -175,7 +185,7 @@ async def build_block_views(
                 prev_sets = [(s.weight, s.reps) for s in last.sets]
                 prev_set_rpes = [s.rpe for s in last.sets]
                 prev_started_at = dt.datetime.fromisoformat(last.started_at)
-            if mark_records:
+            if mark_records and entry["sets"]:
                 # Подходы без записанного веса — повторы, а не e1RM по весу
                 # тела (как прошлые сессии в `_prior_sessions_by_exercise`).
                 reps_only_today = all(w == 0 for w, _reps in entry["sets"])
@@ -215,6 +225,7 @@ async def build_block_views(
                 record_e1rm_delta=record_e1rm_delta,
                 record_reps=record_reps,
                 record_reps_prev=record_reps_prev,
+                cardio=entry["cardio"] or None,
             )
         )
 
