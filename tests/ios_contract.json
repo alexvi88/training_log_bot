@@ -920,6 +920,11 @@
      "type": "Double",
      "optional": true,
      "default": true
+    },
+    "measure": {
+     "type": "String",
+     "optional": true,
+     "default": true
     }
    }
   },
@@ -2127,6 +2132,11 @@
      "type": "Double",
      "optional": true,
      "default": true
+    },
+    "measure": {
+     "type": "String",
+     "optional": true,
+     "default": true
     }
    }
   },
@@ -2285,6 +2295,16 @@
     "loadWeight": {
      "type": "Double",
      "optional": false
+    },
+    "durationSec": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "distanceM": {
+     "type": "Double",
+     "optional": true,
+     "default": true
     }
    }
   },
@@ -2532,6 +2552,16 @@
     },
     "routineId": {
      "type": "Int",
+     "optional": true,
+     "lenient": true
+    },
+    "cardioSec": {
+     "type": "Int",
+     "optional": true,
+     "lenient": true
+    },
+    "cardioDistanceM": {
+     "type": "Double",
      "optional": true,
      "lenient": true
     }
@@ -4432,6 +4462,16 @@
     "isGold": {
      "type": "Bool",
      "optional": true
+    },
+    "durationSec": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "distanceM": {
+     "type": "Double",
+     "optional": true,
+     "default": true
     }
    }
   },
@@ -5303,6 +5343,16 @@
     },
     "bodyweightPrompt": {
      "type": "BodyweightPromptPayload",
+     "optional": true,
+     "default": true
+    },
+    "cardioSec": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "cardioDistanceM": {
+     "type": "Double",
      "optional": true,
      "default": true
     }
@@ -6893,5 +6943,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "f44a81973ce9cd5db28e9fc5b608eb25be5b968d"
+ "_ios_commit": "d0ce1cfcbf6459c6de6fd8c7cfc3f88b5d286a54"
 }
