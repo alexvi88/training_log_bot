@@ -477,12 +477,41 @@ async def test_recovery_is_only_for_tracker_buttons(fresh_db, user_id):
     протухших экранов сотни префиксов, и подменять им всем ответ на «вернул
     тренировку» значило бы врать про то, куда человек нажал."""
     await fresh_db.create_workout(user_id)
-    callback = _callback(user_id, "pick:grp:7")
+    callback = _callback(user_id, "prog:open:7")
     state = await _live_state(user_id)
 
     await fallback.unhandled_callback(callback, state)
 
     assert (await state.get_data()).get("workout_id") is None
+
+
+async def test_stale_picker_back_brings_the_workout_back(fresh_db, user_id):
+    """«⬅️ Назад» (pick:cancel) со старого экрана подбора, когда человек уже
+    ушёл к тренеру или в меню, — тоже кнопка трекера: подбор упражнения живёт
+    внутри тренировки. 04.12 у атлета это дважды кончилось тостом «кнопка
+    устарела» и меню вместо его тренировки."""
+    group_id = await fresh_db.create_muscle_group(user_id, "Спина")
+    ex_id = await fresh_db.create_exercise(user_id, "Тяга верхнего блока", group_id)
+    workout_id = await fresh_db.create_workout(user_id)
+    block_id = await fresh_db.create_block(workout_id, "single")
+    await fresh_db.add_block_exercise(block_id, ex_id, 0)
+    await fresh_db.add_set(block_id, ex_id, 1, 0, 50.0, 10)
+
+    callback = _callback(user_id, "pick:cancel")
+    callback.message.answer = AsyncMock(
+        return_value=SimpleNamespace(message_id=11, chat=SimpleNamespace(id=user_id))
+    )
+    callback.bot = AsyncMock()
+    callback.bot.send_message = AsyncMock(
+        return_value=SimpleNamespace(message_id=12, chat=SimpleNamespace(id=user_id))
+    )
+    state = await _live_state(user_id)
+
+    await fallback.unhandled_callback(callback, state)
+
+    assert (await state.get_data())["workout_id"] == workout_id
+    (event,) = await fresh_db.list_user_events(user_id, limit=10)
+    assert event["kind"] == activity_log.KIND_CALLBACK_RECOVERED
 
 
 # ---------- голос/фото вне ожидающего состояния — «🤖 Спросить тренера про это» ----------

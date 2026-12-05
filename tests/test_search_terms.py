@@ -6,6 +6,8 @@
 «икры». Стемминг такое не лечит по определению: слова не однокоренные.
 """
 
+import pytest
+
 import search_terms
 
 # ---------- синонимы: человек называет упражнение своим словом ----------
@@ -152,3 +154,22 @@ def test_fold_drops_stray_combining_marks():
     assert search_terms.fold(unicodedata.normalize("NFD", "Jalón")) == "jalon"
     assert search_terms.query_stems("İncline") == search_terms.query_stems("incline")
     assert search_terms.fold("Жим лёжа") == "жим лежа"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("вертикальная тяга в тренажере", "Тяга верхнего блока"),
+        ("вертикальная тяга", "Тяга верхнего блока"),
+        ("тяга вертикальная", "Подтягивания"),
+        ("горизонтальная тяга", "Тяга нижнего блока"),
+        ("тяга в тренажёре", "Тяга в рычажном тренажёре"),
+    ],
+)
+async def test_pulls_named_by_plane_find_the_catalog_template(fresh_db, query, expected):
+    """04.12 атлет искал «вертикальная тяга в тренажере», не нашёл ничего и
+    завёл своё упражнение — в каталоге она по снаряду, «Тяга верхнего блока»."""
+    await fresh_db.get_or_create_user(telegram_id=5, username="t")
+    found = [t["name"] for t in await fresh_db.search_exercise_templates(5, query, limit=50)]
+    assert expected in found, found
