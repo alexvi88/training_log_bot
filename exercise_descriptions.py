@@ -1087,6 +1087,31 @@ EXERCISE_DESCRIPTIONS: dict[str, str] = {
         "2. На выдохе подними одну гантель к плечу и по пути разверни ладонь к себе; плечо не двигается.\n"
         "3. На вдохе медленно опусти и повтори другой рукой."
     ),
+    "Шраги лёжа на наклонной скамье": (
+        "1. Ляг грудью на скамью с наклоном 30–45°, гантели в опущенных прямых руках.\n"
+        "2. На выдохе подними плечи вверх и сведи лопатки, руки остаются прямыми.\n"
+        "3. Задержись на секунду и на вдохе медленно опусти плечи."
+    ),
+    "Швунг жимовой": (
+        "1. Встань, ноги на ширине плеч, штанга на груди у ключиц, хват чуть шире плеч.\n"
+        "2. Слегка присядь и мощно разогни ноги, тем же толчком выжми штангу над головой до прямых рук.\n"
+        "3. Опусти штангу на грудь, слегка согнув колени, и повтори."
+    ),
+    "Взятие штанги на грудь": (
+        "1. Встань над штангой, ноги на ширине таза, хват чуть шире ног, спина прямая, плечи над грифом.\n"
+        "2. Мощно разогни ноги и таз, штанга идёт вплотную к телу; на пике выпрыгни вверх и пожми плечами.\n"
+        "3. Быстро подведи локти вперёд и прими штангу на плечи в неглубоком подседе, затем встань."
+    ),
+    "Присед Зерхера": (
+        "1. Положи штангу в сгибы локтей, кисти сцепи у груди, корпус прямой, ноги на ширине плеч.\n"
+        "2. На вдохе присядь как можно глубже, держа корпус вертикально и локти у тела.\n"
+        "3. На выдохе встань, толкаясь всей стопой."
+    ),
+    "Разгибание гантели из-за головы сидя": (
+        "1. Сядь на скамью со спинкой, возьми одну гантель двумя руками и подними её над головой на прямых руках.\n"
+        "2. На вдохе опусти гантель за голову, сгибая только локти; локти смотрят вверх.\n"
+        "3. На выдохе разогни руки и верни гантель над головой."
+    ),
     "Подъём гантелей молотом на наклонной скамье": (
         "1. Ляг спиной на наклонную скамью, гантели в опущенных руках, ладони смотрят на корпус.\n"
         "2. На выдохе согни руки и подними гантели к плечам, не вращая кисти.\n"
@@ -3022,6 +3047,31 @@ EXERCISE_DESCRIPTIONS_EN: dict[str, str] = {
         "1. Stand tall, dumbbells hanging at your sides, palms facing your thighs, elbows tucked in.\n"
         "2. Exhale and curl one dumbbell to your shoulder, turning the palm up on the way; the upper arm stays still.\n"
         "3. Inhale, lower it slowly and repeat with the other arm."
+    ),
+    "Шраги лёжа на наклонной скамье": (
+        "1. Lie chest-down on a 30–45° incline bench, dumbbells hanging from straight arms.\n"
+        "2. Exhale, shrug your shoulders up and squeeze your shoulder blades together; arms stay straight.\n"
+        "3. Hold for a second, inhale and lower your shoulders slowly."
+    ),
+    "Швунг жимовой": (
+        "1. Stand with feet shoulder-width apart, the bar resting on your collarbones, grip slightly wider than your shoulders.\n"
+        "2. Dip your knees slightly, then drive up hard with your legs and use that push to press the bar overhead to straight arms.\n"
+        "3. Lower the bar back to your chest, softening your knees, and repeat."
+    ),
+    "Взятие штанги на грудь": (
+        "1. Stand over the bar, feet hip-width apart, grip just outside your legs, back flat, shoulders over the bar.\n"
+        "2. Drive hard through your legs and hips, keeping the bar close to your body; at the top, extend explosively and shrug.\n"
+        "3. Whip your elbows forward and catch the bar on your shoulders in a quarter squat, then stand up."
+    ),
+    "Присед Зерхера": (
+        "1. Rest the bar in the crooks of your elbows, hands clasped at your chest, torso upright, feet shoulder-width apart.\n"
+        "2. Inhale and squat as deep as you can, keeping your torso upright and elbows close to your body.\n"
+        "3. Exhale and stand up, pushing through your whole foot."
+    ),
+    "Разгибание гантели из-за головы сидя": (
+        "1. Sit on a bench with back support, hold one dumbbell with both hands and press it overhead to straight arms.\n"
+        "2. Inhale and lower the dumbbell behind your head, bending only at the elbows; elbows point up.\n"
+        "3. Exhale and straighten your arms to bring it back overhead."
     ),
     "Подъём гантелей молотом на наклонной скамье": (
         "1. Lie back on an incline bench, dumbbells hanging with palms facing your body.\n"
