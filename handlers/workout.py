@@ -3520,12 +3520,6 @@ async def log_set_voice(message: Message, state: FSMContext):
     if not ai_trainer.is_voice_configured():
         await message.reply(i18n.t("workout.voice_not_configured"))
         return
-    active_id = (await state.get_data()).get("active_exercise_id")
-    if active_id is not None and seed_data.is_cardio(await db.get_exercise(active_id)):
-        # Голосом пишутся «вес повторы»; кардио — строкой. До расшифровки:
-        # платить за неё, чтобы потом отказать, незачем.
-        await message.reply(i18n.t("workout.cardio_hint"))
-        return
     # Длина и лимиты — ДО скачивания и расшифровки: она стоит денег поминутно.
     if message.voice.duration and message.voice.duration > config.MAX_VOICE_SECONDS:
         await message.reply(i18n.t("ai.screen.voice_too_long"))
@@ -3537,6 +3531,12 @@ async def log_set_voice(message: Message, state: FSMContext):
         # preview — свой аккаунт: предупреждение показано, сам шаг идёт как обычно.
         if not block.preview:
             return
+    active_id = (await state.get_data()).get("active_exercise_id")
+    if active_id is not None and seed_data.is_cardio(await db.get_exercise(active_id)):
+        # Голосом пишутся «вес повторы»; кардио — строкой. До расшифровки:
+        # платить за неё, чтобы потом отказать, незачем.
+        await message.reply(i18n.t("workout.cardio_hint"))
+        return
     try:
         buf = await message.bot.download(message.voice)
         buf.name = "voice.ogg"

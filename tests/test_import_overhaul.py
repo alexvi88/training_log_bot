@@ -559,8 +559,8 @@ async def test_m4_skipped_rows_are_reported_by_category_and_supersets_kept(fresh
     )
     preview = (await client.post("/import/csv/preview", json={"csv": csv})).json()
     reasons = {item["reason"]: item for item in preview["skipped"]}
-    assert set(reasons) == {"cardio", "duration_only", "warmup", "bad_line"}
-    assert reasons["cardio"]["examples"] == ["Treadmill"]
+    # Treadmill со временем и дистанцией — уже не пропуск, а кардио-подход.
+    assert set(reasons) == {"duration_only", "warmup", "bad_line"}
     assert reasons["bad_line"]["examples"][0].startswith("Строка 7")
     assert all(item["label"] for item in preview["skipped"])
     await client.post("/import/csv", json={"csv": csv})

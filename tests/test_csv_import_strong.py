@@ -79,9 +79,10 @@ def test_strong_sets_import_with_rpe_and_blank_weight():
     assert back["sets"] == [[0.0, 12, None]]
 
 
-def test_cardio_rows_are_skipped_instead_of_failing_the_file():
+def test_cardio_rows_become_cardio_sets_instead_of_failing_the_file():
     """Пробежка в Strong лежит в той же таблице: вес и повторы нули, работа — в
-    Distance/Seconds, которых у нас нет. Раньше на этой строке падал весь файл."""
+    Distance/Seconds. Раньше на этой строке падал весь файл, потом она
+    пропускалась; теперь это кардио-подход (время и дистанция)."""
     text = (
         STRONG_HEADER + "\n"
         '2026-08-15 14:23:54,"Afternoon Workout",38s,"Bench Press (Barbell)",1,50.0,10.0,0,0.0,\n'
@@ -93,7 +94,9 @@ def test_cardio_rows_are_skipped_instead_of_failing_the_file():
     workouts = _build_workout_groups(rows, mapping)
 
     names = [e["name"] for w in workouts for e in w["entries"]]
-    assert names == ["Bench Press (Barbell)"]
+    assert names == ["Bench Press (Barbell)", "Running"]
+    running = next(e for w in workouts for e in w["entries"] if e["name"] == "Running")
+    assert running["sets"] == [] and running["cardio"] == [[1800, 5000.0]]
 
 
 def test_pounds_column_converts_to_kilograms():

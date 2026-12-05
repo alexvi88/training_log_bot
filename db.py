@@ -9073,7 +9073,7 @@ async def list_sets_for_coach(
         "JOIN workouts w ON w.id = b.workout_id "
         "JOIN exercises e ON e.id = s.exercise_id "
         "LEFT JOIN muscle_groups g ON g.id = e.primary_group_id "
-        "WHERE w.user_id = ? AND w.status = 'finished' AND w.started_at >= ? "
+        f"WHERE w.user_id = ? AND w.status = 'finished' AND w.started_at >= ? AND {STRENGTH_SET_SQL} "
         f"  AND e.is_template = 0{archived} "
         "ORDER BY e.id, w.started_at, w.id, s.id",
         (user_id, since),
