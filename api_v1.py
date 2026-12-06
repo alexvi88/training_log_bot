@@ -815,7 +815,7 @@ async def list_exercises(request: Request) -> JSONResponse:
             # похожие свои с `similar: true`. Приложение показывает их под
             # «Похоже, ты про:», а «Создать» — ниже (GET /exercise-templates
             # отдаёт каталожную половину тем же ходом).
-            own, _ = await db.similar_exercise_matches(user_id, query)
+            own, _ = await db.similar_matches(user_id, query)
             stats = await common.trained_exercise_stats(user_id)
             return JSONResponse([{**_exercise_json(r), **stats.get(r["id"], {}), "similar": True} for r in own])
     else:

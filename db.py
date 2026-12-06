@@ -1105,6 +1105,18 @@ CREATE TABLE IF NOT EXISTS exercise_merges (
 );
 CREATE INDEX IF NOT EXISTS idx_exercise_merges_user ON exercise_merges (user_id, created_at);
 
+-- «Спросить тренера, что это» (search_ask.py): ответ модели на запрос поиска,
+-- которого нет в каталоге, — один на всех атлетов. Ключ — sha256 свёрнутого
+-- запроса и языка: ни самого текста, ни user_id здесь нет. template_name —
+-- идентичность шаблона (NULL — «такого в каталоге нет»), difference — короткая
+-- фраза модели «чем отличается» на языке ключа.
+CREATE TABLE IF NOT EXISTS search_ask_cache (
+    key TEXT PRIMARY KEY,
+    template_name TEXT,
+    difference TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+);
+
 -- Мини-игры между подходами в приложении (games.py, api_v1_games.py): строка
 -- на каждую принятую партию — очки, длительность, время. Отвергнутая
 -- проверкой правдоподобия партия (games.is_plausible) не пишется вовсе.
@@ -1715,6 +1727,7 @@ async def init_db(db_path: str = config.DB_PATH) -> None:
     # слова (см. search_terms.word_start_miss). Первый аргумент — запрос,
     # дальше любые колонки с именами.
     await _conn.create_function("py_word_start_miss", -1, search_terms.word_start_miss)
+    await _conn.create_function("py_synonym_miss", -1, search_terms.synonym_miss)
     _forget_api_tokens()
     await _enable_wal_with_fallback()
     await _tune_connection()
@@ -4843,9 +4856,10 @@ async def search_exercises(user_id: int, query: str, limit: int = 20) -> list[ai
         "SELECT * FROM exercises e WHERE e.user_id = ? AND e.is_archived = 0 AND e.is_template = 0 "
         f"AND {match} "
         f"AND {_VISIBLE_EXERCISE_FILTER} "
-        f"ORDER BY {rank}, py_word_start_miss(?, {', '.join(_EXERCISE_NAME_COLS)}), e.last_used_at IS NULL, e.last_used_at DESC, py_fold(e.display_name) "
+        f"ORDER BY {rank}, py_synonym_miss(?, {', '.join(_EXERCISE_NAME_COLS)}), "
+        f"py_word_start_miss(?, {', '.join(_EXERCISE_NAME_COLS)}), e.last_used_at IS NULL, e.last_used_at DESC, py_fold(e.display_name) "
         "LIMIT ?",
-        (user_id, *match_params, escaped, escaped, query, limit),
+        (user_id, *match_params, escaped, escaped, query, query, limit),
     )
     return await cur.fetchall()
 
@@ -4866,6 +4880,18 @@ def _template_relevance_rank(text: str, folded_query: str) -> int:
     if folded.startswith(folded_query):
         return 1
     return 2
+
+
+def _template_search_names(canonical: str) -> list[str]:
+    """Имена шаблона, по которым его ищет поиск: русское, английское и на
+    языке атлета (`i18n.current_lang`). Без третьего атлет на es/pt/de/fr/tr
+    не находил каталог даже точным именем — «Press de banca con barra» давал
+    пусто, и подбор был для него закрыт."""
+    names = [canonical, localized_exercise_name(canonical, "en")]
+    lang = i18n.get_lang()
+    if lang not in ("ru", "en"):
+        names.append(localized_exercise_name(canonical, lang))
+    return list(dict.fromkeys(names))
 
 
 async def search_exercise_templates(user_id: int, query: str, limit: int = 8) -> list[aiosqlite.Row]:
@@ -4914,25 +4940,28 @@ async def search_exercise_templates(user_id: int, query: str, limit: int = 8) ->
     owned = await _visible_owned_identities(user_id)
 
     folded_query = search_terms.fold(query)
-    scored: list[tuple[int, str, aiosqlite.Row]] = []
+    scored: list[tuple] = []
     for t in templates:
         identity = t["original_name"] or t["name"]
         if search_terms.fold(identity) in owned or is_catalog_hidden(t["name"]):
             continue
-        candidates = [t["display_name"], localized_exercise_name(t["display_name"], "en")]
+        candidates = _template_search_names(t["display_name"])
         if not any(_matches_query_groups(name, groups) for name in candidates):
             continue
         # Точное совпадение — первым; «начинается с запроса» популярность не
         # перебивает: по «bench» жим лёжа выше «Bench Dips».
         rank = min(min(_template_relevance_rank(name, folded_query), 1) for name in candidates)
+        # Слово запроса в имени как есть — выше найденного только синонимом:
+        # по «кроссовер» сведение в кроссовере выше блочных тяг.
+        synonym = search_terms.synonym_miss(query, *candidates)
         miss = search_terms.word_start_miss(query, *candidates)
         # py_fold и здесь: бинарная коллация ставила «Жим в тренажёре Хаммер»
         # раньше «Жим в тренажёре на плечи» — заглавная Х меньше строчной н.
         # Внутри одной ступени совпадения — ходовые первыми, а не по
         # алфавиту: по «жим» классический жим лёжа выше «Жима блина Свенда».
-        scored.append((rank, miss, catalog_popularity(t["name"]), search_terms.fold(t["display_name"]), t))
+        scored.append((rank, synonym, miss, catalog_popularity(t["name"]), search_terms.fold(t["display_name"]), t))
 
-    scored.sort(key=lambda item: item[:4])
+    scored.sort(key=lambda item: item[:5])
     return [t for *_, t in scored[:limit]]
 
 
@@ -4979,8 +5008,7 @@ async def similar_exercise_matches(
     for r in await cur.fetchall():
         identity = r["original_name"]
         score = search_terms.typo_score(
-            query, r["display_name"], identity,
-            localized_exercise_name(identity, "en") if identity else None,
+            query, r["display_name"], *(_template_search_names(identity) if identity else ()),
         )
         if score > 0:
             own_scored.append((-score, search_terms.fold(r["display_name"]), r["id"], r))
@@ -4997,9 +5025,7 @@ async def similar_exercise_matches(
         identity = t["original_name"] or t["name"]
         if search_terms.fold(identity) in owned or is_catalog_hidden(t["name"]):
             continue
-        score = search_terms.typo_score(
-            query, t["display_name"], localized_exercise_name(t["display_name"], "en"),
-        )
+        score = search_terms.typo_score(query, *_template_search_names(t["display_name"]))
         if score > 0:
             tpl_scored.append(
                 (-score, catalog_popularity(t["name"]), search_terms.fold(t["display_name"]), t["id"], t)
@@ -5021,8 +5047,44 @@ async def search_with_similar(
     templates = await search_exercise_templates(user_id, query, limit=template_limit)
     if own or templates:
         return own, templates, False
-    own, templates = await similar_exercise_matches(user_id, query)
+    own, templates = await similar_matches(user_id, query)
     return own, templates, bool(own or templates)
+
+
+async def similar_matches(
+    user_id: int, query: str,
+) -> tuple[list[aiosqlite.Row], list[aiosqlite.Row]]:
+    """Запасной ход пустого поиска — одна точка для бота и `/v1`: сначала
+    похожие с опечаткой (`similar_exercise_matches`), нет их — тот же поиск по
+    началу запроса без лишних слов (`_shorter_query_matches`)."""
+    own, templates = await similar_exercise_matches(user_id, query)
+    if own or templates:
+        return own, templates
+    return await _shorter_query_matches(user_id, query)
+
+
+async def _shorter_query_matches(
+    user_id: int, query: str, limit: int = SIMILAR_LIMIT,
+) -> tuple[list[aiosqlite.Row], list[aiosqlite.Row]]:
+    """Похожие для длинного запроса, где лишние слова обнуляют выдачу: «жим в
+    хаммере сидя на грудь узким» пуст целиком, а «жим в хаммере» находит «Жим
+    в тренажёре Хаммер». Слова отбрасываются с конца, пока поиск не найдёт
+    хоть что-то; своё — первым, всего не больше `limit`. Бесплатно — тот же
+    поиск, без модели."""
+    words = query.split()
+    for size in range(len(words) - 1, 0, -1):
+        # Хвостом не оставляем предлог: поиск подстрокой, и «…штангой на»
+        # тащил бы «Присед на ящик» раньше самого «Присед со штангой».
+        if len(words[size - 1]) < 3:
+            continue
+        shorter = " ".join(words[:size])
+        if not search_terms.query_groups(shorter):
+            continue
+        own = await search_exercises(user_id, shorter, limit=limit)
+        templates = await search_exercise_templates(user_id, shorter, limit=max(0, limit - len(own)))
+        if own or templates:
+            return own[:limit], templates
+    return [], []
 
 
 async def get_exercise(exercise_id: int) -> Optional[aiosqlite.Row]:
@@ -5086,6 +5148,22 @@ async def find_exercise_by_original_name(user_id: int, original_name: str) -> Op
         if r["original_name"] and _fold_exercise_name(r["original_name"]) == needle:
             return r
     return None
+
+
+async def get_search_ask(key: str) -> Optional[aiosqlite.Row]:
+    """Закэшированный ответ «Спросить тренера, что это» (search_ask.py)."""
+    cur = await conn().execute("SELECT * FROM search_ask_cache WHERE key = ?", (key,))
+    return await cur.fetchone()
+
+
+async def set_search_ask(key: str, template_name: Optional[str], difference: str) -> None:
+    async with _write_lock:
+        await conn().execute(
+            "INSERT OR REPLACE INTO search_ask_cache (key, template_name, difference, created_at) "
+            "VALUES (?, ?, ?, ?)",
+            (key, template_name, difference, now_iso()),
+        )
+        await conn().commit()
 
 
 async def set_exercise_dup_suggest(exercise_id: int, payload: Optional[str]) -> None:

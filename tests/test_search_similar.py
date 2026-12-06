@@ -164,7 +164,7 @@ async def test_bot_picker_offers_similar_above_create(fresh_db, user_id):
     await workout.pick_exercise_search(message, state)
 
     kwargs = message.bot.send_message.await_args.kwargs
-    assert "Похоже, ты про:" in kwargs["text"]
+    assert "Ближе всего вот это:" in kwargs["text"]
     assert "Ничего не нашёл" not in kwargs["text"]
     rows = kwargs["reply_markup"].inline_keyboard
     datas = [b.callback_data for row in rows for b in row]
@@ -186,4 +186,4 @@ async def test_bot_picker_speaks_english_for_similar(fresh_db, user_id):
         await workout.pick_exercise_search(message, state)
 
     text = message.bot.send_message.await_args.kwargs["text"]
-    assert "Did you mean:" in text
+    assert "Closest I've got:" in text

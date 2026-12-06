@@ -47,6 +47,7 @@ import i18n
 import keyboards
 import lifecycle_events
 import progression_data
+import search_ask
 import seed_data
 import set_sanity
 import timeutil
@@ -2201,6 +2202,8 @@ async def _picker_screen_search(callback_or_message, state: FSMContext, user):
         page=page, has_next=(page + 1) * size < len(combined),
         templates=[row for kind, row in chunk if kind == "tpl"],
     )
+    if not combined or similar:
+        kb = _with_ask_button(kb)
     pending_set = data.get("pending_set_input")
     if similar:
         hint = i18n.t("search.similar", query=escape(query))
@@ -2215,6 +2218,53 @@ async def _picker_screen_search(callback_or_message, state: FSMContext, user):
         hint = i18n.t("workout.search_empty", query=escape(query))
     await state.update_data(picker_stage="exercises")
     await _refresh_live(callback_or_message.bot, state, user, data["workout_id"], hint, kb)
+
+
+def _with_ask_button(kb: InlineKeyboardMarkup) -> InlineKeyboardMarkup:
+    """«🤔 Спросить тренера, что это» — над «➕ Создать «…»»: точного нет,
+    тренер подскажет, каким упражнением каталога это записать (search_ask)."""
+    rows = list(kb.inline_keyboard)
+    ask = [InlineKeyboardButton(text=i18n.t("search.ask.button"), callback_data="pick:ask")]
+    at = next(
+        (i for i, row in enumerate(rows) if any(b.callback_data == "pick:newquery" for b in row)),
+        len(rows),
+    )
+    rows.insert(at, ask)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+@router.callback_query(StateFilter(WorkoutFlow.picking_exercise), F.data == "pick:ask")
+async def pick_ask_coach(callback: CallbackQuery, state: FSMContext):
+    """Ответ тренера на запрос, которого нет в каталоге: шаблон «➕ Записать
+    сюда» (тот же форк, что у шаблона в выдаче — pick:tpladd) или «такого
+    нет» — и «➕ Создать «…»» под ним в любом случае. Модель — только здесь,
+    по нажатию; общий кэш, квота и HARD — внутри search_ask.ask."""
+    data = await state.get_data()
+    query = data.get("pick_query")
+    if not query:
+        await callback.answer()
+        return
+    await callback.answer()
+    lang = i18n.get_lang()
+    rows: list[list[InlineKeyboardButton]] = []
+    try:
+        answer = await search_ask.ask(callback.from_user.id, query, lang)
+    except search_ask.Unavailable:
+        hint = i18n.t("search.ask.unavailable")
+    except ValueError:
+        hint = i18n.t("search.ask.bad_query")
+    else:
+        hint = answer.text(lang, quote=escape)
+        if answer.template is not None:
+            rows.append([InlineKeyboardButton(
+                text=i18n.t("search.ask.log_here"), callback_data=f"pick:tpladd:{answer.template['id']}",
+            )])
+    rows.append([InlineKeyboardButton(
+        text=i18n.t("workout.btn_create_named", name=formatting.shorten(query, 28)), callback_data="pick:newquery",
+    )])
+    rows.append([InlineKeyboardButton(text=i18n.t("btn.back"), callback_data="pick:back")])
+    user = await db.get_user(callback.from_user.id)
+    await _refresh_live(callback.bot, state, user, data["workout_id"], hint, InlineKeyboardMarkup(inline_keyboard=rows))
 
 
 async def _picker_screen_exercises(callback: CallbackQuery, state: FSMContext):
