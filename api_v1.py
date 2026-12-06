@@ -151,8 +151,6 @@ def _workout_json(row) -> dict[str, Any]:
         # с нашим вводом (подсказки новичку, паутина в подвале, просьба
         # оценить) — данные в истории и прогрессе те же.
         "imported": db.is_imported_workout(row),
-        # 'auto' — закрыл сервер (workout_autoclose), иначе null.
-        "finished_by": row["finished_by"],
     }
 
 

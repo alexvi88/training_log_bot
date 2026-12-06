@@ -180,7 +180,6 @@ async def test_replayed_finish_shows_coach_line_and_badges(fresh_db, sent):
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["replayed"] is True
-        assert body["finished_by"] == "auto"
         text = body["auto_finished"]["text"]
         assert text.startswith("Закрыл за тебя твою первую тренировку.")
         assert "Все 3 подхода на месте" in text
@@ -207,5 +206,4 @@ async def test_manual_finish_has_no_auto_note(fresh_db, sent):
         assert first.status_code == 200, first.text
         replay = (await client.post(f"/workouts/{workout_id}/finish", json={})).json()
     assert replay["replayed"] is True
-    assert replay["finished_by"] is None
     assert "auto_finished" not in replay
