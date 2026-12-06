@@ -1888,6 +1888,17 @@ async def _migrate_schema() -> None:
         # ней уже созданную тренировку, а не заводит вторую. У тренировок бота и
         # старых сборок приложения — NULL.
         await _conn.execute("ALTER TABLE workouts ADD COLUMN client_id TEXT")
+    if "finished_by" not in workout_cols:
+        # 'auto' — тренировку закрыл сервер, а не человек (workout_autoclose):
+        # приложение при следующем открытии показывает итоги, которых атлет
+        # так и не увидел (`auto_finished` в повторе finish). NULL — закрыли
+        # руками (в боте или приложении) или до этой колонки.
+        await _conn.execute("ALTER TABLE workouts ADD COLUMN finished_by TEXT")
+    if "auto_achievements" not in workout_cols:
+        # Значки, которые открыло автозакрытие (JSON-список кодов): событие
+        # момента, которого атлет не видел, — повтор finish отдаёт их как
+        # `new_achievements`, и «Первый шаг» встаёт на лист итогов.
+        await _conn.execute("ALTER TABLE workouts ADD COLUMN auto_achievements TEXT")
     if "client_adopted" not in workout_cols:
         # 1 — этой тренировки телефон не заводил: офлайн-старт с client_id
         # пришёл, когда уже шла другая активная (начата в боте), и сервер
@@ -6585,15 +6596,25 @@ async def finish_workout(
             await conn().execute("SELECT * FROM workouts WHERE id = ?", (workout_id,))
         ).fetchone()
         cur = await conn().execute(
-            "UPDATE workouts SET status = 'finished', finished_at = ?, note = ? "
+            "UPDATE workouts SET status = 'finished', finished_at = ?, note = ?, finished_by = ? "
             "WHERE id = ? AND status != 'finished'",
-            (finished_at, note, workout_id),
+            (finished_at, note, "auto" if auto else None, workout_id),
         )
         done = cur.rowcount > 0
         if done and before is not None:
             await _emit_workout_finished(before, finished_at, auto=auto)
         await conn().commit()
         return done
+
+
+async def set_workout_auto_achievements(workout_id: int, codes: list[str]) -> None:
+    """Значки, которые открыло автозакрытие тренировки (`workouts.auto_achievements`)."""
+    async with _write_lock:
+        await conn().execute(
+            "UPDATE workouts SET auto_achievements = ? WHERE id = ?",
+            (json.dumps(list(codes)), workout_id),
+        )
+        await conn().commit()
 
 
 async def list_idle_active_workouts(idle_since: str) -> list[aiosqlite.Row]:

@@ -862,6 +862,15 @@
     }
    }
   },
+  "AutoFinishedNote": {
+   "file": "TrainingLog/Models/ParityModels.swift",
+   "fields": {
+    "text": {
+     "type": "String",
+     "optional": false
+    }
+   }
+  },
   "BlockExercise": {
    "file": "TrainingLog/Models/Models.swift",
    "fields": {
@@ -2587,6 +2596,18 @@
     "cardioDistanceM": {
      "type": "Double",
      "optional": true,
+     "lenient": true
+    },
+    "autoFinished": {
+     "type": "AutoFinishedNote",
+     "optional": true,
+     "default": true,
+     "lenient": true
+    },
+    "replayed": {
+     "type": "Bool",
+     "optional": true,
+     "default": true,
      "lenient": true
     }
    },
@@ -6974,5 +6995,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "46080fb1e07b8a00638289f51929715d97c1e69e"
+ "_ios_commit": "54c155a316a8d9f6a530742eceffb33ec8b03061"
 }
