@@ -2938,7 +2938,9 @@ def build_bodyweight_list_screen(
     return text
 
 
-def format_progression_hint(suggestion, achieved: bool = False, deload: bool = False) -> str:
+def format_progression_hint(
+    suggestion, achieved: bool = False, deload: bool = False, layoff: bool = False
+) -> str:
     """"Цель: …" nudge from analytics.suggest_progression, on its own line under
     the "Прошлый раз" line (no bold — the surrounding line is already italicized).
 
@@ -2961,6 +2963,10 @@ def format_progression_hint(suggestion, achieved: bool = False, deload: bool = F
             sets=analytics.DELOAD_SETS_PCT, pct=analytics.DELOAD_WEIGHT_PCT,
         )
     role = getattr(suggestion, "role", None)
+    # Долгая пауза в упражнении (analytics.LAYOFF_DAYS): цель облегчённая, и
+    # строка говорит почему. Взял — обычное «✅ Цель выполнена».
+    if layoff and not achieved and role != "backoff":
+        return i18n.t("progression.layoff", goal=goal)
     if role == "backoff":
         if achieved:
             return i18n.t("progression.backoff_done", goal=goal)

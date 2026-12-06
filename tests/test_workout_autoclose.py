@@ -142,3 +142,68 @@ def test_reminder_texts_fit_the_banner_in_every_language():
                     limit = push_ios.BODY_LIMIT if key == "finish_reminder" else 160
                     assert len(body) <= limit, (lang, key, body)
                     assert json.dumps(body)
+
+
+# ---------- итоги при следующем открытии (макеты 10, #o3) ----------
+
+async def _api_client(uid: int):
+    import httpx
+
+    import api_v1
+
+    token = await db.issue_api_token(uid)
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=api_v1.build_app()),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+async def test_auto_finish_marks_workout_and_keeps_its_badges(fresh_db, sent):
+    user = await db.create_app_only_user(language_code="ru")
+    uid = user["telegram_id"]
+    workout_id = await _workout_with_sets(uid, last_set_minutes_ago=6 * 60)
+    assert await workout_autoclose.tick(NOW) == (0, 1)
+    workout = await db.get_workout(workout_id)
+    assert workout["finished_by"] == "auto"
+    assert "first" in json.loads(workout["auto_achievements"])
+
+
+async def test_replayed_finish_shows_coach_line_and_badges(fresh_db, sent):
+    user = await db.create_app_only_user(language_code="ru")
+    uid = user["telegram_id"]
+    workout_id = await _workout_with_sets(uid, last_set_minutes_ago=6 * 60)
+    await workout_autoclose.tick(NOW)
+
+    async with await _api_client(uid) as client:
+        resp = await client.post(f"/workouts/{workout_id}/finish", json={})
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["replayed"] is True
+        text = body["auto_finished"]["text"]
+        assert text.startswith("Закрыл за тебя твою первую тренировку.")
+        assert "Все 3 подхода на месте" in text
+        import timeutil
+
+        end = timeutil.to_user_local(NOW - dt.timedelta(hours=6), await db.get_user(uid))
+        assert f"— {end:%H:%M}." in text
+        assert [a["code"] for a in body["rewards"]["new_achievements"]] == ["first"]
+
+        # Вторая автозакрытая — уже без «первую».
+        second = await _workout_with_sets(uid, last_set_minutes_ago=5 * 60, sets=1)
+        await workout_autoclose.tick(NOW)
+        text = (await client.post(f"/workouts/{second}/finish", json={})).json()["auto_finished"]["text"]
+        assert text.startswith("Закрыл за тебя тренировку.")
+        assert "первую" not in text
+
+
+async def test_manual_finish_has_no_auto_note(fresh_db, sent):
+    user = await db.create_app_only_user(language_code="en")
+    uid = user["telegram_id"]
+    workout_id = await _workout_with_sets(uid, last_set_minutes_ago=10)
+    async with await _api_client(uid) as client:
+        first = await client.post(f"/workouts/{workout_id}/finish", json={})
+        assert first.status_code == 200, first.text
+        replay = (await client.post(f"/workouts/{workout_id}/finish", json={})).json()
+    assert replay["replayed"] is True
+    assert "auto_finished" not in replay

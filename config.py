@@ -930,6 +930,11 @@ AI_IMPORT_DAILY_LIMIT = int(os.getenv("AI_IMPORT_DAILY_LIMIT", "10"))
 # человека, который разбирает свой список после переезда из Hevy.
 AI_MERGE_SUGGEST_DAILY_LIMIT = int(os.getenv("AI_MERGE_SUGGEST_DAILY_LIMIT", "30"))
 
+# Сколько в сутки на человека нажатий «Спросить тренера, что это» с вызовом
+# модели (search_ask.py). Ответ из общего кэша квоту не тратит; двадцать —
+# с запасом на того, кто заводит программу из незнакомых названий.
+AI_SEARCH_ASK_DAILY_LIMIT = int(os.getenv("AI_SEARCH_ASK_DAILY_LIMIT", "20"))
+
 
 # Оценка цены поиска, оборванного таймаутом/отменой (ai_trainer._web_search_findings):
 # usage от оборванного sample() не приходит, а токены агентов на поиске и сам вызов

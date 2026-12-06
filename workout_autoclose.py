@@ -130,9 +130,13 @@ async def _auto_finish(row: Any) -> int:
             return 0
     await coach_notify.notify_client_workout_finished(user_id, workout_id)
     duration = await view_builder.workout_duration_seconds(await db.get_workout(workout_id))
-    await achievement_sync.evaluate_after_finish(
+    new_codes = await achievement_sync.evaluate_after_finish(
         user_id, workout_id, dt.datetime.fromisoformat(workout["started_at"]), duration
     )
+    # Значки этого момента атлет не видел — приложение покажет их на итогах при
+    # следующем открытии (повтор finish, `auto_finished`).
+    if new_codes:
+        await db.set_workout_auto_achievements(workout_id, new_codes)
     user = await db.get_user(user_id)
     lang = await _user_lang(user)
     with i18n.use_lang(lang):

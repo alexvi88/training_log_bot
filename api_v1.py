@@ -815,7 +815,7 @@ async def list_exercises(request: Request) -> JSONResponse:
             # похожие свои с `similar: true`. Приложение показывает их под
             # «Похоже, ты про:», а «Создать» — ниже (GET /exercise-templates
             # отдаёт каталожную половину тем же ходом).
-            own, _ = await db.similar_exercise_matches(user_id, query)
+            own, _ = await db.similar_matches(user_id, query)
             stats = await common.trained_exercise_stats(user_id)
             return JSONResponse([{**_exercise_json(r), **stats.get(r["id"], {}), "similar": True} for r in own])
     else:
@@ -2299,16 +2299,24 @@ async def _finish_replay_response(workout, user_id: int) -> JSONResponse:
     """
     user = await db.get_user(user_id)
     payload = await _workout_detail_json(workout, user)
+    # Закрыл сервер (workout_autoclose): атлет итогов не видел вовсе — значки
+    # того момента отдаём как новые (их записало само автозакрытие), а сверху
+    # листа — реплика тренера `auto_finished.text` без упрёка.
+    auto_codes = _auto_finish_codes(workout)
     # was_backfill=True здесь — ровно «милестоун не считать» (см. докстринг
     # _finish_rewards_json): настоящий статус до финиша уже не восстановить.
     # Слайд тоннажа повторяется тем же: «до этой тренировки» считается по id,
     # а занесение задним числом узнаётся по своей метке времени
     # (finish_tonnage.looks_backfilled).
     payload["rewards"] = await _finish_rewards_json(
-        workout, user, [], was_backfill=True, announce_rank=False,
+        workout, user, auto_codes or [], was_backfill=True, announce_rank=False,
         celebrate_periods=not finish_tonnage.looks_backfilled(workout),
     )
     payload["replayed"] = True
+    if auto_codes is not None:
+        payload["auto_finished"] = {
+            "text": _auto_finish_text(workout, user, auto_codes, payload["rewards"]["sets"]),
+        }
     # Повтор комментарий не заказывает, но генерация, заказанная первым
     # вызовом, может ещё лететь: двойной тап «Завершить» или повтор после
     # таймаута приходят ровно в эти секунды. Жёсткое False говорило
@@ -2317,6 +2325,30 @@ async def _finish_replay_response(workout, user_id: int) -> JSONResponse:
         workout["ai_comment"] is None and workout["id"] in _ai_comment_inflight
     )
     return JSONResponse(payload)
+
+
+def _auto_finish_codes(workout) -> Optional[list[str]]:
+    """Коды значков автозакрытия; `None` — тренировку закрыли руками."""
+    if workout["finished_by"] != "auto":
+        return None
+    try:
+        codes = json.loads(workout["auto_achievements"] or "[]")
+    except (TypeError, ValueError):
+        return []
+    return [code for code in codes if isinstance(code, str)]
+
+
+def _auto_finish_text(workout, user, codes: list[str], sets: int) -> str:
+    """«Закрыл за тебя твою первую тренировку. Все 3 подхода на месте. Конец
+    поставил по последнему подходу — 19:42.» «Первую» — только если эта
+    тренировка и дала «Первый шаг»; время — конец по поясу атлета."""
+    title = i18n.t("finish.auto.first_title" if "first" in codes else "finish.auto.title")
+    finished = dt.datetime.fromisoformat(workout["finished_at"])
+    if finished.tzinfo is not None:
+        finished = finished.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    local = timeutil.to_user_local(finished, user)
+    body = i18n.t("finish.auto.body", sets=sets, time=f"{local:%H:%M}")
+    return f"{title} {body}"
 
 
 async def get_ai_comment(request: Request) -> JSONResponse:

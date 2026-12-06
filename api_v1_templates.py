@@ -25,6 +25,7 @@ from typing import Any
 from starlette.requests import Request
 from starlette.routing import Route
 
+import api_v1_ai
 import api_v1_common as common
 import api_v1_media
 import db
@@ -34,6 +35,7 @@ import exercise_duplicates
 import exercise_media
 import exercise_muscles
 import i18n
+import search_ask
 import seed_data
 from api_v1_common import JSONResponse
 
@@ -137,7 +139,7 @@ async def list_exercise_templates(request: Request) -> JSONResponse:
             if not templates and not await db.search_exercises(user_id, query, limit=1):
                 # Пусто и у своих — похоже на опечатку: каталожная половина
                 # похожих с `similar: true` (своя — в GET /exercises).
-                _, similar = await db.similar_exercise_matches(user_id, query)
+                _, similar = await db.similar_matches(user_id, query)
                 payload = [{**_template_list_json(t, lang), "similar": True} for t in similar]
                 return JSONResponse(payload)
         elif group_id_param:
@@ -209,6 +211,37 @@ async def get_exercise_catalog_duplicates(request: Request) -> JSONResponse:
     return JSONResponse({"candidates": candidates})
 
 
+async def ask_about_query(request: Request) -> JSONResponse:
+    """«Спросить тренера, что это» (search_ask.py): `POST
+    /exercise-templates/ask` `{"query": "…"}` — запрос поиска, которого нет в
+    каталоге, → `{text, template, cached, available}`. `template` — шаблон
+    каталога в той же форме, что строка `GET /exercise-templates` (тап «Записать
+    сюда» — `POST /exercise-templates/{id}/add`), или null — «такого нет».
+
+    Человек сам нажал кнопку — без согласия на AI 403, как у вопроса тренеру.
+    Ответ из общего кэша не тратит квоту и не зовёт модель. Квота, деньги,
+    сбой — 200 с `available: false` и текстом «не подскажу»: кнопка гаснет,
+    похожие и «Создать своё» остаются."""
+    user_id = await common.authed_user_id(request)
+    await api_v1_ai._require_ai_consent(request, user_id)
+    body = await common.json_body(request)
+    query = body.get("query")
+    if not isinstance(query, str) or not query.strip() or len(query) > search_ask.MAX_QUERY_CHARS:
+        raise ApiError(400, "bad_request", "query is required", key="search.ask.bad_query")
+    lang = await _user_lang(user_id)
+    with i18n.use_lang(lang):
+        try:
+            answer = await search_ask.ask(user_id, query, lang)
+        except ValueError as exc:
+            raise ApiError(400, "bad_request", "query is required", key="search.ask.bad_query") from exc
+        except search_ask.Unavailable:
+            return JSONResponse(
+                {"text": i18n.t("search.ask.unavailable"), "template": None, "cached": False, "available": False},
+            )
+        payload = search_ask.answer_json(answer, lang, lambda t: _template_list_json(t, lang))
+    return JSONResponse({**payload, "available": True})
+
+
 # ---------- форк в свою копию ----------
 
 async def add_exercise_template(request: Request) -> JSONResponse:
@@ -228,6 +261,7 @@ async def add_exercise_template(request: Request) -> JSONResponse:
 
 routes = [
     Route("/exercise-templates", list_exercise_templates, methods=["GET"]),
+    Route("/exercise-templates/ask", ask_about_query, methods=["POST"]),
     Route("/exercise-templates/{template_id:int}", get_exercise_template, methods=["GET"]),
     Route("/exercise-templates/{template_id:int}/add", add_exercise_template, methods=["POST"]),
     Route("/exercises/{exercise_id:int}/alternatives", get_exercise_alternatives, methods=["GET"]),

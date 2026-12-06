@@ -862,6 +862,15 @@
     }
    }
   },
+  "AutoFinishedNote": {
+   "file": "TrainingLog/Models/ParityModels.swift",
+   "fields": {
+    "text": {
+     "type": "String",
+     "optional": false
+    }
+   }
+  },
   "BlockExercise": {
    "file": "TrainingLog/Models/Models.swift",
    "fields": {
@@ -2161,6 +2170,30 @@
     }
    }
   },
+  "ExerciseAskAnswer": {
+   "file": "TrainingLog/Models/ParityModels.swift",
+   "fields": {
+    "text": {
+     "type": "String",
+     "optional": false
+    },
+    "template": {
+     "type": "ExerciseTemplateSummary",
+     "optional": true,
+     "default": true
+    },
+    "cached": {
+     "type": "Bool",
+     "optional": true,
+     "default": true
+    },
+    "available": {
+     "type": "Bool",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
   "ExerciseDescription": {
    "file": "TrainingLog/Models/ParityModels.swift",
    "fields": {
@@ -2563,6 +2596,18 @@
     "cardioDistanceM": {
      "type": "Double",
      "optional": true,
+     "lenient": true
+    },
+    "autoFinished": {
+     "type": "AutoFinishedNote",
+     "optional": true,
+     "default": true,
+     "lenient": true
+    },
+    "replayed": {
+     "type": "Bool",
+     "optional": true,
+     "default": true,
      "lenient": true
     }
    },
@@ -6173,6 +6218,13 @@
    "nullable": false
   },
   {
+   "swift": "APIClient.askAboutExercise",
+   "method": "POST",
+   "path": "/exercise-templates/ask",
+   "root": "ExerciseAskAnswer",
+   "nullable": false
+  },
+  {
    "swift": "APIClient.exerciseTemplate",
    "method": "GET",
    "path": "/exercise-templates/{}",
@@ -6943,5 +6995,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "d0ce1cfcbf6459c6de6fd8c7cfc3f88b5d286a54"
+ "_ios_commit": "54c155a316a8d9f6a530742eceffb33ec8b03061"
 }

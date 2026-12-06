@@ -50,6 +50,7 @@ import config
 import exercise_duplicates
 import exercise_identify
 import i18n
+import search_ask
 import seo_library as guides_catalog
 import text_import
 
@@ -398,11 +399,13 @@ MODEL_TEXT = {
     "en": {"answer": "Solid work on the Barbell Bench Press — add Dumbbell Bench Press, keep adding weight.", "question": "How many days a week can you train?",
            "program": "Full body", "day": "Day 1", "program_description": "A simple full-body base.",
            "food": "Rice", "verdict": "Mostly myth.", "comment": "Strong session.",
-           "identify_title": "That's a bench press station.", "identify_tip": "Pinch your shoulder blades."},
+           "identify_title": "That's a bench press station.", "identify_tip": "Pinch your shoulder blades.",
+           "ask_difference": "narrower grip"},
     "ru": {"answer": "Жим штанги лёжа идёт хорошо — добавь жим гантелей лёжа и прибавляй вес.", "question": "Сколько дней в неделю можешь тренироваться?",
            "program": "Фуллбоди", "day": "День 1", "program_description": "Простая база на всё тело.",
            "food": "Рис", "verdict": "Скорее миф.", "comment": "Сильная тренировка.",
-           "identify_title": "Это скамья для жима.", "identify_tip": "Лопатки сведи, стопы упри в пол."},
+           "identify_title": "Это скамья для жима.", "identify_tip": "Лопатки сведи, стопы упри в пол.",
+           "ask_difference": "хват уже"},
 }
 
 # Остальные языки (es, pt, de, fr, tr) проверяются по правилу английского —
@@ -516,6 +519,14 @@ def _install_fakes(monkeypatch, tmp_path, lang: str) -> dict[str, Any]:
         }
 
     monkeypatch.setattr(exercise_identify, "_model_verdict", fake_identify_verdict)
+
+    async def fake_search_ask(user_id, query, lang, by_id):
+        # «Спросить тренера, что это»: id — из списка каталога, фраза «чем
+        # отличается» — на языке атлета; имя шаблона в текст ставит сервер.
+        key = next(k for k, t in by_id.items() if t["name"] == "Жим в тренажёре Хаммер")
+        return {"id": key, "difference": model["ask_difference"]}
+
+    monkeypatch.setattr(search_ask, "_model_answer", fake_search_ask)
 
     async def fake_coach_summary(coach_id, messages):
         captured["langs"].append(i18n.get_lang())
@@ -729,6 +740,11 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("GET", f"/exercises/{own_id}/catalog-duplicates", expect=200)
     await w.call("GET", f"/exercises/{forked_id}/catalog-duplicates", expect=200)
     await w.call("GET", "/exercises/999999/catalog-duplicates", expect=404)
+    # «Спросить тренера, что это»: ответ модели, повтор — из общего кэша,
+    # пустой запрос — 400 текстом на языке атлета.
+    await w.call("POST", "/exercise-templates/ask", json={"query": "hammer narrow 2"}, expect=200)
+    await w.call("POST", "/exercise-templates/ask", json={"query": "hammer narrow 2"}, expect=200)
+    await w.call("POST", "/exercise-templates/ask", json={"query": " "}, expect=400)
     await w.call("POST", f"/exercises/{own_id}/photo",
                  json={"image_data_url": f"data:image/png;base64,{PNG_1PX}"}, expect=201)
     await w.call("DELETE", f"/exercises/{own_id}/photo", expect=200)

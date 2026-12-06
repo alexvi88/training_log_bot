@@ -520,6 +520,14 @@ async def _state_offline_replay(fresh_db, lang: str) -> list[_Walker]:
     await w.call("GET", f"/workouts/{wid}", expect=200)
     await w.call("POST", f"/workouts/{wid}/finish", json={"started_at": started}, expect=200)
     await w.call("POST", f"/workouts/{wid}/finish", json={}, expect=200)  # повтор finish
+    # Забытую тренировку закрыл сервер (workout_autoclose): повтор finish при
+    # следующем открытии несёт `auto_finished` (AutoFinishedNote).
+    forgotten = (await w.call("POST", "/workouts/active", json={}, expect=(200, 201))).json()["id"]
+    await w.call("POST", f"/workouts/{forgotten}/sets",
+                 json={"exercise_id": own, "weight": 0, "reps": 5}, expect=(200, 201))
+    assert await fresh_db.finish_workout(forgotten, auto=True)
+    await fresh_db.set_workout_auto_achievements(forgotten, [])
+    await w.call("POST", f"/workouts/{forgotten}/finish", json={}, expect=200)
     return [w]
 
 

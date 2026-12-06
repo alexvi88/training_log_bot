@@ -26,6 +26,7 @@ import analytics
 import coach_facts
 import db
 import progression_data
+import timeutil
 
 # Сколько движений показать строками; остальные — счётчиком «ещё N».
 MAX_LIFTS = 6
@@ -42,6 +43,9 @@ async def _next_target(exercise_id: int, data: coach_facts.CoachData) -> Optiona
     if not rows:
         return None
     last_workout_id = rows[-1]["workout_id"]
+    layoff = progression_data.layoff_days(
+        rows[-1]["started_at"], timeutil.user_today(data.user), timeutil.offset_hours(data.user)
+    )
     last_session = [
         (r["weight"], r["reps"], r["rpe"]) for r in rows if r["workout_id"] == last_workout_id
     ]
@@ -53,6 +57,7 @@ async def _next_target(exercise_id: int, data: coach_facts.CoachData) -> Optiona
         inferred_step=analytics.infer_weight_step(r["weight"] for r in rows),
         kind=await db.exercise_progression_kind(exercise_id),
         rep_range=data.rep_range,
+        layoff_days=layoff,
     )
     # Секунды у планки — не «вес×повторы»; такой цели в таблице не место.
     if suggestion is None or suggestion["is_timed"]:
