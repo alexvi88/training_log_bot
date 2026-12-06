@@ -147,7 +147,7 @@ async def test_api_with_history_is_as_before(fresh_db, client_factory):
     client = await _client(fresh_db, client_factory)
     ex_id, workout_id = await _setup()
     past = await db.create_finished_workout(
-        111, started_at="2026-02-01T10:00:00", finished_at="2026-02-01T11:00:00"
+        111, started_at="2026-02-25T10:00:00", finished_at="2026-02-25T11:00:00"
     )
     block = await db.create_block(past, "single")
     await db.add_block_exercise(block, ex_id, 0)

@@ -564,6 +564,7 @@ def _logging_hint(
     reps_row_hint: str = "",
     rep_range: tuple[int, int] | None = None,
     reps_only: bool = False,
+    layoff_days: int | None = None,
 ) -> str:
     # reps_only — упражнение своим весом без доп. веса (seed_data.is_reps_only):
     # вес не вводится вовсе, и подсказки про «вес и повторы» здесь врут.
@@ -675,6 +676,7 @@ def _logging_hint(
                 kind=progression_kind,
                 is_deload=is_deload,
                 rep_range=rep_range,
+                layoff_days=layoff_days,
             )
             if nudge is not None:
                 lines.append(nudge["text"])
@@ -876,6 +878,15 @@ async def _render_logging_screen(bot, state: FSMContext, user):
         # его верху, а не к общему 5–12.
         rep_range=analytics.user_rep_range(user),
         reps_only=active_reps_only,
+        # Давно не делал это упражнение (analytics.LAYOFF_DAYS) — цель полегче.
+        layoff_days=(
+            progression_data.layoff_days(
+                await db.last_exercise_session_started_at(active),
+                offset_hours=timeutil.offset_hours(user),
+                workout_started_at=(await db.get_workout(data["workout_id"]))["started_at"],
+            )
+            if last_session and active is not None else None
+        ),
     )
     kb = keyboards.logging_keyboard(
         open_items, active, has_sets,

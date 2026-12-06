@@ -1276,6 +1276,7 @@
   "progression.backoff": "🎯 Série allégée : {goal} — {pct} % de ta série lourde",
   "progression.backoff_done": "✅ Séries allégées faites : {goal}",
   "progression.deload": "🪫 Semaine de décharge : {goal} — fais ~{sets} % de tes séries à ~{pct} % du poids",
+  "progression.layoff": "🎯 Objectif : {goal} — ça fait un moment, alors plus léger",
   "push.cta.default": "▶ Lancer une séance",
   "push.cta.newbie_nudge": "▶ Noter la première séance",
   "push.cta.rank_near": "▶ Décrocher le rang",

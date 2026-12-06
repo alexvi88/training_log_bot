@@ -8887,6 +8887,21 @@ async def delete_set(set_id: int) -> None:
         await db.commit()
 
 
+async def last_exercise_session_started_at(exercise_id: int) -> Optional[str]:
+    """`started_at` последней законченной тренировки с подходами этого
+    упражнения — та же сессия, что «Прошлый раз» (list_sets_for_exercise).
+    По нему цель узнаёт долгую паузу (progression_data.layoff_days)."""
+    cur = await conn().execute(
+        "SELECT MAX(w.started_at) FROM sets s "
+        "JOIN workout_blocks b ON b.id = s.block_id "
+        "JOIN workouts w ON w.id = b.workout_id "
+        "WHERE s.exercise_id = ? AND w.status = 'finished'",
+        (exercise_id,),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 async def list_sets_for_exercise(exercise_id: int, exclude_workout_id: Optional[int] = None) -> list[aiosqlite.Row]:
     """All sets for an exercise across finished workouts, oldest first."""
     sql = (

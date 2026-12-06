@@ -1276,6 +1276,7 @@
   "progression.backoff": "🎯 Back-off: {goal} — {pct}% de tu serie top",
   "progression.backoff_done": "✅ Back-off hechas: {goal}",
   "progression.deload": "🪫 Semana de descarga: {goal} — haz ~{sets}% de tus series con ~{pct}% del peso",
+  "progression.layoff": "🎯 Meta: {goal} — hace tiempo que no lo haces, así que más ligero",
   "push.cta.default": "▶ Empezar entrenamiento",
   "push.cta.newbie_nudge": "▶ Anotar el primer entrenamiento",
   "push.cta.rank_near": "▶ Conseguir el rango",

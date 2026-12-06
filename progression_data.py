@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from typing import Any, Optional
 
@@ -21,6 +22,7 @@ import analytics
 import db
 import formatting
 import i18n
+import timeutil
 
 
 def hint(
@@ -35,8 +37,14 @@ def hint(
     kind: str = "weight",
     is_deload: bool = False,
     rep_range: Optional[tuple[int, int]] = None,
+    layoff_days: Optional[int] = None,
 ) -> Optional[dict[str, Any]]:
     """Что предложить в следующем подходе, готовой строкой и числами.
+
+    `layoff_days` — сколько дней прошло с прошлой сессии этого упражнения
+    (`layoff_days()`). С analytics.LAYOFF_DAYS и больше цель та же, что в
+    неделю разгрузки (без прибавки, ~90 % веса, те же повторы), а строка
+    говорит «давно не делал, так что полегче». Разгрузка программы главнее.
 
     `is_deload` — тренировка идёт в неделю разгрузки своей программы
     (db.deload_week_for_workout): цель без прибавки, на ~90 % веса, и строка
@@ -74,7 +82,10 @@ def hint(
     )
     if suggestion is None:
         return None
-    if is_deload:
+    is_layoff = (
+        not is_deload and layoff_days is not None and layoff_days >= analytics.LAYOFF_DAYS
+    )
+    if is_deload or is_layoff:
         suggestion = analytics.deload_suggestion(suggestion, unit=unit, inferred_step=inferred_step)
     meeting = [
         (weight, reps) for weight, reps in (today_sets or [])
@@ -88,16 +99,51 @@ def hint(
         if suggestion.role == "backoff" else bool(meeting)
     )
     return {
-        "text": formatting.format_progression_hint(suggestion, achieved, deload=is_deload),
+        "text": formatting.format_progression_hint(
+            suggestion, achieved, deload=is_deload, layoff=is_layoff
+        ),
         "achieved": achieved,
         "role": suggestion.role,
         "is_deload": bool(is_deload),
+        # Цель облегчена после долгой паузы в упражнении (analytics.LAYOFF_DAYS).
+        "is_layoff": is_layoff,
         "target_weight": round(suggestion.target_weight, 2),
         "target_reps": suggestion.target_reps,
         "is_bodyweight": suggestion.is_bodyweight,
         # Планка и прочее на время: target_reps тогда — секунды, а не повторы.
         "is_timed": suggestion.is_timed,
     }
+
+
+def _local_day(started_at: Optional[str], offset_hours: int) -> Optional[dt.date]:
+    if not started_at:
+        return None
+    try:
+        started = dt.datetime.fromisoformat(started_at)
+    except (TypeError, ValueError):
+        return None
+    if started.tzinfo is not None:
+        started = started.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    return (started + dt.timedelta(hours=offset_hours)).date()
+
+
+def layoff_days(
+    last_started_at: Optional[str], today: Optional[dt.date] = None, offset_hours: int = 0,
+    *, workout_started_at: Optional[str] = None,
+) -> Optional[int]:
+    """Сколько календарных дней атлета прошло с прошлой сессии упражнения.
+
+    `last_started_at` — `workouts.started_at` (UTC) прошлой законченной
+    тренировки с этим упражнением; `offset_hours` — пояс атлета. «Сегодня» —
+    день идущей тренировки (`workout_started_at`), если она есть: пауза — это
+    между двумя тренировками, а не до часов сервера; иначе `today` (цель на
+    следующую тренировку, `timeutil.user_today`). `None` — сессии нет или
+    дату не разобрать: тогда и паузы нет."""
+    last_day = _local_day(last_started_at, offset_hours)
+    current = _local_day(workout_started_at, offset_hours) if workout_started_at else today
+    if last_day is None or current is None:
+        return None
+    return max((current - last_day).days, 0)
 
 
 _SCHEME_REPS = re.compile(r"\d+\s*[x\u00d7\u0445]\s*(\d+)(?:\s*[-–]\s*(\d+))?")
@@ -212,10 +258,13 @@ async def hint_for_workout(
                 rep_range=analytics.user_rep_range(user),
                 keep_plan=True,
             )
-    last_session = [
-        (r["weight"], r["reps"], r["rpe"]) for r in rows if r["workout_id"] == last_workout_id
-    ]
+    last_rows = [r for r in rows if r["workout_id"] == last_workout_id]
+    last_session = [(r["weight"], r["reps"], r["rpe"]) for r in last_rows]
     step = analytics.infer_weight_step(r["weight"] for r in rows)
+    layoff = layoff_days(
+        last_rows[0]["started_at"], offset_hours=timeutil.offset_hours(user),
+        workout_started_at=workout["started_at"],
+    )
 
     today = await db.list_sets_for_workout_exercise(workout_id, exercise_id)
     today_sets = [(r["weight"], r["reps"]) for r in today]
@@ -236,4 +285,5 @@ async def hint_for_workout(
             kind=kind,
             is_deload=is_deload,
             rep_range=analytics.user_rep_range(user),
+            layoff_days=layoff,
         )

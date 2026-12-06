@@ -1276,6 +1276,7 @@
   "progression.backoff": "🎯 Backoff: {goal} — top set’inin %{pct}’i",
   "progression.backoff_done": "✅ Backoff’lar tamam: {goal}",
   "progression.deload": "🪫 Deload haftası: {goal} — setlerinin ~%{sets}’ini ağırlığın ~%{pct}’i ile yap",
+  "progression.layoff": "🎯 Hedef: {goal} — uzun süredir yapmadın, o yüzden biraz hafif",
   "push.cta.default": "▶ Antrenmana başla",
   "push.cta.newbie_nudge": "▶ İlk antrenmanı kaydet",
   "push.cta.rank_near": "▶ Rütbeyi al",

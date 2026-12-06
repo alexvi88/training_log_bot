@@ -1276,6 +1276,7 @@
   "progression.backoff": "🎯 Бэкофф: {goal} — {pct}% от топа",
   "progression.backoff_done": "✅ Бэкоффы сделаны: {goal}",
   "progression.deload": "🪫 Неделя разгрузки: {goal} — сделай ~{sets}% подходов на ~{pct}% веса",
+  "progression.layoff": "🎯 Цель: {goal} — давно не делал, так что полегче",
   "push.cta.default": "▶ Начать тренировку",
   "push.cta.newbie_nudge": "▶ Первая тренировка",
   "push.cta.rank_near": "▶ Добить до звания",

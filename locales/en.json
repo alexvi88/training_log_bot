@@ -1276,6 +1276,7 @@
   "progression.backoff": "🎯 Backoff: {goal} — {pct}% of your top set",
   "progression.backoff_done": "✅ Backoffs done: {goal}",
   "progression.deload": "🪫 Deload week: {goal} — do ~{sets}% of your sets at ~{pct}% weight",
+  "progression.layoff": "🎯 Goal: {goal} — it's been a while, so go lighter",
   "push.cta.default": "▶ Start a workout",
   "push.cta.newbie_nudge": "▶ Log the first workout",
   "push.cta.rank_near": "▶ Push for the rank",
