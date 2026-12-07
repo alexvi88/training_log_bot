@@ -982,7 +982,10 @@ def deload_suggestion(
         )
     return ProgressionSuggestion(
         "deload",
-        round_to_plate(suggestion.from_weight * DELOAD_WEIGHT_PCT / 100, unit, inferred_step),
+        # Ровный шаг 2.5 кг / 5 lb, не шаг «из истории»: у тренажёра со
+        # стеком 141 → 127.2 выглядело случайным числом (владелец: «шаг 2.5
+        # для всех упражнений» — то же правило, что у кнопок ± в приложении).
+        round_to_plate(suggestion.from_weight * DELOAD_WEIGHT_PCT / 100, unit),
         suggestion.from_reps or suggestion.target_reps,
         from_weight=suggestion.from_weight, from_reps=suggestion.from_reps,
         from_rule=suggestion.from_rule, role=suggestion.role,

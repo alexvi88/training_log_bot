@@ -140,3 +140,19 @@ async def test_api_regular_goal_within_the_window(fresh_db, client_factory):
     hint = await _hint(client, workout_id, ex_id)
     assert hint["is_layoff"] is False and hint["target_reps"] == 9
     assert "while" not in hint["text"]
+
+
+def test_layoff_target_lands_on_a_plate_step_even_on_an_odd_stack():
+    """Тренажёр со стеком 141: история даёт «шаг» вроде 1.2, и 90% выходило
+    127.2 — случайное число на экране (владелец). Облегчённая цель — ровным
+    шагом 2.5 кг."""
+    last = [(141.0, 10, None), (141.0, 9, None)]
+    hint = progression_data.hint(
+        last, [], unit="kg", formula="epley", layoff_days=analytics.LAYOFF_DAYS, inferred_step=1.2,
+    )
+    assert hint["is_layoff"] is True
+    assert hint["target_weight"] == 127.5
+    assert analytics.deload_suggestion(
+        analytics.ProgressionSuggestion("progress", 141.0, 10, from_weight=141.0, from_reps=10),
+        unit="lb", inferred_step=1.2,
+    ).target_weight == 125.0
