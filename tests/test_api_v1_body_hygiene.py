@@ -91,7 +91,7 @@ async def test_create_exercise_rejects_too_long_name(fresh_db, client_factory):
 async def test_rename_exercise_rejects_too_long_name(fresh_db, client_factory):
     client = await _client(fresh_db, client_factory)
     eid = (await client.post("/exercises", json={"name": "Жим"})).json()["id"]
-    resp = await client.patch(f"/exercises/{eid}", json={"name": "y" * 61})
+    resp = await client.patch(f"/exercises/{eid}", json={"name": "y" * (config.MAX_EXERCISE_NAME_LENGTH + 1)})
     assert resp.status_code == 400, resp.text
     assert resp.json()["error"] == "name_too_long"
 

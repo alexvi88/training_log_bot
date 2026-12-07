@@ -332,7 +332,7 @@ def _suspicious_name_reason(name: str) -> str | None:
     phrase for the "are you sure?" prompt explaining why it doesn't — either a
     stray message (too long) or something with no letters at all ("50 12", a
     logged set typed while the bot was waiting for a name instead)."""
-    if len(name) > config.MAX_EXERCISE_NAME_LENGTH:
+    if len(name) > config.SUSPICIOUS_EXERCISE_NAME_LENGTH:
         return i18n.t("exercises.name_reason.too_long", n=len(name))
     if not any(ch.isalpha() for ch in name):
         return i18n.t("exercises.name_reason.no_letters")

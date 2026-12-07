@@ -84,28 +84,22 @@ def test_max_weight_is_checked_in_kg_equivalent():
         _build_workout_groups(lb_rows, MAPPING, weight_factor=kg_factor, account_unit="lb")
 
 
-# ---------- имя упражнения: тот же потолок, что в /v1 ----------
+# ---------- имя упражнения: импорт длину не проверяет ----------
 
 
-def test_too_long_exercise_name_is_a_line_error():
-    ok = "Ж" * config.MAX_EXERCISE_NAME_LENGTH
-    _build_workout_groups([["2025-01-02", ok, "100", "5"]], MAPPING)
+def test_long_exercise_name_is_imported_as_is():
+    """Имя длиннее прежних 60 символов (и даже технического потолка /v1)
+    ложится как в файле: импорт его не режет и строку не отбрасывает
+    (решение владельца — у Lyfta стандартные имена бывают длиннее 60)."""
+    long_name = "Ж" * (config.MAX_EXERCISE_NAME_LENGTH + 5)
     rows = [
         ["2025-01-02", "Жим лёжа", "100", "5"],
-        ["2025-01-02", ok + "ж", "100", "5"],
+        ["2025-01-02", long_name, "100", "5"],
     ]
-    # Одна битая строка больше не валит файл: она пропускается с номером и
-    # причиной (bad_line), остальное грузится.
     stats: dict = {}
     workouts = _build_workout_groups(rows, MAPPING, stats=stats)
-    assert [e["name"] for e in workouts[0]["entries"]] == ["Жим лёжа"]
-    (message,) = stats["skipped"]["bad_line"]["examples"]
-    assert "3" in message
-    assert str(config.MAX_EXERCISE_NAME_LENGTH) in message
-    # Файл, где не разобралось ничего, по-прежнему отклоняется первой ошибкой.
-    with pytest.raises(ParseError) as err:
-        _build_workout_groups(rows[1:], MAPPING)
-    assert str(config.MAX_EXERCISE_NAME_LENGTH) in err.value.message
+    assert [e["name"] for e in workouts[0]["entries"]] == ["Жим лёжа", long_name]
+    assert "bad_line" not in stats.get("skipped", {})
 
 
 # ---------- бот ----------
@@ -166,14 +160,17 @@ async def test_bot_import_lbs_file_lands_in_account_unit(fresh_db, monkeypatch, 
     assert await _weights(uid) == [stored]
 
 
-async def test_bot_import_rejects_too_long_exercise_name(fresh_db, monkeypatch):
+# Стандартное имя Lyfta длиннее прежнего потолка в 60 символов.
+LONG_NAME = "Cable Standing Reverse Grip One Arm Overhead Tricep Extension"
+
+
+async def test_bot_import_accepts_long_exercise_name(fresh_db, monkeypatch):
     uid = 334
     await fresh_db.get_or_create_user(uid, "t")
-    name = "Жим" + "ж" * 5000
-    msg, state = await _bot_upload(uid, f"date,exercise,weight,reps\n2026-03-01,{name},80,5\n", monkeypatch)
-    assert await state.get_state() == ImportFlow.awaiting_file
-    cur = await db.conn().execute("SELECT COUNT(*) FROM exercises WHERE user_id = ?", (uid,))
-    assert (await cur.fetchone())[0] == 0
+    msg, state = await _bot_upload(uid, f"date,exercise,weight,reps\n2026-03-01,{LONG_NAME},80,5\n", monkeypatch)
+    assert await state.get_state() != ImportFlow.awaiting_file
+    data = await state.get_data()
+    assert [e["name"] for w in data["imp_workouts"] for e in w["entries"]] == [LONG_NAME]
 
 
 # ---------- REST ----------
@@ -216,18 +213,17 @@ async def test_rest_lb_account_heavy_lbs_pass_the_kg_ceiling(fresh_db):
     assert r.status_code == 200, r.text
 
 
-async def test_rest_import_rejects_too_long_exercise_name(fresh_db):
+async def test_rest_import_accepts_long_exercise_name(fresh_db):
     uid = 446
     c = await _rest_client(fresh_db, uid, "kg")
-    name = "Жим" + "ж" * 5000
-    csv = f"date,exercise,weight,reps\n2026-03-01,{name},80,5\n"
-    for path in ("/import/csv/preview", "/import/csv"):
-        r = await c.post(path, json={"csv": csv})
-        assert r.status_code == 400, r.text
-        assert r.json()["error"] == "invalid_csv"
-        assert r.json()["message"]
-    cur = await db.conn().execute("SELECT COUNT(*) FROM exercises WHERE user_id = ?", (uid,))
-    assert (await cur.fetchone())[0] == 0
+    csv = f"date,exercise,weight,reps\n2026-03-01,{LONG_NAME},80,5\n"
+    r = await c.post("/import/csv/preview", json={"csv": csv})
+    assert r.status_code == 200, r.text
+    assert r.json()["skipped"] == []
+    r = await c.post("/import/csv", json={"csv": csv})
+    assert r.status_code == 200, r.text
+    ex = await db.find_exercise_by_name(uid, LONG_NAME)
+    assert ex is not None and ex["display_name"] == LONG_NAME
 
 
 async def test_rest_muscle_group_name_length(fresh_db):

@@ -157,11 +157,21 @@ WORKOUT_AUTO_FINISH_IDLE_HOURS = int(os.getenv("WORKOUT_AUTO_FINISH_IDLE_HOURS",
 # once paging/new-exercise/back are added.
 RECENT_EXERCISES_LIMIT = 8
 
-# A name longer than this triggers a "are you sure?" confirmation instead of
-# creating/renaming outright — guards against a stray message (typed while the
-# bot happened to be waiting for an exercise name) silently becoming an exercise.
-# No real exercise name comes close to this, but it might genuinely be intended.
-MAX_EXERCISE_NAME_LENGTH = 60
+# Технический потолок имени упражнения (и группы мышц) — /v1, копия, визитка,
+# инструменты тренера. Был 60, но настоящие имена чужих трекеров длиннее: у
+# Lyfta «Cable Standing Reverse Grip One Arm Overhead Tricep Extension» — 61, и
+# импорт отбрасывал такие строки, а заведённое импортом упражнение потом нельзя
+# было ни скопировать, ни сохранить в приложении под тем же именем. Импорт имён
+# не режет и не отбрасывает вовсе (решение владельца) — этот потолок он не
+# проверяет; поэтому он с запасом, чтобы ни одно импортированное имя в него не
+# упиралось в других путях.
+MAX_EXERCISE_NAME_LENGTH = 200
+
+# A typed name longer than this triggers an "are you sure?" confirmation in the
+# bot instead of creating/renaming outright — guards against a stray message
+# (typed while the bot happened to be waiting for an exercise name) silently
+# becoming an exercise. Not a cap: confirming creates the name as typed.
+SUSPICIOUS_EXERCISE_NAME_LENGTH = 60
 
 # Заметка к тренировке/упражнению в боте — одно сообщение Telegram, а оно не
 # длиннее 4096 символов. У REST такого естественного потолка нет, поэтому он
