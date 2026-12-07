@@ -732,13 +732,14 @@ def _row_distance_m(row: list[str], mapping: dict[str, int], account_unit: str =
 
 
 def _cardio_row(
-    row: list[str], mapping: dict[str, int], account_unit: str = "kg"
+    row: list[str], mapping: dict[str, int], account_unit: str = "kg", source: Optional[str] = None,
 ) -> Optional[tuple[int, Optional[float]]]:
     """(секунды, метры или None), если строка — кардио-подход: без повторов,
-    со временем и либо с дистанцией, либо с именем кардио-шаблона каталога
-    («Jump Rope» — только время). Секунды без дистанции у прочих (планка) —
-    не кардио: это duration_only, как и раньше. Время больше суток — не
-    кардио (битая ячейка)."""
+    со временем и либо с дистанцией, либо кардио по имени — шаблон каталога
+    («Jump Rope», у файла Lyfta «Run on Treadmill») или слово из
+    seed_data.CARDIO_NAME_RE без веса («Walking on Treadmill»). Секунды без дистанции у
+    прочих (планка, растяжка) — не кардио: это duration_only, как и раньше.
+    Время больше суток — не кардио (битая ячейка)."""
     if _number_or_zero(_cell(row, mapping, "reps")) > 0:
         return None
     own_cardio = _seconds_or_zero(_cell(row, mapping, "cardio_sec")) > 0
@@ -751,10 +752,13 @@ def _cardio_row(
         if own_cardio:
             # Наш архив и заметки: время без дистанции — тоже кардио.
             return seconds, None
-        identity = seed_data.import_catalog_identity(_cell(row, mapping, "exercise"))
-        if identity not in seed_data.CARDIO_TEMPLATES:
-            return None
-        return seconds, None
+        name = _cell(row, mapping, "exercise")
+        identity = seed_data.import_catalog_identity(name, source)
+        if identity in seed_data.CARDIO_TEMPLATES:
+            return seconds, None
+        if seed_data.is_cardio_name(name) and _number_or_zero(_cell(row, mapping, "weight")) <= 0:
+            return seconds, None
+        return None
     if distance > parser.CARDIO_MAX_METERS:
         return seconds, None
     return seconds, round(distance, 1)
@@ -1032,7 +1036,9 @@ def _build_workout_groups(
     for line_no, row in enumerate(rows, start=first_line):
         if not row or all(not c.strip() for c in row):
             continue
-        cardio = None if _is_warmup(row, mapping) else _cardio_row(row, mapping, account_unit)
+        cardio = None if _is_warmup(row, mapping) else _cardio_row(
+            row, mapping, account_unit, stats.get("source"),
+        )
         if cardio is not None:
             try:
                 date_val, name = _parse_cardio_row(row, mapping, line_no, today, month_first)
@@ -1129,11 +1135,6 @@ def _parse_cardio_row(
         ) from None
     if not name:
         raise ParseError(i18n.t("import.err_line", n=line_no, message=i18n.t("import.err_empty_name")))
-    if len(name) > config.MAX_EXERCISE_NAME_LENGTH:
-        raise ParseError(i18n.t(
-            "import.err_line", n=line_no,
-            message=i18n.t("import.err_name_too_long", max=config.MAX_EXERCISE_NAME_LENGTH),
-        ))
     return date_val, name
 
 
@@ -1189,12 +1190,10 @@ def _parse_set_row(
 
     if not name:
         raise fail(i18n.t("import.err_empty_name"))
-    # Тот же порог, что у имени упражнения в /v1 (api_v1._exercise_name):
-    # импорт заводит недостающие упражнения под именем из файла, и без
-    # проверки съехавшая колонка (заметки вместо названия) давала
-    # упражнение в 5000 символов, разваливающее каждую карточку и список.
-    if len(name) > config.MAX_EXERCISE_NAME_LENGTH:
-        raise fail(i18n.t("import.err_name_too_long", max=config.MAX_EXERCISE_NAME_LENGTH))
+    # Длину имени импорт не проверяет и имя не режет (решение владельца):
+    # у Lyfta стандартные имена бывают длиннее 60 символов («Cable Standing
+    # Reverse Grip One Arm Overhead Tricep Extension»), и отказ строке терял
+    # честные подходы. Имя ложится как в файле.
     if reps <= 0:
         raise fail(i18n.t("import.err_reps_nonpositive"))
     # Same ceilings the typed-set parser enforces, and for the same reason:
@@ -2137,6 +2136,9 @@ async def _finish_mapping(event, state: FSMContext) -> None:
     # и предупреждениями от разбора текста, их и продолжаем.
     stats: dict = copy.deepcopy(data.get("imp_stats_seed") or {})
     headers = data.get("imp_headers") or []
+    # Источник — до разбора: словарь Lyfta узнаёт кардио «только время»
+    # («Run on Treadmill») уже в _cardio_row.
+    stats.setdefault("source", _file_source(headers, data.get("imp_has_header", True)))
     try:
         workouts = _build_workout_groups(
             data["imp_rows"], data["imp_mapping"],
@@ -2157,7 +2159,6 @@ async def _finish_mapping(event, state: FSMContext) -> None:
         # кнопкой «✅ Загрузить», которая рапортовала «Импортировано 0 тренировок».
         await _back_to_file(i18n.t("import.no_sets_found"))
         return
-    stats.setdefault("source", _file_source(headers, data.get("imp_has_header", True)))
 
     user_id = event.from_user.id
     all_names = [entry["name"] for w in workouts for entry in w["entries"]]

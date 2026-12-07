@@ -978,7 +978,6 @@
   "import.err_empty_name": "nom d’exercice vide",
   "import.err_generic_parse": "je n’ai pas pu lire le poids ou les reps",
   "import.err_line": "Ligne {n} : {message}",
-  "import.err_name_too_long": "le nom d’exercice dépasse {max} caractères — raccourcis-le dans le fichier",
   "import.err_negative_weight": "poids négatif ({weight})",
   "import.err_not_integer": "{label} : « {text} » n’est pas un nombre entier",
   "import.err_reps_nonpositive": "reps à 0 ou moins",

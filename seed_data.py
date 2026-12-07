@@ -252,6 +252,27 @@ CARDIO_TEMPLATE_SLUGS: dict[str, str] = {
 }
 CARDIO_TEMPLATES: frozenset[str] = frozenset(CARDIO_TEMPLATE_SLUGS)
 
+# Кардио по имени — для строки импорта «только время» (у Lyfta «Walking on Treadmill»
+# и «Run on Treadmill» приходят без дистанции, с одним Time). Слова целиком:
+# «Barbell Row», «Upright Row», «Cable Row» — силовые, кардио только «Rowing»,
+# «Row Machine», «Row Ergometer». Русские — основы («бег», «ходьб»…) с начала
+# слова. Одно место на весь список (handlers.csv_import._cardio_row).
+CARDIO_NAME_RE = re.compile(
+    r"\b(?:run|running|jog|jogging|walk|walking|treadmill|bike|biking|cycling|cycle|"
+    r"elliptical|rowing|row\s+(?:machine|ergometer)|ergometer|jump\s*rope|skipping|"
+    r"stairs?|stair\s*climber|stairmaster|stepper|swim|swimming|hike|hiking)\b"
+    r"|\b(?:бег|ходьб|велосипед|велотренаж|эллипс|гребл|скакалк)",
+    re.IGNORECASE,
+)
+# Силовые и статика, в чьих именах есть кардио-слово: «Farmer's Walk» (с весом
+# на время), «Walking Lunge», «Plank Walk» — не кардио.
+_NOT_CARDIO_NAME_RE = re.compile(r"\b(?:lunges?|farmer'?s?|carry|plank|crunch|выпад)", re.IGNORECASE)
+
+
+def is_cardio_name(name: str) -> bool:
+    """Похоже ли имя на кардио (CARDIO_NAME_RE) — для строк «только время»."""
+    return bool(CARDIO_NAME_RE.search(name or "")) and not _NOT_CARDIO_NAME_RE.search(name or "")
+
 
 def template_name_slug(canonical_name: str) -> Optional[str]:
     """Слаг имени шаблона в каталогах локалей: кадровый
@@ -606,6 +627,10 @@ LYFTA_CATALOG_ALIASES = {
     "Front Plank": "Планка",
     "Wheel Rollerout": "Колесо для пресса",
     "Lever Seated Crunch": "Пресс в тренажёре",
+    # Кардио. «Walking on Treadmill» сюда не идёт: шаблон «Ходьба в гору на
+    # дорожке» — это наклон, а у Lyfta просто ходьба; остаётся своим
+    # кардио-упражнением (seed_data.CARDIO_NAME_RE).
+    "Run on Treadmill": "Бег на дорожке",
 }
 
 
