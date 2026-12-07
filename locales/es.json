@@ -1618,7 +1618,7 @@
   "btn.delete_export_first": "📦 Exportar primero",
   "settings.delete.export_caption": "Aquí tienes el archivo — todo lo que anotaste. Guárdalo y luego decide abajo si borras.",
   "export.readme.intro": "Este es todo tu diario — todo lo que anotaste tú. Cada archivo es una tabla CSV: se abre en Excel, Numbers o Google Sheets.\nLas horas están en la zona horaria de tus ajustes, los pesos en {unit}.",
-  "export.readme.workouts": "workouts.csv — entrenamientos, una fila por serie. Las notas del entrenamiento y del ejercicio están en las columnas workout_note y exercise_note. Un entrenamiento que sigue en curso lleva status = active.",
+  "export.readme.workouts": "workouts.csv — entrenamientos, una fila por serie. Las notas del entrenamiento y del ejercicio están en las columnas workout_note y exercise_note. Un entrenamiento que sigue en curso lleva status = active. En el cardio, peso y reps van en 0, el tiempo en duration_sec (segundos) y la distancia en distance_m (metros).",
   "export.readme.bodyweight": "bodyweight.csv — peso corporal: fecha y peso.",
   "export.readme.programs": "programs.csv — programas, una fila por ejercicio de cada día: programa, día, ejercicio, objetivo y esquema de progresión.",
   "export.readme.exercises": "exercises.csv — tus ejercicios: grupo muscular, notas, descripción y los otros nombres con los que los conozco (alias).",
@@ -6330,5 +6330,12 @@
   "api.error.cardio_duration_required": "El cardio lo anoto por tiempo. Pon los minutos, por ejemplo 25.",
   "api.error.duration_not_for_strength": "Este ejercicio lo anoto con peso y repeticiones, no con tiempo. Hazlo cardio o elige otro.",
   "api.error.bad_distance": "No entendí la distancia: revisa el número.",
-  "cardio.metric_label": "Tiempo, min"
+  "cardio.metric_label": "Tiempo, min",
+  "btn.edit_cardio_set": "✏️ Editar tiempo y distancia",
+  "workout.edit_cardio_set_prompt": "Valor actual: {set}\nEnvía el tiempo, por ejemplo 25, o distancia y tiempo: 5 km 28 min:",
+  "workout.add_cardio_set_prompt": "Nueva serie de “{name}” — envía el tiempo, por ejemplo 25, o distancia y tiempo: 5 km 28 min:",
+  "workout.edit_sets_hint_cardio": "Toca una serie para cambiarla o borrarla.\n<i>O envía una nueva: \"25\" o \"5 km 28 min\".</i>",
+  "workout.edit_no_sets_hint_cardio": "<i>Aún no hay series. Envía el tiempo, por ejemplo \"25\" o \"5 km 28 min\".</i>",
+  "workout.voice_cardio_failed": "No logré sacar el tiempo del mensaje de voz{heard}. Prueba decir algo como \"25 minutos\" o \"5 kilómetros, 28 minutos\".",
+  "cardio.record_duration": "🏃 Récord: lo más largo hasta ahora — {value} · {exercise}"
 }

@@ -1618,7 +1618,7 @@
   "btn.delete_export_first": "📦 Erst exportieren",
   "settings.delete.export_caption": "Hier ist das Archiv — alles, was du eingetragen hast. Speicher es, dann entscheide unten übers Löschen.",
   "export.readme.intro": "Das ist dein ganzes Tagebuch — alles, was du selbst eingetragen hast. Jede Datei ist eine CSV-Tabelle: Sie öffnet sich in Excel, Numbers oder Google Sheets.\nZeiten sind in der Zeitzone aus deinen Einstellungen, Gewichte in {unit}.",
-  "export.readme.workouts": "workouts.csv — Trainings, eine Zeile pro Satz. Notizen zu Training und Übung stehen in den Spalten workout_note und exercise_note. Ein Training, das noch läuft, hat status = active.",
+  "export.readme.workouts": "workouts.csv — Trainings, eine Zeile pro Satz. Notizen zu Training und Übung stehen in den Spalten workout_note und exercise_note. Ein Training, das noch läuft, hat status = active. Bei Cardio sind Gewicht und Wdh. 0, die Zeit steht in duration_sec (Sekunden), die Strecke in distance_m (Meter).",
   "export.readme.bodyweight": "bodyweight.csv — Körpergewicht: Datum und Gewicht.",
   "export.readme.programs": "programs.csv — Pläne, eine Zeile pro Übung an einem Tag: Plan, Tag, Übung, Ziel und Progressionsschema.",
   "export.readme.exercises": "exercises.csv — deine Übungen: Muskelgruppe, Notizen, Beschreibung und die anderen Namen, unter denen ich sie kenne (Aliase).",
@@ -6330,5 +6330,12 @@
   "api.error.cardio_duration_required": "Cardio trage ich nach Zeit ein. Gib die Minuten an, z. B. 25.",
   "api.error.duration_not_for_strength": "Diese Übung trage ich mit Gewicht und Wiederholungen ein, nicht mit Zeit. Mach sie zu Cardio oder wähl eine andere.",
   "api.error.bad_distance": "Strecke nicht verstanden — prüf die Zahl.",
-  "cardio.metric_label": "Zeit, Min."
+  "cardio.metric_label": "Zeit, Min.",
+  "btn.edit_cardio_set": "✏️ Zeit und Strecke ändern",
+  "workout.edit_cardio_set_prompt": "Aktueller Wert: {set}\nSchick die Zeit, z. B. 25, oder Strecke und Zeit: 5 km 28 Min.:",
+  "workout.add_cardio_set_prompt": "Neuer Satz für „{name}“ — schick die Zeit, z. B. 25, oder Strecke und Zeit: 5 km 28 Min.:",
+  "workout.edit_sets_hint_cardio": "Tipp auf einen Satz, um ihn zu ändern oder zu löschen.\n<i>Oder schick einen neuen: \"25\" oder \"5 km 28 Min.\".</i>",
+  "workout.edit_no_sets_hint_cardio": "<i>Noch keine Sätze. Schick die Zeit, z. B. \"25\" oder \"5 km 28 Min.\".</i>",
+  "workout.voice_cardio_failed": "Aus der Sprachnachricht{heard} hab ich die Zeit nicht rausgehört. Sag sowas wie \"25 Minuten\" oder \"5 Kilometer, 28 Minuten\".",
+  "cardio.record_duration": "🏃 Rekord: so lange wie noch nie — {value} · {exercise}"
 }

@@ -37,6 +37,7 @@ from starlette.requests import Request
 from starlette.routing import Route
 
 import analytics
+import cardio_records
 import db
 import formatting
 import i18n
@@ -253,6 +254,8 @@ async def series_payload(
             values, series.is_bodyweight, len(shown) == len(series.points), owner["unit"]
         ),
         "has_rpe": has_rpe,
+        # Рекорды кардио — только у кардио-упражнения (_cardio_series_payload).
+        "cardio_records": None,
     }
 
 
@@ -291,6 +294,7 @@ async def _cardio_series_payload(
             "distance_m": round(sum(distances), 1) if distances else None,
         })
     shown = points[-limit:]
+    longest = await cardio_records.longest_duration(exercise_id, excluded)
     return {
         "metric": "cardio",
         "metric_label": i18n.t("cardio.metric_label"),
@@ -301,6 +305,13 @@ async def _cardio_series_payload(
         "records": None,
         "comparison": None,
         "has_rpe": False,
+        # Рекорд кардио — только по времени: самый долгий отрезок за всю
+        # историю (импорт считается, как у силовых рекордов). Ключи есть
+        # всегда; кардио-подходов нет — null.
+        "cardio_records": {
+            "longest_duration_sec": longest[0] if longest else None,
+            "longest_duration_date": _local_date(longest[1], owner) if longest else None,
+        },
     }
 
 

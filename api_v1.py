@@ -76,6 +76,7 @@ import api_v1_voice
 import api_v1_weekly
 import api_v1_year
 import apple_signin
+import cardio_records
 import coach_notify
 import config
 import crowd_standing
@@ -890,6 +891,11 @@ async def create_exercise(request: Request) -> JSONResponse:
     measure = common.measure_field(body) if body.get("measure") is not None else None
     if measure is not None and body.get("group_id") is None:
         group_id = await db.cardio_muscle_group_id()
+    elif body.get("measure") is None and not bodyweight:
+        # Старые сборки `measure` не шлют: упражнение, заведённое во
+        # встроенной «Кардио», — кардио, как и в боте. Явное "weight_reps"
+        # оставляет вес × повторы.
+        measure = await db.measure_for_new_exercise(group_id)
     exercise_id = await db.create_exercise(user_id, name, group_id, measure=measure)
     if bodyweight:
         await db.set_exercise_bodyweight(exercise_id, True)
@@ -1650,24 +1656,33 @@ async def _log_cardio_from_text(
     """Строка кардио-подхода — «25», «5 км 28 мин», «5.2km 28:30» — тем же
     разбором, что у бота (parser.parse_cardio_line). Ошибка — 400 с подсказкой
     тренера на языке атлета, как у строки подходов."""
-    user_id = workout["user_id"]
     with i18n.use_lang(user["lang"] if user else "ru"):
         try:
             cardio = parser.parse_cardio_line(text)
         except parser.ParseError as exc:
             raise ApiError(400, "unparsed_input", "cardio line not parsed", human=exc.message) from exc
+    set_row = await _append_cardio_set(
+        workout, exercise_id, cardio, body, idempotency_key,
+        lifecycle_events.client_set_input(body.get("input")) or "typed",
+    )
+    return JSONResponse({"sets": [_set_json(set_row)], "bodyweight_prompt": None}, status_code=201)
+
+
+async def _append_cardio_set(
+    workout, exercise_id: int, cardio: "parser.ParsedCardio", body: dict[str, Any],
+    idempotency_key: Optional[str], how: str,
+):
+    """Записать разобранный кардио-подход (строкой или голосом) в открытую
+    тренировку; `how` — способ ввода для события set_logged."""
     block_id = await _block_for_exercise(workout["id"], exercise_id)
-    with lifecycle_events.set_input(lifecycle_events.client_set_input(body.get("input")) or "typed"):
+    with lifecycle_events.set_input(how):
         set_id = await db.append_set(
             block_id, exercise_id, 0, 0.0, 0, None,
-            user_id=user_id, idempotency_key=idempotency_key,
+            user_id=workout["user_id"], idempotency_key=idempotency_key,
             created_at=common.set_created_at(body, workout),
             duration_sec=cardio.duration_sec, distance_m=cardio.distance_m,
         )
-    return JSONResponse(
-        {"sets": [_set_json(await db.get_set(set_id))], "bodyweight_prompt": None},
-        status_code=201,
-    )
+    return await db.get_set(set_id)
 
 
 def _line_number(value: float) -> str:
@@ -1808,10 +1823,7 @@ async def log_set_from_voice(request: Request) -> JSONResponse:
     exercise_id = _require(body, "exercise_id", int)
     idempotency_key = common.optional_str(body, "idempotency_key")
     exercise = await _owned_exercise(exercise_id, user_id)
-    if seed_data.is_cardio(exercise):
-        # Голосом пишутся «вес повторы»; кардио — строкой или полями времени.
-        # До расшифровки: платить за неё, чтобы потом отказать, незачем.
-        raise ApiError(400, "cardio_duration_required", "voice input is not supported for cardio")
+    cardio = seed_data.is_cardio(exercise)
 
     user = await db.get_user(user_id)
     with i18n.use_lang(user["lang"] if user else "ru"):
@@ -1825,6 +1837,31 @@ async def log_set_from_voice(request: Request) -> JSONResponse:
             ),
             transcribe_failed_message=i18n.t("ai.screen.voice_transcribe_failed"),
         )
+        if cardio:
+            # Кардио голосом: «двадцать пять минут», «5 км 28 минут» — та же
+            # расшифровка (и та же квота голоса), дальше разбор строки кардио.
+            line = voice_parse.transcript_to_cardio_line(transcript)
+            try:
+                parsed_cardio = parser.parse_cardio_line(line) if line else None
+            except parser.ParseError:
+                parsed_cardio = None
+            if parsed_cardio is None:
+                raise ApiError(
+                    400, "unparsed_input", "no cardio time in transcript",
+                    human=i18n.t("workout.voice_cardio_failed", heard=""),
+                )
+    if cardio:
+        set_row = await _append_cardio_set(
+            workout, exercise_id, parsed_cardio, body, idempotency_key, "voice"
+        )
+        return JSONResponse(
+            {
+                "sets": [_set_json(set_row)], "transcript": transcript, "dropped_sets": 0,
+                "bodyweight_prompt": None,
+            },
+            status_code=201,
+        )
+    with i18n.use_lang(user["lang"] if user else "ru"):
         line, dropped_sets = voice_parse.transcript_to_sets_line_with_hint(transcript)
         parsed = None
         if line:
@@ -2150,7 +2187,31 @@ async def _finish_rewards_json(
                 )
             ),
             "standing": await _safe_reward(crowd_standing.finish_standing_json(workout, user)),
+            # Рекорды кардио этой тренировки — только «самое долгое» (время
+            # одного подхода выше прошлого лучшего у этого упражнения; первое
+            # кардио упражнения — не рекорд). Пустой список, если нет.
+            # Силовые 🔥/🥇 (`is_record`, `is_gold`) — отдельно и не меняются.
+            "cardio_records": await _cardio_records_json(workout),
         }
+
+
+async def _cardio_records_json(workout) -> list[dict[str, Any]]:
+    """`rewards.cardio_records` — под языком атлета (вызывающий стоит в
+    i18n.use_lang). Сбой — пустой список: итог закрытой тренировки важнее."""
+    try:
+        records = await cardio_records.workout_records(workout)
+    except Exception:  # noqa: BLE001
+        logger.warning("cardio records failed", exc_info=True)
+        return []
+    return [
+        {
+            "exercise_id": r.exercise_id,
+            "exercise_name": r.exercise_name,
+            "kind": r.kind,
+            "text": r.text(),
+        }
+        for r in records
+    ]
 
 
 async def _safe_reward(coro) -> Any:

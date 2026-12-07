@@ -159,6 +159,11 @@ SYNONYMS = {
     "distance_m": {"distance_m", "distance_meters"},
     "distance": {"distance"},
     "seconds": {"duration_seconds", "seconds"},
+    # Время кардио-подхода — колонка нашего полного архива (full_export.py) и
+    # CSV из заметок (text_import.rows_to_csv). В отличие от чужих «seconds»,
+    # это всегда кардио: строка с ним и без повторов — кардио-подход, даже
+    # без дистанции и у своего упражнения вне каталога.
+    "cardio_sec": {"duration_sec"},
     # Заметки: к упражнению (Hevy exercise_notes, Strong Notes) и ко всей
     # тренировке (Hevy description, Strong Workout Notes).
     # exercise_note/workout_note — колонки нашего же полного архива
@@ -737,11 +742,16 @@ def _cardio_row(
     Время больше суток — не кардио (битая ячейка)."""
     if _number_or_zero(_cell(row, mapping, "reps")) > 0:
         return None
-    seconds = int(round(_seconds_or_zero(_cell(row, mapping, "seconds"))))
+    own_cardio = _seconds_or_zero(_cell(row, mapping, "cardio_sec")) > 0
+    field = "cardio_sec" if own_cardio else "seconds"
+    seconds = int(round(_seconds_or_zero(_cell(row, mapping, field))))
     if seconds <= 0 or seconds > parser.CARDIO_MAX_SECONDS:
         return None
     distance = _row_distance_m(row, mapping, account_unit)
     if distance <= 0:
+        if own_cardio:
+            # Наш архив и заметки: время без дистанции — тоже кардио.
+            return seconds, None
         name = _cell(row, mapping, "exercise")
         identity = seed_data.import_catalog_identity(name, source)
         if identity in seed_data.CARDIO_TEMPLATES:

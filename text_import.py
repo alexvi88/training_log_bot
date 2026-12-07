@@ -5,7 +5,7 @@
 те, кто бросил трекер, и оттуда не забрать историю ни одним импортом (у Hevy,
 например, импорт понимает только файл Strong). Формата у заметок нет, поэтому
 разбирает их модель — но только до уровня строк «дата, упражнение, вес,
-повторы». Дальше текст превращается в обычный CSV (`rows_to_csv`) и идёт тем
+повторы» (у кардио — «время, дистанция»). Дальше текст превращается в обычный CSV (`rows_to_csv`) и идёт тем
 же путём, что файл Hevy/Strong: предпросмотр, дубли, сопоставление названий с
 каталогом, потолки веса и повторов — всё из handlers/csv_import.py, второй
 реализации импорта нет. Модель ничего не пишет в базу: её ответ — только
@@ -46,6 +46,7 @@ import ai_trainer
 import config
 import db
 import i18n
+import parser
 
 logger = logging.getLogger(__name__)
 
@@ -79,8 +80,15 @@ _SCHEMA = {
                             "unit": {"type": "string", "enum": ["kg", "lb", "unknown"]},
                             "reps": {"type": "integer"},
                             "note": {"type": ["string", "null"]},
+                            # Кардио-строка («бег 5 км 28 мин»): время в
+                            # секундах и дистанция в метрах; у силового
+                            # подхода обе null.
+                            "duration_sec": {"type": ["integer", "null"]},
+                            "distance_m": {"type": ["number", "null"]},
                         },
-                        "required": ["date", "exercise", "weight", "unit", "reps", "note"],
+                        "required": [
+                            "date", "exercise", "weight", "unit", "reps", "note", "duration_sec", "distance_m",
+                        ],
                         "additionalProperties": False,
                     },
                 },
@@ -125,7 +133,9 @@ Rules:
 - "weight": the load as a number. "unit": "kg" or "lb" if the notes say so (kg, lb, lbs or the same words in the notes' language), otherwise "unknown".
 - "reps": a positive integer.
 - "note": a short remark the lifter attached to this set or exercise ("last one was hard", "felt easy", "belt"), in the lifter's words; null when there is none. Never put the weight or reps there.
-- Do not turn into sets anything that is not a set with reps: cardio, distances, times, planks in seconds, body measurements, food, comments, plans for the future, warm-up sets marked as warm-up. Every training line you skip goes to "skipped" with the line as written and a reason: "cardio" (running, cycling, elliptical, rowing, any distance), "duration_only" (only a time, e.g. a plank or a stretch), "warmup" (marked as warm-up), "unparsed" (looks like training but you cannot read weight and reps from it). Dates, headings, food and plain chat are not training lines — do not list them.
+- "duration_sec" and "distance_m": null for every strength set.
+- Cardio is an item too: running, treadmill, walking, cycling or a bike, elliptical, rowing, jump rope, swimming and the like, with a time. Examples: "run 5 km 28 min", "treadmill 20 minutes", "bike 40 min", "rowing 2000 m 8:30", "elliptical 1h". For a cardio item: "exercise" as written, "weight": 0, "unit": "unknown", "reps": 0, "duration_sec": the time in seconds (28 min = 1680, 1h 05 = 3900, "28:30" = 1710), "distance_m": the distance in meters (5 km = 5000, 3 miles = 4828, 2000 m = 2000) or null when the line has no distance. One item per cardio line; several intervals written separately are separate items.
+- Do not turn into sets anything that is not a set with reps or cardio with a time: distances without a time, planks in seconds, body measurements, food, comments, plans for the future, warm-up sets marked as warm-up. Every training line you skip goes to "skipped" with the line as written and a reason: "cardio" (cardio with a distance but no time), "duration_only" (only a time on a non-cardio exercise, e.g. a plank or a stretch), "warmup" (marked as warm-up), "unparsed" (looks like training but you cannot read weight and reps from it). Dates, headings, food and plain chat are not training lines — do not list them.
 - If the piece contains no sets at all, return {"sets": [], "skipped": [...]}.
 """
 
@@ -197,10 +207,12 @@ def _clean_rows(raw_sets: Any, today: dt.date) -> tuple[list[dict], int]:
         reps = item.get("reps")
         if not isinstance(name, str) or not name.strip():
             continue
-        if isinstance(weight, bool) or not isinstance(weight, (int, float)) or weight < 0:
-            continue
-        if isinstance(reps, bool) or not isinstance(reps, int) or reps <= 0:
-            continue
+        cardio = _cardio_fields(item)
+        if cardio is None:
+            if isinstance(weight, bool) or not isinstance(weight, (int, float)) or weight < 0:
+                continue
+            if isinstance(reps, bool) or not isinstance(reps, int) or reps <= 0:
+                continue
         raw_date = item.get("date")
         date = _valid_date(raw_date, today)
         if date is None and raw_date is not None:
@@ -213,12 +225,30 @@ def _clean_rows(raw_sets: Any, today: dt.date) -> tuple[list[dict], int]:
         rows.append({
             "date": date,
             "exercise": " ".join(name.split()),
-            "weight": float(weight),
-            "unit": unit if unit in ("kg", "lb") else None,
-            "reps": reps,
+            "weight": 0.0 if cardio else float(weight),
+            "unit": None if cardio else (unit if unit in ("kg", "lb") else None),
+            "reps": 0 if cardio else reps,
             "note": " ".join(note.split())[:200] if isinstance(note, str) and note.strip() else None,
+            "duration_sec": cardio[0] if cardio else None,
+            "distance_m": cardio[1] if cardio else None,
         })
     return rows, undated
+
+
+def _cardio_fields(item: dict) -> Optional[tuple[int, Optional[float]]]:
+    """(секунды, метры или None) у кардио-строки из ответа модели, иначе None.
+    Время больше суток — не кардио, а сбой; дистанция за потолком или
+    кривая — просто без дистанции (время дороже)."""
+    seconds = item.get("duration_sec")
+    if isinstance(seconds, bool) or not isinstance(seconds, (int, float)):
+        return None
+    seconds = int(round(seconds))
+    if seconds <= 0 or seconds > parser.CARDIO_MAX_SECONDS:
+        return None
+    distance = item.get("distance_m")
+    if isinstance(distance, bool) or not isinstance(distance, (int, float)) or not 0 < distance <= parser.CARDIO_MAX_METERS:
+        distance = None
+    return seconds, (round(float(distance), 1) if distance is not None else None)
 
 
 _SKIP_REASONS = ("cardio", "warmup", "duration_only", "unparsed")
@@ -347,21 +377,34 @@ def rows_to_csv(rows: list[dict], account_unit: str) -> str:
     Порядок строк — порядок дат, внутри дня — порядок записи. Заметка к
     подходу («последний тяжело») — колонкой notes, её разбор положит к
     упражнению этой тренировки."""
-    units = {row.get("unit") for row in rows}
+    # Кардио (время и дистанция) единицы веса не несёт и выбор не сдвигает.
+    units = {row.get("unit") for row in rows if row.get("duration_sec") is None}
     file_unit = units.pop() if len(units) == 1 and None not in units else account_unit
     ordered = sorted(enumerate(rows), key=lambda pair: (pair[1]["date"], pair[0]))
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
     weight_header = "weight_lbs" if file_unit == "lb" else "weight_kg"
-    writer.writerow(["date", "exercise", weight_header, "reps", "notes"])
+    # duration_sec/distance_m — те же колонки, что у полного архива
+    # (full_export.py): разбор импорта читает строку с duration_sec как
+    # кардио-подход, в том числе без дистанции.
+    writer.writerow(["date", "exercise", weight_header, "reps", "notes", "duration_sec", "distance_m"])
     for _, row in ordered:
+        if row.get("duration_sec") is not None:
+            distance = row.get("distance_m")
+            writer.writerow([
+                row["date"], row["exercise"], "0", "0", row.get("note") or "",
+                row["duration_sec"], _format_weight(distance) if distance else "",
+            ])
+            continue
         weight = row["weight"]
         unit = row.get("unit") or account_unit
         if unit == "lb" and file_unit == "kg":
             weight = weight / config.LB_PER_KG
         elif unit == "kg" and file_unit == "lb":
             weight = weight * config.LB_PER_KG
-        writer.writerow([row["date"], row["exercise"], _format_weight(weight), row["reps"], row.get("note") or ""])
+        writer.writerow([
+            row["date"], row["exercise"], _format_weight(weight), row["reps"], row.get("note") or "", "", "",
+        ])
     return buf.getvalue()
 
 

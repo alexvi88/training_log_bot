@@ -2383,9 +2383,29 @@
     "bodyweightExercise": {
      "type": "Bool",
      "optional": true
+    },
+    "cardioRecords": {
+     "type": "ExerciseProgressSeries.CardioRecords",
+     "optional": true,
+     "lenient": true
     }
    },
    "custom_init": true
+  },
+  "ExerciseProgressSeries.CardioRecords": {
+   "file": "TrainingLog/Models/ParityModels.swift",
+   "fields": {
+    "longestDurationSec": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "longestDurationDate": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    }
+   }
   },
   "ExerciseProgressSeries.Comparison": {
    "file": "TrainingLog/Models/ParityModels.swift",
@@ -5528,6 +5548,12 @@
      "type": "WorkoutRewards.TonnageObject",
      "optional": true,
      "lenient": true
+    },
+    "cardioRecords": {
+     "type": "[WorkoutRewards.CardioRecord]",
+     "optional": true,
+     "default": true,
+     "lenient": true
     }
    },
    "custom_init": true
@@ -5544,6 +5570,27 @@
      "optional": false
     },
     "description": {
+     "type": "String",
+     "optional": false
+    }
+   }
+  },
+  "WorkoutRewards.CardioRecord": {
+   "file": "TrainingLog/Models/ParityModels.swift",
+   "fields": {
+    "exerciseId": {
+     "type": "Int",
+     "optional": false
+    },
+    "exerciseName": {
+     "type": "String",
+     "optional": false
+    },
+    "kind": {
+     "type": "String",
+     "optional": false
+    },
+    "text": {
      "type": "String",
      "optional": false
     }
@@ -6995,5 +7042,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "54c155a316a8d9f6a530742eceffb33ec8b03061"
+ "_ios_commit": "f6d6bd28b62b921a3cdc3381fe7966d2c1d56cb7"
 }

@@ -12,7 +12,8 @@
 
 Что в архиве (каждый файл — CSV в `utf-8-sig`, как и старый экспорт):
 
-- `workouts.csv` — по строке на подход; первые шесть колонок те же, что у
+- `workouts.csv` — по строке на подход (у кардио — время `duration_sec` и
+  дистанция `distance_m` последними колонками); первые шесть колонок те же, что у
   старого файла, так что архивный файл читает и импорт (`handlers/csv_import.py`
   узнаёт и колонки заметок). Заметка к тренировке без подходов и заметка к
   упражнению без подходов — своей строкой с пустыми полями подхода.
@@ -53,6 +54,10 @@ import timeutil
 WORKOUTS_HEADER = [
     "started_at", "exercise", "round_index", "weight", "reps", "rpe",
     "unit", "finished_at", "status", "title", "workout_note", "exercise_note",
+    # Кардио-подход: время в секундах и дистанция в метрах (вес и повторы у
+    # него 0). В конце — порядок прежних колонок не меняется, а импорт
+    # (handlers/csv_import.py, синоним duration_sec) читает их обратно кардио.
+    "duration_sec", "distance_m",
 ]
 BODYWEIGHT_HEADER = ["logged_at", "weight", "unit"]
 PROGRAMS_HEADER = [
@@ -134,6 +139,7 @@ async def _write_workouts(zf: zipfile.ZipFile, user: Any, user_id: int) -> int:
             _num(r["weight"]), "" if r["reps"] is None else r["reps"], _num(r["rpe"]),
             unit if has_set else "", _local(r["finished_at"], user), r["status"],
             _text(r["title"]), _text(r["workout_note"]), _text(r["exercise_note"]),
+            "" if r["duration_sec"] is None else r["duration_sec"], _num(r["distance_m"]),
         ])
     entry.close()
     return entry.rows

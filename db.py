@@ -2693,6 +2693,19 @@ async def cardio_muscle_group_id() -> Optional[int]:
     return row["id"] if row else await other_muscle_group_id()
 
 
+async def measure_for_new_exercise(group_id: Optional[int]) -> Optional[str]:
+    """`measure` своего упражнения, которое заводят в группе `group_id`:
+    во встроенной «Кардио» — MEASURE_CARDIO (бег, заведённый в «Кардио»,
+    меряется временем без отдельного переключателя), в остальных — None."""
+    if group_id is None:
+        return None
+    cur = await conn().execute(
+        "SELECT 1 FROM muscle_groups WHERE id = ? AND user_id IS NULL AND name = ?",
+        (group_id, CARDIO_GROUP_NAME),
+    )
+    return MEASURE_CARDIO if await cur.fetchone() is not None else None
+
+
 async def other_muscle_group_id() -> Optional[int]:
     """Id встроенной группы «Другое» — куда падает упражнение без группы."""
     cur = await conn().execute(
@@ -12102,12 +12115,14 @@ def iter_export_workout_rows(user_id: int):
     """Подходы всех тренировок — законченных и идущей, — с заметкой к
     тренировке и к упражнению. Тренировка без подходов, но с заметкой, и
     заметка к упражнению без единого подхода приходят своей строкой с пустыми
-    полями подхода: иначе текст, который атлет написал, пропал бы из архива."""
+    полями подхода: иначе текст, который атлет написал, пропал бы из архива.
+    У кардио-подхода — `duration_sec`/`distance_m` (у силового NULL)."""
     sql = (
         "SELECT * FROM ("
         " SELECT w.id AS workout_id, w.started_at, w.finished_at, w.status, w.title,"
         "  w.note AS workout_note, e.display_name AS exercise, en.note AS exercise_note,"
-        "  s.round_index, s.weight, s.reps, s.rpe, s.id AS sort_id"
+        "  s.round_index, s.weight, s.reps, s.rpe, s.id AS sort_id,"
+        "  s.duration_sec, s.distance_m"
         " FROM sets s"
         " JOIN workout_blocks b ON b.id = s.block_id"
         " JOIN workouts w ON w.id = b.workout_id"
@@ -12116,7 +12131,7 @@ def iter_export_workout_rows(user_id: int):
         " WHERE w.user_id = ?"
         " UNION ALL"
         " SELECT w.id, w.started_at, w.finished_at, w.status, w.title, w.note,"
-        "  e.display_name, en.note, NULL, NULL, NULL, NULL, NULL"
+        "  e.display_name, en.note, NULL, NULL, NULL, NULL, NULL, NULL, NULL"
         " FROM exercise_notes en"
         " JOIN workouts w ON w.id = en.workout_id"
         " JOIN exercises e ON e.id = en.exercise_id"
@@ -12125,7 +12140,7 @@ def iter_export_workout_rows(user_id: int):
         "  WHERE b2.workout_id = w.id AND s2.exercise_id = en.exercise_id)"
         " UNION ALL"
         " SELECT w.id, w.started_at, w.finished_at, w.status, w.title, w.note,"
-        "  NULL, NULL, NULL, NULL, NULL, NULL, NULL"
+        "  NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL"
         " FROM workouts w"
         " WHERE w.user_id = ? AND COALESCE(TRIM(w.note), '') != ''"
         " AND NOT EXISTS (SELECT 1 FROM sets s3 JOIN workout_blocks b3 ON b3.id = s3.block_id"

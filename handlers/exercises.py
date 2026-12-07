@@ -317,7 +317,10 @@ async def _exm_finish_new_exercise_name(answerer, state: FSMContext, user_id: in
     # упражнение почему-то приехало с чужим прошлым.
     revived = await db.find_exercise_by_display_name(user_id, db.build_display_name(name))
     was_archived = bool(revived and revived["is_archived"])
-    ex_id = await db.create_exercise(user_id, name, group_id)
+    # Во встроенной «Кардио» своё упражнение сразу меряется временем.
+    ex_id = await db.create_exercise(
+        user_id, name, group_id, measure=await db.measure_for_new_exercise(group_id)
+    )
     await state.update_data(exm_exercise_id=ex_id)
     await state.set_state(ExerciseManage.picking_exercise)
     ex = await db.get_exercise(ex_id)
@@ -397,7 +400,9 @@ async def exm_new_exercise_group_picked(callback: CallbackQuery, state: FSMConte
         await callback.answer(i18n.t("exercises.name.lost_restart"), show_alert=True)
         await show_exercise_groups(callback, state)
         return
-    ex_id = await db.create_exercise(callback.from_user.id, name, group_id)
+    ex_id = await db.create_exercise(
+        callback.from_user.id, name, group_id, measure=await db.measure_for_new_exercise(group_id)
+    )
     await state.update_data(exm_exercise_id=ex_id, exm_new_name=None)
     await state.set_state(ExerciseManage.picking_exercise)
     ex = await db.get_exercise(ex_id)

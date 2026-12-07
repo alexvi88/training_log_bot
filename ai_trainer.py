@@ -2604,7 +2604,8 @@ TOOLS: list[dict[str, Any]] = [
             "name": "list_recent_workouts",
             "description": (
                 "Последние завершённые тренировки, старые первыми: дата, заметка и "
-                "подходы (вес x повторы@RPE) по упражнениям с заметкой к упражнению "
+                "подходы (вес x повторы@RPE; кардио — «cardio мм:сс [N km]»: время и "
+                "дистанция, если записана) по упражнениям с заметкой к упражнению "
                 "(note). На долгий период — get_full_workout_history."
             ),
             "parameters": {
@@ -2670,7 +2671,9 @@ TOOLS: list[dict[str, Any]] = [
                 "Одно упражнение: card — карточка движения (статус, рабочий вес с "
                 "датой, повторы на одном весе, e1RM, перерывы, заметки), сессии старые "
                 "первыми (подходы с RPE, e1RM, тоннаж, note), рекорды с датами, факты "
-                "тренда и застоя. Название — display_name из get_training_overview."
+                "тренда и застоя. Название — display_name из get_training_overview. "
+                "У кардио (measure: cardio) — только сессии с отрезками и итогом "
+                "времени и дистанции, без e1RM и рекордов."
             ),
             "parameters": {
                 "type": "object",
@@ -3744,10 +3747,24 @@ async def guess_exercise_groups(user_id: int, names: list[str]) -> dict[str, str
 
 
 def _fmt_set(row: Any) -> str:
-    """'100x8' or, when RPE was logged, '100x8@9' — as the model sees a set."""
+    """'100x8' or, when RPE was logged, '100x8@9' — as the model sees a set.
+    Кардио-подход — 'cardio 28:30 5.2km' (время, дистанция — если записана):
+    у него вес и повторы 0, и «0x0» тренер читал бы пустым подходом."""
+    if db.is_cardio_set(row):
+        return _fmt_cardio(row["duration_sec"], row["distance_m"])
     base = f"{row['weight']:g}x{row['reps']}"
     rpe = row["rpe"]
     return f"{base}@{rpe:g}" if rpe is not None else base
+
+
+def _fmt_cardio(duration_sec: Any, distance_m: Any) -> str:
+    """Кардио для модели: 'cardio 28:30', 'cardio 1:05:00 10km' — машинно и
+    без языка, как и '100x8'; человеку тренер скажет своими словами."""
+    hours, rest = divmod(max(int(duration_sec or 0), 0), 3600)
+    minutes, seconds = divmod(rest, 60)
+    clock = f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
+    distance = f" {round(distance_m / 1000, 2):g}km" if distance_m else ""
+    return f"cardio {clock}{distance}"
 
 
 # ---------- tool executors (все данные строго по user_id) ----------
@@ -3822,6 +3839,8 @@ async def _training_overview(user_id: int) -> dict[str, Any]:
                 "muscle_group": group_name_by_id.get(ex["primary_group_id"]),
                 "times_used": ex["usage_count"],
                 "last_used_at": ex["last_used_at"],
+                # Кардио меряется временем и дистанцией, а не весом × повторы.
+                **({"measure": "cardio"} if seed_data.is_cardio(ex) else {}),
             }
             for ex in exercises
         ],
@@ -4195,6 +4214,35 @@ async def _recent_workouts(user_id: int, limit: int) -> dict[str, Any]:
     return {"order": "old→new", "workouts": result}
 
 
+async def _cardio_exercise_progress(ex: Any, rows: list[Any]) -> dict[str, Any]:
+    """get_exercise_progress у кардио: тренировки с отрезками и суммами
+    времени и дистанции. e1RM, тоннажа и рабочих весов у кардио нет — их
+    сводки (coach_facts, рекорды) кардио не видят."""
+    group = await db.get_muscle_group(ex["primary_group_id"]) if ex["primary_group_id"] else None
+    notes_by_workout = await db.list_workout_notes_for_exercise(ex["id"])
+    by_workout: dict[int, list[Any]] = {}
+    for r in rows:
+        if db.is_cardio_set(r):
+            by_workout.setdefault(r["workout_id"], []).append(r)
+    sessions = []
+    for workout_id, sets in by_workout.items():
+        seconds = sum(int(r["duration_sec"]) for r in sets)
+        meters = sum(r["distance_m"] for r in sets if r["distance_m"])
+        sessions.append({
+            "date": sets[0]["started_at"][:10],
+            "sets": [_fmt_set(r) for r in sets],
+            "total": _fmt_cardio(seconds, meters or None),
+            "note": notes_by_workout.get(workout_id),
+        })
+    return {
+        "exercise": ex["display_name"],
+        "muscle_group": _shown_group(group["name"]) if group else None,
+        "measure": "cardio",
+        "total_sessions": len(sessions),
+        "sessions": sessions[-PROGRESS_SESSIONS_LIMIT:],
+    }
+
+
 async def _exercise_progress(user_id: int, exercise_name: str) -> dict[str, Any]:
     ex = await db.find_exercise_by_display_name(user_id, exercise_name)
     if ex is None:
@@ -4205,6 +4253,8 @@ async def _exercise_progress(user_id: int, exercise_name: str) -> dict[str, Any]
         }
     user = await db.get_user(user_id)
     rows = await db.list_sets_for_exercise(ex["id"])
+    if seed_data.is_cardio(ex):
+        return await _cardio_exercise_progress(ex, rows)
     set_rows = [
         analytics.SetRow(db.load_of(r), r["reps"], r["workout_id"], r["started_at"], r["rpe"])
         for r in rows
@@ -5509,6 +5559,10 @@ async def _compare_periods(user_id: int, tool_input: dict[str, Any]) -> dict[str
 
     rows = []
     for ex in await db.list_user_exercises(user_id):
+        if seed_data.is_cardio(ex):
+            # Кардио (время и дистанция) — не e1RM и не тоннаж: в силовое
+            # сравнение периодов оно не идёт.
+            continue
         windows: dict[str, list[analytics.SetRow]] = {"before": [], "after": []}
         for row in await db.list_sets_for_exercise(ex["id"]):
             day = dt.datetime.fromisoformat(row["started_at"]).date()

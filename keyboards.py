@@ -2609,9 +2609,13 @@ def edit_exercise_keyboard(block_id: int, exercise_id: int, sets) -> InlineKeybo
     return b.as_markup()
 
 
-def set_actions_keyboard(set_id: int) -> InlineKeyboardMarkup:
+def set_actions_keyboard(set_id: int, cardio: bool = False) -> InlineKeyboardMarkup:
+    """`cardio` — кардио-подход: правится время и дистанция, а не вес и повторы."""
     b = InlineKeyboardBuilder()
-    b.button(text=i18n.t("btn.edit_weight_reps"), callback_data=f"editw:editset:{set_id}")
+    b.button(
+        text=i18n.t("btn.edit_cardio_set" if cardio else "btn.edit_weight_reps"),
+        callback_data=f"editw:editset:{set_id}",
+    )
     b.button(text=i18n.t("btn.delete_set"), callback_data=f"editw:delset:{set_id}")
     b.button(text=i18n.t("btn.back"), callback_data="editw:back")
     b.adjust(1)
