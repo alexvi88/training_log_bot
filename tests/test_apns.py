@@ -125,6 +125,18 @@ async def test_send_alert_success_returns_true(monkeypatch):
     assert call["headers"]["authorization"].startswith("bearer ")
 
 
+async def test_send_alert_actions_go_to_aps_category(monkeypatch):
+    """`actions` — кнопки под баннером (UNNotificationCategory приложения):
+    `aps.category`, отдельно от нашей метки `push_category`."""
+    fake = _patch_client(monkeypatch, FakeResponse(200))
+
+    await apns.send_alert(1, "devtoken", "T", "B", category="finish_reminder", actions="finish_reminder")
+
+    payload = fake.calls[0]["json"]
+    assert payload["aps"]["category"] == "finish_reminder"
+    assert payload["push_category"] == "finish_reminder"
+
+
 async def test_sandbox_vs_production_host(monkeypatch):
     fake = _patch_client(monkeypatch, FakeResponse(200))
     await apns.send_alert(1, "devtoken", "Title", "Body")

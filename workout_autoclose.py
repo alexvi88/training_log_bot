@@ -11,7 +11,8 @@
 приложение (`db.is_app_user`) — у бота свой путь с кнопками на предупреждении:
 
 1. Подходов нет `config.WORKOUT_REMIND_IDLE_MINUTES` — баннер «Закрыть
-   тренировку?» с числом подходов, один на тренировку
+   тренировку?» с упражнением и числом подходов и кнопками «Завершить» /
+   «Ещё в зале» (`ACTIONS_REMINDER`), один на тренировку
    (`db.claim_workout_finish_reminder`). Ночью по местному времени — нет
    (если пояс известен, см. engagement.is_quiet_hour): будить незачем,
    закрытие ниже всё равно случится.
@@ -44,6 +45,31 @@ CHECK_SECONDS = 600
 CATEGORY_REMINDER = "finish_reminder"
 CATEGORY_AUTO_FINISHED = "auto_finished"
 ROUTE_WORKOUT = {"screen": "workout"}
+# Кнопки «Завершить» / «Ещё в зале» под баннером напоминания: aps.category,
+# UNNotificationCategory приложения (PushActions.swift). «Завершить» открывает
+# лист подтверждения финиша, «Ещё в зале» ничего не пишет.
+ACTIONS_REMINDER = "finish_reminder"
+
+
+def reminder_body(names: list[str], sets: int) -> str:
+    """Текст «Закрыть тренировку?»: что именно записано — первое упражнение и
+    сколько ещё, число подходов. Имя стоит в начале и через тире: так имена
+    из каталога не нужно склонять. Язык — текущий (`i18n.use_lang` снаружи)."""
+    import push_ios
+
+    if not names:
+        return i18n.t("push.ios.finish_reminder.body", sets=sets)
+
+    def assemble(name: str) -> str:
+        exercise = name
+        if len(names) > 1:
+            exercise = i18n.t("push.ios.finish_reminder.exercises_more", exercise=name, more=len(names) - 1)
+        return i18n.t("push.ios.finish_reminder.body_named", exercise=exercise, sets=sets)
+
+    # Режется только имя упражнения — ровно столько, чтобы баннер влез в
+    # BODY_LIMIT на любом языке, и не длиннее общего потолка имени.
+    budget = min(push_ios._PARAM_CLIP_LIMIT, push_ios.BODY_LIMIT - len(assemble("")) - 1)
+    return assemble(push_ios._clip_param(names[0], budget))
 
 
 def _utc_now() -> dt.datetime:
@@ -102,13 +128,17 @@ async def _remind(row: Any, now: dt.datetime) -> bool:
     if not await db.claim_workout_finish_reminder(row["id"]):
         return False
     lang = await _user_lang(user)
+    names = await db.workout_exercise_names(row["id"])
     with i18n.use_lang(lang):
         title = i18n.t("push.ios.finish_reminder.title")
-        body = i18n.t("push.ios.finish_reminder.body", sets=int(row["sets"]))
+        body = reminder_body(names, int(row["sets"]))
     if not apns.is_configured():
         return True
     for token in await db.get_push_tokens(row["user_id"], "ios"):
-        await apns.send_alert(row["user_id"], token, title, body, category=CATEGORY_REMINDER, route=ROUTE_WORKOUT)
+        await apns.send_alert(
+            row["user_id"], token, title, body,
+            category=CATEGORY_REMINDER, route=ROUTE_WORKOUT, actions=ACTIONS_REMINDER,
+        )
     logger.info("workout autoclose: reminded user %s about workout %s", row["user_id"], row["id"])
     return True
 

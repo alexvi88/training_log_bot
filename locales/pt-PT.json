@@ -6082,6 +6082,8 @@
   "seo.android_gate.store_html": "Abrir a <a href=\"{href}\">App Store</a> na mesma.",
   "push.ios.finish_reminder.title": "Fechar o treino?",
   "push.ios.finish_reminder.body": "{sets, plural, one {# série anotada} other {# séries anotadas}}. Terminaste? Fecha o treino e eu calculo o resultado.",
+  "push.ios.finish_reminder.body_named": "OLÁ ATLETA! {exercise} — {sets, plural, one {# série} other {# séries}}, tudo anotado. Terminaste? Carrega em “Terminar”.",
+  "push.ios.finish_reminder.exercises_more": "{exercise} e mais {more}",
   "push.ios.auto_finished.title": "Fechei o teu treino",
   "push.ios.auto_finished.body": "Fechei o teu treino: {sets, plural, one {# série registada} other {# séries registadas}}. O resumo está no histórico.",
   "finish.auto.first_title": "Fechei o teu primeiro treino por ti.",

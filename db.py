@@ -6630,6 +6630,19 @@ async def list_idle_active_workouts(idle_since: str) -> list[aiosqlite.Row]:
     return await cur.fetchall()
 
 
+async def workout_exercise_names(workout_id: int) -> list[str]:
+    """Показанные имена упражнений тренировки, у которых есть подходы, — в
+    порядке первого подхода. Для текста напоминания «Закрыть тренировку?»
+    (workout_autoclose): имя — как его видит атлет, на его языке."""
+    cur = await conn().execute(
+        "SELECT e.display_name FROM sets s JOIN workout_blocks b ON b.id = s.block_id "
+        "JOIN exercises e ON e.id = s.exercise_id WHERE b.workout_id = ? "
+        "GROUP BY s.exercise_id ORDER BY MIN(s.id)",
+        (workout_id,),
+    )
+    return [r[0] for r in await cur.fetchall()]
+
+
 async def claim_workout_finish_reminder(workout_id: int) -> bool:
     """Отметить, что напоминание о забытой тренировке ушло. False — уже было."""
     async with _write_lock:

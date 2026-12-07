@@ -160,6 +160,7 @@ async def send_alert(
     route: Optional[dict] = None,
     inbox_id: Optional[int] = None,
     badge: Optional[int] = None,
+    actions: Optional[str] = None,
 ) -> bool:
     """Отправить один alert-пуш. Никогда не бросает исключение — падение
     APNs не должно ронять вызывающий код (тот же контракт, что у
@@ -210,6 +211,8 @@ async def send_alert(
     payload: dict = {"aps": {"alert": {"title": title, "body": body}}}
     if badge is not None:
         payload["aps"]["badge"] = max(0, int(badge))
+    if actions:
+        payload["aps"]["category"] = actions
     if inbox_id is not None:
         payload["inbox_id"] = int(inbox_id)
     if route:

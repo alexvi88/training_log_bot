@@ -29,12 +29,18 @@ async def _workout_with_sets(user_id: int, last_set_minutes_ago: float, sets: in
     return workout_id
 
 
+class _Sent(list):
+    actions: list
+
+
 @pytest.fixture
 def sent(monkeypatch):
-    calls = []
+    calls = _Sent()
+    actions = calls.actions = []
 
     async def fake_send(user_id, token, title, body, **kw):
         calls.append((user_id, title, body, kw.get("category")))
+        actions.append(kw.get("actions"))
         return True
 
     async def fake_tokens(user_id, platform="ios"):
@@ -55,8 +61,9 @@ async def test_reminds_once_after_idle_then_finishes_after_four_hours(fresh_db, 
     assert len(sent) == 1
     _, title, body, category = sent[0]
     assert title == "Закрыть тренировку?"
-    assert body.startswith("Записал 3 подхода.")
+    assert body == "ПРИВЕТ АТЛЕТ. Жим лёжа — 3 подхода, всё записал. Закончил — жми «Завершить»."
     assert category == workout_autoclose.CATEGORY_REMINDER
+    assert sent.actions == [workout_autoclose.ACTIONS_REMINDER]
     # Повтор того же часа — второго баннера нет.
     assert await workout_autoclose.tick(NOW + dt.timedelta(minutes=10)) == (0, 0)
     assert len(sent) == 1
@@ -142,6 +149,40 @@ def test_reminder_texts_fit_the_banner_in_every_language():
                     limit = push_ios.BODY_LIMIT if key == "finish_reminder" else 160
                     assert len(body) <= limit, (lang, key, body)
                     assert json.dumps(body)
+
+
+def test_reminder_names_what_was_logged_and_fits_the_banner():
+    import i18n
+    import push_ios
+
+    with i18n.use_lang("ru"):
+        assert workout_autoclose.reminder_body(["Жим штанги лёжа", "Тяга", "Присед"], 9) == (
+            "ПРИВЕТ АТЛЕТ. Жим штанги лёжа и ещё 2 — 9 подходов, всё записал. Закончил — жми «Завершить»."
+        )
+    with i18n.use_lang("en"):
+        assert workout_autoclose.reminder_body(["Bench press"], 1).startswith("HEY ATHLETE. Bench press — 1 set,")
+    longest = "Жим гантелей на наклонной скамье вверх головой с паузой внизу"
+    for lang in ("ru", "en", "es", "pt", "pt-PT", "de", "fr", "tr"):
+        with i18n.use_lang(lang):
+            for names in ([longest], [longest, "x", "y", "z", "w", "v", "u", "t", "s", "r", "q", "p"]):
+                for n in (1, 2, 5, 21, 128):
+                    body = workout_autoclose.reminder_body(names, n)
+                    assert len(body) <= push_ios.BODY_LIMIT, (lang, body)
+                    assert "{" not in body
+
+
+async def test_workout_exercise_names_in_order_of_first_set(fresh_db):
+    user = await db.create_app_only_user(language_code="ru")
+    uid = user["telegram_id"]
+    workout_id, _ = await db.get_or_create_active_workout(uid)
+    for name in ("Тяга", "Жим лёжа"):
+        ex = await db.create_exercise(uid, name, None)
+        block = await db.create_block(workout_id, "single")
+        await db.add_block_exercise(block, ex, 0)
+        for i in range(2):
+            await db.add_set(block, ex, i, 0, 60, 8)
+    await db.create_exercise(uid, "Без подходов", None)
+    assert await db.workout_exercise_names(workout_id) == ["Тяга", "Жим лёжа"]
 
 
 # ---------- итоги при следующем открытии (макеты 10, #o3) ----------

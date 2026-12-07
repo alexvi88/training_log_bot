@@ -6083,6 +6083,8 @@
   "seo.android_gate.store_html": "Всё равно открыть <a href=\"{href}\">App Store</a>.",
   "push.ios.finish_reminder.title": "Закрыть тренировку?",
   "push.ios.finish_reminder.body": "{sets, plural, one {Записал # подход} few {Записал # подхода} many {Записал # подходов} other {Записал # подхода}}. Закончил — закрой тренировку, посчитаю итоги.",
+  "push.ios.finish_reminder.body_named": "ПРИВЕТ АТЛЕТ. {exercise} — {sets, plural, one {# подход} few {# подхода} many {# подходов} other {# подхода}}, всё записал. Закончил — жми «Завершить».",
+  "push.ios.finish_reminder.exercises_more": "{exercise} и ещё {more}",
   "push.ios.auto_finished.title": "Закрыл тренировку сам",
   "push.ios.auto_finished.body": "Закрыл тренировку сам: {sets, plural, one {# подход} few {# подхода} many {# подходов} other {# подхода}} на месте. Итоги — в истории.",
   "finish.auto.first_title": "Закрыл за тебя твою первую тренировку.",

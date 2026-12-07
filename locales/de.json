@@ -6082,6 +6082,8 @@
   "seo.android_gate.store_html": "Trotzdem den <a href=\"{href}\">App Store</a> öffnen.",
   "push.ios.finish_reminder.title": "Training abschließen?",
   "push.ios.finish_reminder.body": "{sets, plural, one {# Satz eingetragen} other {# Sätze eingetragen}}. Fertig? Schließ das Training ab, ich rechne alles aus.",
+  "push.ios.finish_reminder.body_named": "HEY ATHLET! {exercise} — {sets, plural, one {# Satz} other {# Sätze}}, alles eingetragen. Fertig? Tipp auf „Beenden“.",
+  "push.ios.finish_reminder.exercises_more": "{exercise} + {more} weitere",
   "push.ios.auto_finished.title": "Training abgeschlossen",
   "push.ios.auto_finished.body": "Ich hab dein Training abgeschlossen: {sets, plural, one {# Satz eingetragen} other {# Sätze eingetragen}}. Zusammenfassung im Verlauf.",
   "finish.auto.first_title": "Ich hab dein erstes Training für dich abgeschlossen.",
