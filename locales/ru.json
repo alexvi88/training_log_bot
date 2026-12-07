@@ -1619,7 +1619,7 @@
   "btn.delete_export_first": "📦 Сначала выгрузить",
   "settings.delete.export_caption": "Держи архив — тут всё, что ты записал. Сохрани его, а с удалением решай ниже.",
   "export.readme.intro": "Это твой дневник целиком — всё, что ты записал сам. Каждый файл — таблица CSV: открывается в Excel, Numbers или Google Таблицах.\nВремя — по твоему часовому поясу из настроек, вес — в {unit}.",
-  "export.readme.workouts": "workouts.csv — тренировки, по строке на подход. Заметки к тренировке и к упражнению — в колонках workout_note и exercise_note. Тренировку, которая ещё идёт, я пометил status = active.",
+  "export.readme.workouts": "workouts.csv — тренировки, по строке на подход. Заметки к тренировке и к упражнению — в колонках workout_note и exercise_note. Тренировку, которая ещё идёт, я пометил status = active. У кардио вес и повторы — 0, время — в duration_sec (секунды), дистанция — в distance_m (метры).",
   "export.readme.bodyweight": "bodyweight.csv — вес тела: дата и вес.",
   "export.readme.programs": "programs.csv — программы, по строке на упражнение дня: программа, день, упражнение, цель (target) и схема прогрессии (progression).",
   "export.readme.exercises": "exercises.csv — твои упражнения: группа мышц, заметки, описание и другие названия, под которыми я их узнаю (aliases).",

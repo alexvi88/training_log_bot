@@ -1619,7 +1619,7 @@
   "btn.delete_export_first": "📦 Önce dışa aktar",
   "settings.delete.export_caption": "İşte arşiv — kaydettiğin her şey. Sakla, sonra aşağıda silmeye karar ver.",
   "export.readme.intro": "Bu senin tüm günlüğün — kendin kaydettiğin her şey. Her dosya bir CSV tablosu: Excel, Numbers ya da Google Sheets’te açılır.\nSaatler ayarlarındaki saat diliminde, ağırlıklar {unit} cinsinden.",
-  "export.readme.workouts": "workouts.csv — antrenmanlar, set başına bir satır. Antrenman ve hareket notları workout_note ve exercise_note sütunlarında. Hâlâ devam eden antrenmanda status = active yazar.",
+  "export.readme.workouts": "workouts.csv — antrenmanlar, set başına bir satır. Antrenman ve hareket notları workout_note ve exercise_note sütunlarında. Hâlâ devam eden antrenmanda status = active yazar. Kardiyoda ağırlık ve tekrar 0, süre duration_sec (saniye), mesafe distance_m (metre) sütununda.",
   "export.readme.bodyweight": "bodyweight.csv — vücut ağırlığı: tarih ve ağırlık.",
   "export.readme.programs": "programs.csv — programlar, gündeki her hareket için bir satır: program, gün, hareket, hedef ve ilerleme şeması.",
   "export.readme.exercises": "exercises.csv — hareketlerin: kas grubu, notlar, açıklama ve onları tanıdığım diğer adlar (takma adlar).",

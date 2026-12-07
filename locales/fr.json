@@ -1619,7 +1619,7 @@
   "btn.delete_export_first": "📦 Exporter d’abord",
   "settings.delete.export_caption": "Voilà l’archive — tout ce que tu as noté. Garde-la, puis décide de la suppression ci-dessous.",
   "export.readme.intro": "Voici tout ton journal — tout ce que tu as noté toi-même. Chaque fichier est un tableau CSV : il s’ouvre dans Excel, Numbers ou Google Sheets.\nLes heures sont dans le fuseau horaire de tes réglages, les poids en {unit}.",
-  "export.readme.workouts": "workouts.csv — les séances, une ligne par série. Les notes de séance et d’exercice sont dans les colonnes workout_note et exercise_note. Une séance encore en cours est marquée status = active.",
+  "export.readme.workouts": "workouts.csv — les séances, une ligne par série. Les notes de séance et d’exercice sont dans les colonnes workout_note et exercise_note. Une séance encore en cours est marquée status = active. Pour le cardio, poids et reps sont à 0, le temps est dans duration_sec (secondes) et la distance dans distance_m (mètres).",
   "export.readme.bodyweight": "bodyweight.csv — poids du corps : date et poids.",
   "export.readme.programs": "programs.csv — les programmes, une ligne par exercice d’un jour : programme, jour, exercice, objectif et schéma de progression.",
   "export.readme.exercises": "exercises.csv — tes exercices : groupe musculaire, notes, description et les autres noms sous lesquels je les connais (aliases).",
