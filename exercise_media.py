@@ -341,6 +341,17 @@ EXERCISE_IMAGE_SLUGS = {
     'Шея с блином лёжа лицом вверх': 'lying_face_up_plate_neck_resistance',
     'Жим гантелей лёжа на полу': 'dumbbell_floor_press',
     'Гиперэкстензия на полу': 'hyperextensions_with_no_hyperextension_bench',
+    # Кардио: в free-exercise-db пар «старт — конец» нет, поэтому сток не
+    # перерисовывали — кадр с тренером нарисован с нуля и лежит под базовым
+    # именем; показывается один (SINGLE_FRAME), `_2` — тот же кадр для тех,
+    # кто ждёт пару, и для «Фото» (фото этих упражнений нет).
+    'Бег на дорожке': 'treadmill_running',
+    'Бег на улице': 'outdoor_running',
+    'Велотренажёр': 'stationary_bike',
+    'Эллипс': 'elliptical_trainer',
+    'Гребной тренажёр': 'rowing_machine',
+    'Скакалка': 'jump_rope',
+    'Ходьба в гору на дорожке': 'incline_treadmill_walk',
 }
 
 
@@ -726,7 +737,7 @@ IMAGE_STYLES = ("drawing", "photo")
 # сток `_1` — подготовка на колене, а сама планка — `_2`. Рисунок такого
 # упражнения держит позу в `_1` (`_2` — та же картинка: сайт и проверки
 # ревизий ходят по паре).
-SINGLE_FRAME: dict[str, int] = {"plank": 2}
+SINGLE_FRAME: dict[str, int] = {"plank": 2, "treadmill_running": 1, "outdoor_running": 1, "stationary_bike": 1, "elliptical_trainer": 1, "rowing_machine": 1, "jump_rope": 1, "incline_treadmill_walk": 1}
 
 
 def frame_numbers(slug: str) -> tuple[int, ...]:
