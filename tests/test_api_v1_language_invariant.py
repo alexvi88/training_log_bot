@@ -881,6 +881,14 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("POST", f"/workouts/{wid}/sets/parse", json={"exercise_id": cardio_id, "text": "???"},
                  expect=400)
     await w.call("PATCH", f"/exercises/{cardio_id}", json={"measure": "weight_reps"}, expect=409)
+    # Голос у кардио: расшифровка «100 8» — не время, отказ на языке атлета.
+    await w.call("POST", f"/workouts/{wid}/sets/voice",
+                 json={"exercise_id": cardio_id, "audio_data_url": "data:audio/m4a;base64,AAAA"}, expect=400)
+    # Упражнение во встроенной «Кардио» без `measure` (старая сборка) — кардио.
+    in_group = (await w.call("POST", "/exercises",
+                             json={"name": text["exercise2"] + " 7", "group_id": cardio_tpl["group_id"]},
+                             expect=201)).json()
+    assert in_group["measure"] == "cardio"
     await w.call("GET", "/workouts/active", expect=200)
     await w.call("GET", f"/workouts/{wid}", expect=200)
     await w.call("GET", f"/workouts/{wid}/exercises/{forked_id}/next-target", expect=200)
