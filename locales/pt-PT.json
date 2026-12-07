@@ -6337,5 +6337,6 @@
   "workout.add_cardio_set_prompt": "Nova série para “{name}” — manda o tempo, por exemplo 25, ou distância e tempo: 5 km 28 min:",
   "workout.edit_sets_hint_cardio": "Toca numa série para a mudar ou apagar.\n<i>Ou manda uma nova: \"25\" ou \"5 km 28 min\".</i>",
   "workout.edit_no_sets_hint_cardio": "<i>Ainda sem séries. Manda o tempo, por exemplo \"25\" ou \"5 km 28 min\".</i>",
-  "workout.voice_cardio_failed": "Não consegui perceber o tempo no áudio{heard}. Experimenta dizer algo como \"25 minutos\" ou \"5 quilómetros, 28 minutos\"."
+  "workout.voice_cardio_failed": "Não consegui perceber o tempo no áudio{heard}. Experimenta dizer algo como \"25 minutos\" ou \"5 quilómetros, 28 minutos\".",
+  "cardio.record_duration": "🏃 Recorde: o mais longo até agora — {value} · {exercise}"
 }

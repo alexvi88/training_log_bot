@@ -76,6 +76,7 @@ import api_v1_voice
 import api_v1_weekly
 import api_v1_year
 import apple_signin
+import cardio_records
 import coach_notify
 import config
 import crowd_standing
@@ -2186,7 +2187,31 @@ async def _finish_rewards_json(
                 )
             ),
             "standing": await _safe_reward(crowd_standing.finish_standing_json(workout, user)),
+            # Рекорды кардио этой тренировки — только «самое долгое» (время
+            # одного подхода выше прошлого лучшего у этого упражнения; первое
+            # кардио упражнения — не рекорд). Пустой список, если нет.
+            # Силовые 🔥/🥇 (`is_record`, `is_gold`) — отдельно и не меняются.
+            "cardio_records": await _cardio_records_json(workout),
         }
+
+
+async def _cardio_records_json(workout) -> list[dict[str, Any]]:
+    """`rewards.cardio_records` — под языком атлета (вызывающий стоит в
+    i18n.use_lang). Сбой — пустой список: итог закрытой тренировки важнее."""
+    try:
+        records = await cardio_records.workout_records(workout)
+    except Exception:  # noqa: BLE001
+        logger.warning("cardio records failed", exc_info=True)
+        return []
+    return [
+        {
+            "exercise_id": r.exercise_id,
+            "exercise_name": r.exercise_name,
+            "kind": r.kind,
+            "text": r.text(),
+        }
+        for r in records
+    ]
 
 
 async def _safe_reward(coro) -> Any:

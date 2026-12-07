@@ -955,7 +955,13 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     wid2 = (await w.call("POST", "/workouts/active", json={}, expect=(200, 201))).json()["id"]
     set2 = (await w.call("POST", f"/workouts/{wid2}/sets", json={"exercise_id": squat_id, "weight": 80, "reps": 5},
                          expect=201)).json()
-    await w.call("POST", f"/workouts/{wid2}/finish", json={}, expect=200)
+    # Кардио дольше прошлого — рекорд «самое долгое» в итогах на языке атлета.
+    await w.call("POST", f"/workouts/{wid2}/sets", json={"exercise_id": run_id, "duration_sec": 3600},
+                 expect=201)
+    finished2 = (await w.call("POST", f"/workouts/{wid2}/finish", json={}, expect=200)).json()
+    assert [r["kind"] for r in finished2["rewards"]["cardio_records"]] == ["duration"], finished2["rewards"]
+    run_progress = (await w.call("GET", f"/exercises/{run_id}/progress/sessions", expect=200)).json()
+    assert run_progress["cardio_records"]["longest_duration_sec"] == 3600
     await w.call("PATCH", f"/workouts/{wid2}/date", json={"date": "2026-02-01"}, expect=200)
     await w.call("DELETE", f"/workouts/{wid2}/sets/{set2['id']}", expect=200)
     await w.call("DELETE", f"/workouts/{wid2}", expect=200)

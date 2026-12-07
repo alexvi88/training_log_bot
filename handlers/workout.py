@@ -30,6 +30,7 @@ import acquisition
 import ai_limits
 import ai_trainer
 import analytics
+import cardio_records
 import charts
 import chat_bottom
 import coach_notify
@@ -903,11 +904,17 @@ async def _render_logging_screen(bot, state: FSMContext, user):
 
 async def _cardio_total_line(workout_id: int, user) -> str:
     """«🏃 Кардио: 5,2 км · 28 мин» под карточкой — итог кардио за тренировку
-    (в тоннаж оно не входит). Пусто, если кардио не было."""
+    (в тоннаж оно не входит), и под ним рекорды кардио этой тренировки —
+    «🏃 Рекорд: самое долгое — 45 мин · Бег» (cardio_records: только время,
+    первое кардио упражнения — не рекорд). Пусто, если кардио не было."""
     seconds, distance = await db.workout_cardio_totals(workout_id)
     if not seconds:
         return ""
-    return "\n\n" + formatting.format_cardio_total(seconds, distance, user["unit"])
+    lines = [formatting.format_cardio_total(seconds, distance, user["unit"])]
+    workout = await db.get_workout(workout_id)
+    if workout is not None and workout["status"] == "finished":
+        lines.extend(r.text(html=True) for r in await cardio_records.workout_records(workout))
+    return "\n\n" + "\n".join(lines)
 
 
 async def _cardio_toggle_label(ex) -> str | None:
