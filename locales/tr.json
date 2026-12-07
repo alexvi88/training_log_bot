@@ -6082,6 +6082,8 @@
   "seo.android_gate.store_html": "Yine de <a href=\"{href}\">App Store</a>’u aç.",
   "push.ios.finish_reminder.title": "Antrenmanı kapatalım mı?",
   "push.ios.finish_reminder.body": "{sets, plural, one {# set kaydedildi} other {# set kaydedildi}}. Bitti mi? Antrenmanı kapat, sonuçları hesaplayayım.",
+  "push.ios.finish_reminder.body_named": "SELAM ATLET! {exercise} — {sets, plural, one {# set} other {# set}}, hepsini kaydettim. Bitti mi? «Bitir»e bas.",
+  "push.ios.finish_reminder.exercises_more": "{exercise} ve {more} tane daha",
   "push.ios.auto_finished.title": "Antrenmanını kapattım",
   "push.ios.auto_finished.body": "Antrenmanını ben kapattım: {sets, plural, one {# set kaydedildi} other {# set kaydedildi}}. Özet geçmişte.",
   "finish.auto.first_title": "İlk antrenmanını senin yerine kapattım.",

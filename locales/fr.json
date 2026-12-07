@@ -6082,6 +6082,8 @@
   "seo.android_gate.store_html": "Ouvrir quand même l'<a href=\"{href}\">App Store</a>.",
   "push.ios.finish_reminder.title": "On clôture la séance ?",
   "push.ios.finish_reminder.body": "{sets, plural, one {# série notée} other {# séries notées}}. Fini ? Clôture la séance et je calcule le bilan.",
+  "push.ios.finish_reminder.body_named": "SALUT ATHLÈTE ! {exercise} — {sets, plural, one {# série} other {# séries}}, tout est noté. Fini ? Appuie sur « Finir ».",
+  "push.ios.finish_reminder.exercises_more": "{exercise} et {more} de plus",
   "push.ios.auto_finished.title": "J'ai clôturé ta séance",
   "push.ios.auto_finished.body": "J’ai clôturé ta séance : {sets, plural, one {# série notée} other {# séries notées}}. Bilan dans l’historique.",
   "finish.auto.first_title": "J’ai clôturé ta première séance pour toi.",
