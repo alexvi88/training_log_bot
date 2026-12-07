@@ -2646,7 +2646,9 @@ async def _create_or_ask_group(event, state: FSMContext, name: str) -> None:
     data = await state.get_data()
     group_id = data.get("pending_group_id")
     if group_id is not None:
-        ex_id = await db.create_exercise(event.from_user.id, name, group_id)
+        ex_id = await db.create_exercise(
+            event.from_user.id, name, group_id, measure=await db.measure_for_new_exercise(group_id)
+        )
         await _on_exercise_chosen(event, state, ex_id)
         return
     await state.set_state(WorkoutFlow.creating_exercise_name)
@@ -2675,7 +2677,9 @@ async def pick_new_exercise_group(callback: CallbackQuery, state: FSMContext):
         await callback.answer(i18n.t("workout.group_gone"), show_alert=True)
         return
     await state.update_data(pending_new_exercise_name=None)
-    ex_id = await db.create_exercise(callback.from_user.id, name, group_id)
+    ex_id = await db.create_exercise(
+        callback.from_user.id, name, group_id, measure=await db.measure_for_new_exercise(group_id)
+    )
     await _on_exercise_chosen(callback, state, ex_id)
 
 

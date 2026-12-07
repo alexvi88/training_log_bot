@@ -6331,5 +6331,11 @@
   "api.error.cardio_duration_required": "El cardio lo anoto por tiempo. Pon los minutos, por ejemplo 25.",
   "api.error.duration_not_for_strength": "Este ejercicio lo anoto con peso y repeticiones, no con tiempo. Hazlo cardio o elige otro.",
   "api.error.bad_distance": "No entendí la distancia: revisa el número.",
-  "cardio.metric_label": "Tiempo, min"
+  "cardio.metric_label": "Tiempo, min",
+  "btn.edit_cardio_set": "✏️ Editar tiempo y distancia",
+  "workout.edit_cardio_set_prompt": "Valor actual: {set}\nEnvía el tiempo, por ejemplo 25, o distancia y tiempo: 5 km 28 min:",
+  "workout.add_cardio_set_prompt": "Nueva serie de “{name}” — envía el tiempo, por ejemplo 25, o distancia y tiempo: 5 km 28 min:",
+  "workout.edit_sets_hint_cardio": "Toca una serie para cambiarla o borrarla.\n<i>O envía una nueva: \"25\" o \"5 km 28 min\".</i>",
+  "workout.edit_no_sets_hint_cardio": "<i>Aún no hay series. Envía el tiempo, por ejemplo \"25\" o \"5 km 28 min\".</i>",
+  "workout.voice_cardio_failed": "No logré sacar el tiempo del mensaje de voz{heard}. Prueba decir algo como \"25 minutos\" o \"5 kilómetros, 28 minutos\"."
 }

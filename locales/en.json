@@ -6331,5 +6331,11 @@
   "api.error.cardio_duration_required": "I log cardio by time. Add the minutes, like 25.",
   "api.error.duration_not_for_strength": "I log this exercise by weight and reps, not time. Make it cardio or pick another one.",
   "api.error.bad_distance": "Didn't get the distance — check the number.",
-  "cardio.metric_label": "Time, min"
+  "cardio.metric_label": "Time, min",
+  "btn.edit_cardio_set": "✏️ Edit time and distance",
+  "workout.edit_cardio_set_prompt": "Current value: {set}\nSend the time, like 25, or distance and time: 5 km 28 min:",
+  "workout.add_cardio_set_prompt": "New set for “{name}” — send the time, like 25, or distance and time: 5 km 28 min:",
+  "workout.edit_sets_hint_cardio": "Tap a set to change or delete it.\n<i>Or send a new one: \"25\" or \"5 km 28 min\".</i>",
+  "workout.edit_no_sets_hint_cardio": "<i>No sets yet. Send the time, like \"25\" or \"5 km 28 min\".</i>",
+  "workout.voice_cardio_failed": "Couldn't make out the time from the voice message{heard}. Try saying something like \"twenty five minutes\" or \"five kilometers, twenty eight minutes\"."
 }

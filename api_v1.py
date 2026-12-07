@@ -890,6 +890,11 @@ async def create_exercise(request: Request) -> JSONResponse:
     measure = common.measure_field(body) if body.get("measure") is not None else None
     if measure is not None and body.get("group_id") is None:
         group_id = await db.cardio_muscle_group_id()
+    elif body.get("measure") is None and not bodyweight:
+        # Старые сборки `measure` не шлют: упражнение, заведённое во
+        # встроенной «Кардио», — кардио, как и в боте. Явное "weight_reps"
+        # оставляет вес × повторы.
+        measure = await db.measure_for_new_exercise(group_id)
     exercise_id = await db.create_exercise(user_id, name, group_id, measure=measure)
     if bodyweight:
         await db.set_exercise_bodyweight(exercise_id, True)

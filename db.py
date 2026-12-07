@@ -2693,6 +2693,19 @@ async def cardio_muscle_group_id() -> Optional[int]:
     return row["id"] if row else await other_muscle_group_id()
 
 
+async def measure_for_new_exercise(group_id: Optional[int]) -> Optional[str]:
+    """`measure` своего упражнения, которое заводят в группе `group_id`:
+    во встроенной «Кардио» — MEASURE_CARDIO (бег, заведённый в «Кардио»,
+    меряется временем без отдельного переключателя), в остальных — None."""
+    if group_id is None:
+        return None
+    cur = await conn().execute(
+        "SELECT 1 FROM muscle_groups WHERE id = ? AND user_id IS NULL AND name = ?",
+        (group_id, CARDIO_GROUP_NAME),
+    )
+    return MEASURE_CARDIO if await cur.fetchone() is not None else None
+
+
 async def other_muscle_group_id() -> Optional[int]:
     """Id встроенной группы «Другое» — куда падает упражнение без группы."""
     cur = await conn().execute(

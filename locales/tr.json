@@ -6331,5 +6331,11 @@
   "api.error.cardio_duration_required": "Kardiyoyu süreyle kaydediyorum. Dakikayı yaz, örneğin 25.",
   "api.error.duration_not_for_strength": "Bu egzersizi süreyle değil, ağırlık ve tekrarla kaydediyorum. Kardiyo yap ya da başka birini seç.",
   "api.error.bad_distance": "Mesafeyi anlamadım — sayıyı kontrol et.",
-  "cardio.metric_label": "Süre, dk"
+  "cardio.metric_label": "Süre, dk",
+  "btn.edit_cardio_set": "✏️ Süreyi ve mesafeyi düzenle",
+  "workout.edit_cardio_set_prompt": "Şu anki değer: {set}\nSüreyi gönder, örneğin 25, ya da mesafe ve süre: 5 km 28 dk:",
+  "workout.add_cardio_set_prompt": "“{name}” için yeni set — süreyi gönder, örneğin 25, ya da mesafe ve süre: 5 km 28 dk:",
+  "workout.edit_sets_hint_cardio": "Değiştirmek ya da silmek için bir sete dokun.\n<i>Ya da yenisini gönder: \"25\" ya da \"5 km 28 dk\".</i>",
+  "workout.edit_no_sets_hint_cardio": "<i>Henüz set yok. Süreyi gönder, örneğin \"25\" ya da \"5 km 28 dk\".</i>",
+  "workout.voice_cardio_failed": "Sesli mesajdan{heard} süreyi çıkaramadım. Şöyle bir şey söylemeyi dene: \"25 dakika\" ya da \"5 kilometre, 28 dakika\"."
 }
