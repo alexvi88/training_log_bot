@@ -50,7 +50,7 @@ TITLE_LIMIT = 32
 BODY_LIMIT = 110
 
 # Variable-length data (an exercise name, at most config.MAX_EXERCISE_NAME_LENGTH
-# = 60 chars) gets clipped to this many characters BEFORE it goes into a
+# = 200 chars) gets clipped to this many characters BEFORE it goes into a
 # template — bounding the one slot that can run long, rather than truncating
 # the whole assembled sentence after the fact (which is the failure mode this
 # module exists to avoid). 24 leaves every template above comfortably inside

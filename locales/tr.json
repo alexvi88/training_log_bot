@@ -978,7 +978,6 @@
   "import.err_empty_name": "hareket adı boş",
   "import.err_generic_parse": "ağırlığı ya da tekrarı okuyamadım",
   "import.err_line": "Satır {n}: {message}",
-  "import.err_name_too_long": "hareket adı {max} karakterden uzun — dosyada kısalt",
   "import.err_negative_weight": "negatif ağırlık ({weight})",
   "import.err_not_integer": "{label}: \"{text}\" tam sayı değil",
   "import.err_reps_nonpositive": "tekrar 0 ya da altında",

@@ -978,7 +978,6 @@
   "import.err_empty_name": "leerer Übungsname",
   "import.err_generic_parse": "konnte Gewicht oder Wdh. nicht lesen",
   "import.err_line": "Zeile {n}: {message}",
-  "import.err_name_too_long": "Übungsname ist länger als {max} Zeichen — kürz ihn in der Datei",
   "import.err_negative_weight": "negatives Gewicht ({weight})",
   "import.err_not_integer": "{label}: \"{text}\" ist keine ganze Zahl",
   "import.err_reps_nonpositive": "Wdh. bei 0 oder darunter",
