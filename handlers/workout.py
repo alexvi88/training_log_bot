@@ -957,6 +957,34 @@ async def _log_cardio_text(message: Message, state: FSMContext, data: dict, acti
     await _render_logging_screen(message.bot, state, user)
 
 
+async def _log_cardio_voice(message: Message, state: FSMContext, active: int, transcript: str) -> None:
+    """Кардио-подход голосом: «двадцать пять минут», «пять километров,
+    двадцать восемь минут» — расшифровка уже оплачена и посчитана в квоте
+    голоса (ai_limits.KIND_VOICE, как у силового), дальше тот же разбор, что
+    у строки (voice_parse.transcript_to_cardio_line → parse_cardio_line)."""
+    line = voice_parse.transcript_to_cardio_line(transcript)
+    try:
+        cardio = parse_cardio_line(line) if line else None
+    except ParseError:
+        cardio = None
+    if cardio is None:
+        heard = i18n.t("workout.voice_heard", transcript=escape(transcript)) if transcript else ""
+        await message.reply(i18n.t("workout.voice_cardio_failed", heard=heard))
+        return
+    # Пишем в то кардио-упражнение, для которого записан голос, даже если
+    # за время расшифровки человек переключился на другое.
+    data = await state.get_data()
+    block_id = (data.get("open_blocks") or {}).get(active)
+    try:
+        with lifecycle_events.set_input("voice"):
+            await _log_cardio(block_id, active, cardio.duration_sec, cardio.distance_m)
+    except WorkoutClosedError:
+        await _explain_workout_closed(message, state)
+        return
+    user = await db.get_user(message.from_user.id)
+    await _render_logging_screen(message.bot, state, user)
+
+
 async def _log_cardio(block_id: int, exercise_id: int, duration_sec: int, distance_m: float | None) -> None:
     if not await db.block_accepts_sets(block_id):
         raise WorkoutClosedError
@@ -3597,11 +3625,7 @@ async def log_set_voice(message: Message, state: FSMContext):
         if not block.preview:
             return
     active_id = (await state.get_data()).get("active_exercise_id")
-    if active_id is not None and seed_data.is_cardio(await db.get_exercise(active_id)):
-        # Голосом пишутся «вес повторы»; кардио — строкой. До расшифровки:
-        # платить за неё, чтобы потом отказать, незачем.
-        await message.reply(i18n.t("workout.cardio_hint"))
-        return
+    cardio = active_id is not None and seed_data.is_cardio(await db.get_exercise(active_id))
     try:
         buf = await message.bot.download(message.voice)
         buf.name = "voice.ogg"
@@ -3613,6 +3637,9 @@ async def log_set_voice(message: Message, state: FSMContext):
         await message.reply(i18n.t("workout.voice_transcription_failed"))
         return
 
+    if cardio:
+        await _log_cardio_voice(message, state, active_id, transcript or "")
+        return
     line, dropped_sets = voice_parse.transcript_to_sets_line_with_hint(transcript or "")
     try:
         parsed = parse_sets_line(line) if line else None

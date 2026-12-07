@@ -356,3 +356,95 @@ def transcript_to_sets_line_with_hint(text: str) -> tuple[str | None, bool]:
         else:
             lines.append(f"{_format_number(nums[0])} {_format_number(nums[1])}")
     return (", ".join(lines) if lines else None), dropped
+
+
+# ---------- кардио: «пять километров двадцать восемь минут» → «5 км 28 мин» ----------
+#
+# Голосом кардио-подход звучит не «вес на повторы», а «время» и, может быть,
+# «дистанция»: «двадцать пять минут», «5 км 28 минут», «пробежал пять с
+# половиной километров за полчаса», «one hour», «three miles thirty minutes».
+# Числа читаются тем же _chunk_to_numbers, что у подходов; слово единицы
+# закрывает число перед ним. Дальше строку разбирает parser.parse_cardio_line
+# — один разбор на текст и голос.
+
+_CARDIO_UNIT_WORDS = {
+    "км": ("км", "километр", "километра", "километров", "километре", "km", "kilometer",
+           "kilometers", "kilometre", "kilometres", "k"),
+    "mi": ("миля", "мили", "миль", "милю", "mile", "miles", "mi"),
+    "м": ("метр", "метра", "метров", "м", "meter", "meters", "metre", "metres", "m"),
+    "ч": ("час", "часа", "часов", "ч", "hour", "hours", "h", "hr", "hrs"),
+    "мин": ("минута", "минуты", "минут", "минуту", "минутки", "минуток", "мин", "minute",
+            "minutes", "min", "mins"),
+    "с": ("секунда", "секунды", "секунд", "секунду", "сек", "second", "seconds", "sec", "secs", "s"),
+}
+_CARDIO_UNIT_BY_WORD = {word: unit for unit, words in _CARDIO_UNIT_WORDS.items() for word in words}
+# «полчаса» / «half an hour» — тридцать минут одним словом.
+_HALF_HOUR_WORDS = {"полчаса", "получаса"}
+_THOUSAND_WORDS = {"тысяча", "тысячи", "тысяч", "тысячу", "thousand"}
+_CARDIO_TOKEN_RE = re.compile(r"\d+:\d{2}(?::\d{2})?|\d+[.,]\d+|[а-яёa-z]+|\d+", re.IGNORECASE)
+
+
+def transcript_to_cardio_line(text: str) -> str | None:
+    """Строка для parser.parse_cardio_line из расшифровки голосового («5 км 28
+    мин», «25», «1:05:00») или None, если чисел нет вовсе. Слова, которые не
+    числа и не единицы («пробежал», «за», имя упражнения), — просто граница."""
+    if not text:
+        return None
+    parts: list[str] = []
+    pending: list[str] = []
+    bare: list[float] = []
+
+    kilo = 0.0
+
+    def numbers() -> list[float]:
+        # «две тысячи пятьсот (метров)»: тысячи копятся отдельно и садятся на
+        # первое число после них — или стоят сами по себе.
+        nonlocal kilo
+        nums = _chunk_to_numbers(" ".join(pending)) if pending else []
+        pending.clear()
+        if kilo:
+            if nums:
+                nums[0] += kilo
+            else:
+                nums = [kilo]
+            kilo = 0.0
+        return nums
+
+    lowered = text.lower()
+    lowered = re.sub(r"\bhalf an hour\b", "полчаса", lowered)
+    for tok in _CARDIO_TOKEN_RE.findall(lowered):
+        if ":" in tok:
+            bare.extend(numbers())
+            parts.append(tok)
+            continue
+        if tok[0].isdigit() and ("." in tok or "," in tok):
+            # «5,2 км» — дробь цифрами; _chunk_to_numbers её бы разрезал.
+            bare.extend(numbers())
+            bare.append(float(tok.replace(",", ".")))
+            continue
+        if tok in _THOUSAND_WORDS:
+            nums = numbers()
+            kilo = (nums.pop() if nums else 1) * 1000
+            bare.extend(nums)
+            continue
+        if tok in _HALF_HOUR_WORDS:
+            bare.extend(numbers())
+            parts.append("30 мин")
+            continue
+        unit = _CARDIO_UNIT_BY_WORD.get(tok)
+        if unit is None:
+            pending.append(tok)
+            continue
+        nums = numbers()
+        value = nums.pop() if nums else (bare.pop() if bare else (1 if unit == "ч" else None))
+        bare.extend(nums)
+        if value is None:
+            continue
+        parts.append(f"{_format_number(value)} {unit}")
+    bare.extend(numbers())
+    if not parts and not bare:
+        return None
+    # Голое число без единицы — минуты, и только одно (как в parse_cardio_line):
+    # «пять двадцать восемь» не угадываем.
+    parts.extend(_format_number(n) for n in bare)
+    return " ".join(parts)

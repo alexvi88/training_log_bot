@@ -1655,24 +1655,33 @@ async def _log_cardio_from_text(
     """Строка кардио-подхода — «25», «5 км 28 мин», «5.2km 28:30» — тем же
     разбором, что у бота (parser.parse_cardio_line). Ошибка — 400 с подсказкой
     тренера на языке атлета, как у строки подходов."""
-    user_id = workout["user_id"]
     with i18n.use_lang(user["lang"] if user else "ru"):
         try:
             cardio = parser.parse_cardio_line(text)
         except parser.ParseError as exc:
             raise ApiError(400, "unparsed_input", "cardio line not parsed", human=exc.message) from exc
+    set_row = await _append_cardio_set(
+        workout, exercise_id, cardio, body, idempotency_key,
+        lifecycle_events.client_set_input(body.get("input")) or "typed",
+    )
+    return JSONResponse({"sets": [_set_json(set_row)], "bodyweight_prompt": None}, status_code=201)
+
+
+async def _append_cardio_set(
+    workout, exercise_id: int, cardio: "parser.ParsedCardio", body: dict[str, Any],
+    idempotency_key: Optional[str], how: str,
+):
+    """Записать разобранный кардио-подход (строкой или голосом) в открытую
+    тренировку; `how` — способ ввода для события set_logged."""
     block_id = await _block_for_exercise(workout["id"], exercise_id)
-    with lifecycle_events.set_input(lifecycle_events.client_set_input(body.get("input")) or "typed"):
+    with lifecycle_events.set_input(how):
         set_id = await db.append_set(
             block_id, exercise_id, 0, 0.0, 0, None,
-            user_id=user_id, idempotency_key=idempotency_key,
+            user_id=workout["user_id"], idempotency_key=idempotency_key,
             created_at=common.set_created_at(body, workout),
             duration_sec=cardio.duration_sec, distance_m=cardio.distance_m,
         )
-    return JSONResponse(
-        {"sets": [_set_json(await db.get_set(set_id))], "bodyweight_prompt": None},
-        status_code=201,
-    )
+    return await db.get_set(set_id)
 
 
 def _line_number(value: float) -> str:
@@ -1813,10 +1822,7 @@ async def log_set_from_voice(request: Request) -> JSONResponse:
     exercise_id = _require(body, "exercise_id", int)
     idempotency_key = common.optional_str(body, "idempotency_key")
     exercise = await _owned_exercise(exercise_id, user_id)
-    if seed_data.is_cardio(exercise):
-        # Голосом пишутся «вес повторы»; кардио — строкой или полями времени.
-        # До расшифровки: платить за неё, чтобы потом отказать, незачем.
-        raise ApiError(400, "cardio_duration_required", "voice input is not supported for cardio")
+    cardio = seed_data.is_cardio(exercise)
 
     user = await db.get_user(user_id)
     with i18n.use_lang(user["lang"] if user else "ru"):
@@ -1830,6 +1836,31 @@ async def log_set_from_voice(request: Request) -> JSONResponse:
             ),
             transcribe_failed_message=i18n.t("ai.screen.voice_transcribe_failed"),
         )
+        if cardio:
+            # Кардио голосом: «двадцать пять минут», «5 км 28 минут» — та же
+            # расшифровка (и та же квота голоса), дальше разбор строки кардио.
+            line = voice_parse.transcript_to_cardio_line(transcript)
+            try:
+                parsed_cardio = parser.parse_cardio_line(line) if line else None
+            except parser.ParseError:
+                parsed_cardio = None
+            if parsed_cardio is None:
+                raise ApiError(
+                    400, "unparsed_input", "no cardio time in transcript",
+                    human=i18n.t("workout.voice_cardio_failed", heard=""),
+                )
+    if cardio:
+        set_row = await _append_cardio_set(
+            workout, exercise_id, parsed_cardio, body, idempotency_key, "voice"
+        )
+        return JSONResponse(
+            {
+                "sets": [_set_json(set_row)], "transcript": transcript, "dropped_sets": 0,
+                "bodyweight_prompt": None,
+            },
+            status_code=201,
+        )
+    with i18n.use_lang(user["lang"] if user else "ru"):
         line, dropped_sets = voice_parse.transcript_to_sets_line_with_hint(transcript)
         parsed = None
         if line:
