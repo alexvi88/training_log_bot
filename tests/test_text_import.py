@@ -90,9 +90,11 @@ def test_clean_rows_rejects_nonsense_and_counts_undated():
         TODAY,
     )
     assert rows == [
-        {"date": "2026-03-01", "exercise": "Жим лёжа", "weight": 100.0, "unit": None, "reps": 8, "note": None},
+        {"date": "2026-03-01", "exercise": "Жим лёжа", "weight": 100.0, "unit": None, "reps": 8, "note": None,
+         "duration_sec": None, "distance_m": None},
         # Без даты — не брак: дату проставит _stitch_dates по куску выше.
-        {"date": None, "exercise": "Присед", "weight": 100.0, "unit": None, "reps": 5, "note": None},
+        {"date": None, "exercise": "Присед", "weight": 100.0, "unit": None, "reps": 5, "note": None,
+         "duration_sec": None, "distance_m": None},
     ]
     assert undated == 2
 
@@ -115,13 +117,13 @@ def test_rows_to_csv_orders_by_date_and_converts_marked_units():
     ]
     # Смесь единиц — в единице аккаунта, и колонка подписана ею (weight_kg).
     assert text_import.rows_to_csv(rows, "kg").splitlines() == [
-        "date,exercise,weight_kg,reps,notes",
-        '2026-03-01,"Жим, узкий",100,8,последний тяжело',
-        "2026-03-01,Подтягивания,0,10,",
-        "2026-03-02,Присед,102.06,5,",
+        "date,exercise,weight_kg,reps,notes,duration_sec,distance_m",
+        '2026-03-01,"Жим, узкий",100,8,последний тяжело,,',
+        "2026-03-01,Подтягивания,0,10,,,",
+        "2026-03-02,Присед,102.06,5,,,",
     ]
     lb = text_import.rows_to_csv([{"date": "2026-03-01", "exercise": "Жим", "weight": 100.0, "unit": "kg", "reps": 5}], "lb")
-    assert lb.splitlines()[1] == "2026-03-01,Жим,100,5,"
+    assert lb.splitlines()[1] == "2026-03-01,Жим,100,5,,,"
     assert lb.splitlines()[0].startswith("date,exercise,weight_kg,")
 
 
@@ -134,7 +136,9 @@ def test_notes_all_in_pounds_go_out_in_pounds_once():
 
     rows = [{"date": "2025-12-28", "exercise": "жим", "weight": 225.0, "unit": "lb", "reps": 5}]
     csv_text = text_import.rows_to_csv(rows, "kg")
-    assert csv_text.splitlines()[:2] == ["date,exercise,weight_lbs,reps,notes", "2025-12-28,жим,225,5,"]
+    assert csv_text.splitlines()[:2] == [
+        "date,exercise,weight_lbs,reps,notes,duration_sec,distance_m", "2025-12-28,жим,225,5,,,",
+    ]
     headers, data, _ = _read_table(csv_text)
     mapping = _auto_detect(headers)
     workouts = _build_workout_groups(data, mapping, weight_factor=_weight_factor(headers, mapping, "kg"))
@@ -370,3 +374,93 @@ async def test_convert_reads_numeric_dates_in_athlete_order(fresh_db, monkeypatc
     assert order_seen == ["month/day" if lang == "en" else "day.month"]
     # Системный промпт — общий кэшируемый префикс, язык в нём не живёт.
     assert prompts_seen == [text_import._SYSTEM_PROMPT]
+
+
+# ---------- кардио из заметок ----------
+
+
+def _cardio(date, name, seconds, meters=None):
+    return {
+        "date": date, "exercise": name, "weight": 0, "unit": "unknown", "reps": 0, "note": None,
+        "duration_sec": seconds, "distance_m": meters,
+    }
+
+
+def test_schema_and_prompt_know_cardio():
+    item = text_import._SCHEMA["json_schema"]["schema"]["properties"]["sets"]["items"]
+    assert {"duration_sec", "distance_m"} <= set(item["required"])
+    assert "treadmill 20 minutes" in text_import._SYSTEM_PROMPT
+    # Промпт — без кириллицы (модуль в i18n_coverage.LOCALIZED).
+    assert not any("а" <= ch.lower() <= "я" for ch in text_import._SYSTEM_PROMPT)
+
+
+def test_clean_rows_keeps_cardio_with_and_without_distance():
+    rows, undated = text_import._clean_rows(
+        [
+            _cardio("2026-03-01", "бег", 1680, 5000),
+            _cardio("2026-03-01", "дорожка", 1200),            # только время
+            _cardio("2026-03-01", "велик", 2400, -3),          # кривая дистанция — без неё
+            _cardio("2026-03-01", "бег", 0, 5000),             # без времени — брак
+            _cardio("2026-03-01", "бег", 200_000),             # больше суток — брак
+        ],
+        TODAY,
+    )
+    assert undated == 0
+    assert [(r["exercise"], r["weight"], r["reps"], r["duration_sec"], r["distance_m"]) for r in rows] == [
+        ("бег", 0.0, 0, 1680, 5000.0), ("дорожка", 0.0, 0, 1200, None), ("велик", 0.0, 0, 2400, None),
+    ]
+
+
+def test_rows_to_csv_writes_cardio_rows_readable_by_import():
+    from handlers.csv_import import _auto_detect, _build_workout_groups, _read_table
+
+    rows, _ = text_import._clean_rows(
+        [
+            _cardio("2026-03-01", "бег", 1680, 5200),
+            _cardio("2026-03-01", "дорожка", 1200),
+            {**_set("2026-03-01", "жим", 225, 5, unit="lb"), "note": None, "duration_sec": None, "distance_m": None},
+        ],
+        TODAY,
+    )
+    csv_text = text_import.rows_to_csv(rows, "kg")
+    # Кардио единицу веса не сдвигает: силовое целиком в фунтах — weight_lbs.
+    assert csv_text.splitlines() == [
+        "date,exercise,weight_lbs,reps,notes,duration_sec,distance_m",
+        "2026-03-01,бег,0,0,,1680,5200",
+        "2026-03-01,дорожка,0,0,,1200,",
+        "2026-03-01,жим,225,5,,,",
+    ]
+    headers, data, _ = _read_table(csv_text)
+    entries = {e["name"]: e for e in _build_workout_groups(data, _auto_detect(headers))[0]["entries"]}
+    assert entries["бег"]["cardio"] == [[1680, 5200.0]]
+    assert entries["дорожка"]["cardio"] == [[1200, None]]
+    assert entries["жим"]["sets"] and "cardio" not in entries["жим"]
+
+
+async def test_convert_cardio_notes_then_import_as_cardio(fresh_db, monkeypatch):
+    uid = 911
+    _install(monkeypatch, [[
+        _cardio("2026-03-01", "бег", 1680, 5000),
+        _cardio("2026-03-01", "велик", 2400),
+        _set("2026-03-01", "Жим лёжа", 100, 8),
+    ]])
+    c = await _client(fresh_db, uid)
+    r = await c.post(
+        "/import/text/convert", json={"text": "01.03\nбег 5 км 28 мин\nвелик 40 мин\nжим 100 8"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["set_count"] == 3
+    monkeypatch.setattr(ai_trainer, "is_configured", lambda: False)
+    r = await c.post("/import/csv", json={"csv": body["csv"]})
+    assert r.status_code == 200, r.text
+    cur = await db.conn().execute(
+        "SELECT e.display_name, e.measure, s.weight, s.reps, s.duration_sec, s.distance_m "
+        "FROM sets s JOIN exercises e ON e.id = s.exercise_id WHERE e.user_id = ? ORDER BY s.id",
+        (uid,),
+    )
+    got = {r["display_name"]: dict(r) for r in await cur.fetchall()}
+    assert (got["бег"]["measure"], got["бег"]["duration_sec"], got["бег"]["distance_m"]) == ("cardio", 1680, 5000)
+    assert (got["велик"]["measure"], got["велик"]["duration_sec"], got["велик"]["distance_m"]) == ("cardio", 2400, None)
+    assert got["Жим лёжа"]["measure"] is None and got["Жим лёжа"]["reps"] == 8
+    await c.aclose()
