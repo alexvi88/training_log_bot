@@ -139,3 +139,27 @@ async def test_bot_finish_card_shows_cardio_record_line(fresh_db):
         "🏃 Кардио: 45 мин",
         "🏃 Рекорд: самое долгое — 45 мин · Бег &lt;дорожка&gt;",
     ]
+
+
+async def test_time_only_offline_path_and_totals(fresh_db):
+    """Только время, без дистанции, — по офлайн-пути (ключ попытки и время
+    подхода с телефона, повтор после закрытия): итог тренировки, прогресс и
+    рекорды не падают на пустой дистанции."""
+    client = await _client(fresh_db, 745)
+    run = (await client.post("/exercises", json={"name": "Бег", "measure": "cardio"})).json()
+    wid = (await client.post("/workouts/active", json={})).json()["id"]
+    body = {"exercise_id": run["id"], "duration_sec": 1500, "distance_m": None, "idempotency_key": "off-1"}
+    first = await client.post(f"/workouts/{wid}/sets", json=body)
+    assert first.status_code == 201, first.text
+    assert (first.json()["duration_sec"], first.json()["distance_m"]) == (1500, None)
+    finished = (await client.post(f"/workouts/{wid}/finish", json={})).json()
+    assert finished["cardio_sec"] == 1500 and finished["cardio_distance_m"] is None
+    assert finished["rewards"]["cardio_records"] == []
+    # Досылка того же подхода после закрытия — тот же подход, не 409.
+    again = await client.post(f"/workouts/{wid}/sets", json=body)
+    assert again.status_code == 201 and again.json()["id"] == first.json()["id"]
+    series = (await client.get(f"/exercises/{run['id']}/progress/sessions")).json()
+    point = series["points"][0]
+    assert (point["duration_sec"], point["distance_m"], point["sets_text"]) == (1500, None, "25 мин")
+    assert series["cardio_records"]["longest_duration_sec"] == 1500
+    await client.aclose()
