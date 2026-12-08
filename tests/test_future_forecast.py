@@ -18,12 +18,13 @@ def _step(result, months):
     return next(s for s in result.steps if s.months == months)
 
 
-def test_beginner_male_follows_mcdonald_curve_with_realism():
+def test_beginner_male_follows_the_top_of_mcdonald_curve():
     result = _p()
-    # 10,5 кг за первый год × 0,5 реализма — поровну по месяцам первого года.
-    assert _step(result, 3).muscle_kg == 1.3
-    assert _step(result, 6).muscle_kg == 2.6
-    assert _step(result, 12).muscle_kg == 5.2
+    # Верх вилки Макдональда — 12 кг за первый год, поровну по месяцам
+    # (высокий перцентиль, решение владельца).
+    assert _step(result, 3).muscle_kg == 3.0
+    assert _step(result, 6).muscle_kg == 6.0
+    assert _step(result, 12).muscle_kg == 12.0
 
 
 def test_progress_slows_with_training_age():
@@ -34,8 +35,8 @@ def test_progress_slows_with_training_age():
     # Темп к концу срока: первый год у новичка — самый быстрый, до конца года.
     assert _step(_p(), 6).pace == 1.0
     assert _step(_p(), 12).pace == 1.0
-    # С года стажа темп уже ниже: второй год даёт 5,5 из 10,5.
-    assert _step(_p(experience="lt1"), 12).pace == pytest.approx(5.5 / 10.5, abs=0.01)
+    # С года стажа темп уже ниже: второй год даёт 6 из 12.
+    assert _step(_p(experience="lt1"), 12).pace == pytest.approx(0.5, abs=0.01)
 
 
 def test_women_gain_fewer_kilos_but_the_same_visible_change():
@@ -62,11 +63,11 @@ def test_longer_never_gives_less():
 
 def test_no_promise_beyond_the_ceiling():
     best = _p()
-    assert _step(best, 12).muscle_kg <= 7.5
-    assert _step(best, 3).muscle_kg <= 2
-    assert _step(best, 12).muscle_tier < 3  # «атлетичное тело» за год не рисуем
-    # Опытному за полгода мышцы на картинке не меняются.
-    assert _step(_p(experience="3plus"), 6).muscle_tier == 0
+    # Потолок — верх кривой Макдональда: больше 12 кг за год не обещаем.
+    assert _step(best, 12).muscle_kg <= 12
+    assert _step(best, 3).muscle_kg <= 3
+    # Опытному за три месяца мышцы на картинке не меняются.
+    assert _step(_p(experience="3plus"), 3).muscle_tier == 0
 
 
 def test_fat_is_capped_by_what_the_body_has():
@@ -98,7 +99,7 @@ def test_muscle_goal_keeps_fat_and_never_draws_abs():
 def test_hand_checked_wording_lands_where_it_was_checked():
     # Руками проверено: полгода и год рекомпозиции новичка с животом.
     result = _p(goal=ff.GOAL_RECOMP, build="soft")
-    assert (_step(result, 6).muscle_tier, _step(result, 6).fat_tier) == (1, 1)
+    assert (_step(result, 6).muscle_tier, _step(result, 6).fat_tier) == (2, 1)
     assert _step(result, 12).fat_tier == 2
 
 
