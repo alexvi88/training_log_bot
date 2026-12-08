@@ -1,4 +1,4 @@
-"""REST `/v1` для «Ты через 2 года» — ядро в future_you.py, только приложение.
+"""REST `/v1` для «Ты через год» — ядро в future_you.py, только приложение.
 
 - `GET /future/setup` → `{ai_consent, left_today, daily_limit, horizons, unit,
   prefill, options}`: варианты анкеты с подписями на языке атлета и
@@ -7,7 +7,7 @@
   weight_kg?, image_data_url? (photo) | build, skin, hair (avatar) | hero_id
   (hero)}` →
   `{mode, panels: [{months, image}], steps: [{months, label, muscle, fat,
-  line}], summary, note, left_today}`. Четыре кадра (0, 6, 12, 24 месяца) —
+  line}], summary, note, left_today}`. Четыре кадра (0, 3, 6, 12 месяцев) —
   JPEG data: URL, на сервере не хранятся.
 
 Ошибки: 403 `ai_consent_required` (то же согласие, что у тренера), 429

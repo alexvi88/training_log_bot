@@ -1,4 +1,4 @@
-"""«Ты через 2 года» (`/v1/future*`): анкета, проверка фото, генерация сетки,
+"""«Ты через год» (`/v1/future*`): анкета, проверка фото, генерация сетки,
 отказы без списания квоты, ничего не хранится."""
 
 from __future__ import annotations
@@ -121,7 +121,7 @@ async def test_setup_prefills_from_the_diary(fresh_db, monkeypatch):
     )
     await fresh_db.conn().commit()
     body = (await client.get("/future/setup")).json()
-    assert body["horizons"] == [6, 12, 24]
+    assert body["horizons"] == [3, 6, 12]
     assert body["daily_limit"] == config.AI_FUTURE_DAILY_LIMIT
     assert body["left_today"] == config.AI_FUTURE_DAILY_LIMIT
     assert body["prefill"] == {
@@ -151,8 +151,8 @@ async def test_photo_mode_draws_four_panels_and_stores_nothing(fresh_db, monkeyp
     resp = await client.post("/future", json=_photo_body())
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert [p["months"] for p in body["panels"]] == [0, 6, 12, 24]
-    assert [s["months"] for s in body["steps"]] == [0, 6, 12, 24]
+    assert [p["months"] for p in body["panels"]] == [0, 3, 6, 12]
+    assert [s["months"] for s in body["steps"]] == [0, 3, 6, 12]
     colors = []
     for panel in body["panels"]:
         assert panel["image"].startswith("data:image/jpeg;base64,")
@@ -189,7 +189,7 @@ async def test_avatar_mode_generates_without_a_photo(fresh_db, monkeypatch):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert len(body["panels"]) == 4
-    assert body["steps"][3]["label"] == "2 года"
+    assert body["steps"][3]["label"] == "1 год"
     assert body["steps"][1]["fat"] is None  # цель «мышцы» — жир не трогаем
     assert "мышц" in body["steps"][1]["muscle"]
     fakes.vision.assert_not_awaited()

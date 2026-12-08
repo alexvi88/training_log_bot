@@ -408,7 +408,7 @@ OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.5-sunburst")
 OPENAI_IMAGE_QUALITY = os.getenv("OPENAI_IMAGE_QUALITY", "medium")
 OPENAI_IMAGE_SIZE = os.getenv("OPENAI_IMAGE_SIZE", "1024x1536")
 OPENAI_IMAGE_INPUT_FIDELITY = os.getenv("OPENAI_IMAGE_INPUT_FIDELITY", "")
-# Кэш картинок «Ты через 2 года» для готовых героев и рисунка (`future_cache`):
+# Кэш картинок «Ты через год» для готовых героев и рисунка (`future_cache`):
 # фото атлета туда не попадает. Уборка — то, что не читали столько дней.
 FUTURE_CACHE_DIR = os.getenv("FUTURE_CACHE_DIR", "/data/media/future_cache")
 FUTURE_CACHE_RETENTION_DAYS = int(os.getenv("FUTURE_CACHE_RETENTION_DAYS", "60"))
@@ -737,7 +737,7 @@ def video_analysis_available() -> bool:
 # деньгам за те дни должен считать их по своей ставке, а не по дефолтной.
 # Удалять строки нельзя, пока в cost_events есть такие записи (90 дней).
 LLM_PRICES_USD_PER_1K: dict[str, tuple[float, float]] = {
-    # Картиночная модель «Ты через 2 года» (future_you.py). Владелец сверил в
+    # Картиночная модель «Ты через год» (future_you.py). Владелец сверил в
     # Playground: одна генерация (quality medium, 1024×1536, фото на входе) —
     # ~$0.02. Ставки подобраны под это: ~1.8к входа × $2.5/1M + ~1.6к выхода ×
     # $10/1M ≈ $0.02. Поправить без кода — FUTURE_PRICE_IN/OUT_PER_1K.
@@ -961,7 +961,7 @@ AI_IMPORT_DAILY_LIMIT = int(os.getenv("AI_IMPORT_DAILY_LIMIT", "10"))
 # человека, который разбирает свой список после переезда из Hevy.
 AI_MERGE_SUGGEST_DAILY_LIMIT = int(os.getenv("AI_MERGE_SUGGEST_DAILY_LIMIT", "30"))
 
-# «Ты через 2 года» (future_you.py, `POST /v1/future`): сколько картинок в
+# «Ты через год» (future_you.py, `POST /v1/future`): сколько картинок в
 # сутки на человека. Одна генерация — одна сетка 2×2 (сейчас, 6, 12, 24
 # месяца), самый дорогой одиночный шаг продукта после разбора видео, поэтому
 # потолок низкий, а SOFT-потолок по деньгам выключает его первым

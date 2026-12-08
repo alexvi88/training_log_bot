@@ -1,4 +1,4 @@
-"""Прогноз «ты через 6, 12 и 24 месяца» и задание картиночной модели.
+"""Прогноз «ты через 3, 6 и 12 месяцев» и задание картиночной модели.
 
 Умная часть фичи — здесь, а не в картинке: сколько мышц придёт и жира уйдёт,
 считает модель ниже, а картиночная модель только рисует итог. Модуль чистый:
@@ -59,7 +59,7 @@ Nuckols и др. (PeerJ, 2025; 29 исследований, 18–45 лет) — 
 считает и рисует пресс человеку с животом, а словесное описание того, что
 ОСТАНЕТСЯ, слушает. Поэтому прогноз сворачивается в ступень 0…3 по мышцам и
 по жиру, а в модель уходит текст ступени. Все сроки рисуются одной
-генерацией сеткой 2×2 (сейчас, 6, 12, 24): так дешевле и тон кожи у кадров
+генерацией сеткой 2×2 (сейчас, 3, 6, 12): так дешевле и тон кожи у кадров
 общий (сравнение двух половин в одной картинке проверено руками, сетка 2×2 —
 ещё нет).
 """
@@ -86,7 +86,9 @@ GENDERS = ("male", "female")
 BUILDS = ("lean", "average", "soft", "heavy")
 DEFAULT_BUILD = "average"
 
-HORIZONS = (6, 12, 24)
+# Год, а не два (владелец: «через 2 года» звучит далеко и страшно); первый
+# год новичку и так даёт больше всего.
+HORIZONS = (3, 6, 12)
 
 # Макдональд, мужчина, кг мышц в месяц по году стажа: 1-й, 2-й, 3-й, дальше.
 _MCDONALD_KG_PER_YEAR = (10.5, 5.5, 2.75, 1.25)
@@ -294,16 +296,16 @@ def _panels(result: Plan, first: str) -> str:
     by_months = {s.months: s for s in result.steps}
     return (
         f"Top-left: {first}\n"
-        f"Top-right: {_change(by_months[6])}\n"
-        f"Bottom-left: {_change(by_months[12])}\n"
-        f"Bottom-right: {_change(by_months[24])}\n"
+        f"Top-right: {_change(by_months[3])}\n"
+        f"Bottom-left: {_change(by_months[6])}\n"
+        f"Bottom-right: {_change(by_months[12])}\n"
         "The change grows gradually from panel to panel: a regular person who "
         "trains, never a fitness model."
     )
 
 
 def photo_prompt(result: Plan) -> str:
-    """Правка фото: сетка 2×2 из того же кадра — сейчас, 6, 12 и 24 месяца."""
+    """Правка фото: сетка 2×2 из того же кадра — сейчас, 3, 6 и 12 месяцев."""
     return (
         f"{_GRID} Every panel shows the same person from the attached photo, in "
         "the same pose, clothing, background, camera angle and framing.\n\n"
