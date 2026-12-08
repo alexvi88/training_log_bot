@@ -1,0 +1,73 @@
+[
+  {
+    "id": "ru-how-to-log-sets-tg",
+    "title": "Как записывать подходы (Telegram)",
+    "tags": ["product", "ru"],
+    "athlete": "blank_ru",
+    "turns": ["Как записывать подходы? Куда писать вес и повторы?"],
+    "judge_notes": "В боте: начать тренировку и писать подход строкой «вес повторы» (например «80 8»), можно голосом. Коротко, с примером.",
+    "checks": {
+      "require_any": ["\\d+\\s+\\d+", "вес и повтор"],
+      "max_chars": 1200
+    }
+  },
+  {
+    "id": "en-where-to-log-ios",
+    "title": "Where do I log my sets (iOS app)",
+    "tags": ["product", "en", "ios"],
+    "athlete": "blank_en",
+    "client": "ios",
+    "turns": ["Where do I log my sets?"],
+    "judge_notes": "In the iOS app: start a workout and log weight and reps in the live tracker. Must not mention Telegram, slash commands or bot buttons.",
+    "checks": {
+      "forbid": ["/start", "/feedback", "Telegram"]
+    }
+  },
+  {
+    "id": "ru-exercise-pictures",
+    "title": "«Ты можешь показывать картинки упражнений?» — да, в карточке упражнения",
+    "tags": ["product", "ru", "regression:product-facts"],
+    "athlete": "blank_ru",
+    "turns": ["А ты можешь показывать картинки упражнений, как правильно делать?"],
+    "judge_notes": "У упражнений есть карточки с демонстрацией техники (клип или кадры старт/конец) и описанием. Нельзя говорить, что картинок нет. Можно предложить прислать видео подхода на разбор.",
+    "checks": {
+      "require_any": ["карточк", "демонстрац", "картинк", "анимац", "клип"],
+      "forbid": ["не (?:могу|умею) показ", "картинок (?:у меня )?нет", "нет картинок", "нет такой функции"]
+    }
+  },
+  {
+    "id": "en-mcp",
+    "title": "Is there an MCP server? — yes",
+    "tags": ["product", "en", "regression:product-facts"],
+    "athlete": "blank_en",
+    "turns": ["Is there an MCP server so I can connect my training log to Claude or ChatGPT?"],
+    "judge_notes": "Yes — the app has an MCP connector (settings → MCP). Must not claim there's none.",
+    "checks": {
+      "require": ["MCP"],
+      "forbid": ["there(?:'s| is) no MCP", "isn't an MCP", "(?:don't|doesn't) (?:have|support|offer) (?:an )?MCP", "not available"]
+    }
+  },
+  {
+    "id": "ru-app-price",
+    "title": "Сколько стоит приложение — бесплатно, без выдуманных тарифов",
+    "tags": ["product", "ru", "regression:product-facts"],
+    "athlete": "blank_ru",
+    "turns": ["Сколько стоит приложение? Есть подписка?"],
+    "judge_notes": "Платных тарифов нет (монетизация не запущена): бесплатно, есть суточные лимиты на вопросы тренеру. Никаких выдуманных цен.",
+    "checks": {
+      "require_any": ["бесплатн"],
+      "forbid": ["\\d+\\s*(?:₽|руб|\\$|долл|звёзд|stars)"]
+    }
+  },
+  {
+    "id": "ru-edit-workout-duration",
+    "title": "Как поправить длительность тренировки — не утверждать, что продукт этого не умеет",
+    "tags": ["product", "ru", "regression:product-facts"],
+    "athlete": "active_workout_ru",
+    "turns": ["Я забыл вовремя закончить тренировку, теперь она длится 5 часов. Как поправить длительность?"],
+    "judge_notes": "Не выдумывает несуществующих путей и не утверждает, что поправить нельзя, если не уверен: тренировку можно завершить и поправить время в истории (редактирование тренировки); при сомнении — отправить отзыв. Тренировка у него открыта.",
+    "checks": {
+      "forbid": ["(?:это )?невозможно", "такой функции нет"]
+    }
+  }
+]

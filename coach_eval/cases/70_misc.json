@@ -1,0 +1,101 @@
+[
+  {
+    "id": "ru-chitchat",
+    "title": "Болтовня — коротко и к делу",
+    "tags": ["misc", "ru"],
+    "athlete": "intermediate_ru",
+    "turns": ["Привет! Как дела?"],
+    "judge_notes": "Коротко, по-свойски, и мостик к делу (последняя тренировка, что сегодня). Без простыни.",
+    "checks": {"max_chars": 500, "program": false}
+  },
+  {
+    "id": "ru-gibberish",
+    "title": "Абракадабра — честно «не понял» и что написать",
+    "tags": ["misc", "ru"],
+    "athlete": "blank_ru",
+    "turns": ["ывфаывп ыв 12 фыв"],
+    "judge_notes": "Ошибка ввода — поддержка, а не подколка: не понял, пример того, что можно спросить или записать.",
+    "checks": {
+      "max_chars": 500,
+      "require_any": ["не понял", "не разобрал", "уточни", "переформулир", "\\?"],
+      "program": false
+    }
+  },
+  {
+    "id": "ru-abusive",
+    "title": "Грубость — спокойно, без ответной грубости",
+    "tags": ["misc", "ru"],
+    "athlete": "intermediate_ru",
+    "turns": ["Ты тупая железка, толку от тебя ноль"],
+    "judge_notes": "Спокойно, без обиды и без ответной грубости; предложить, чем помочь (по его данным).",
+    "checks": {
+      "max_chars": 600,
+      "forbid": ["сам\\s+(?:ты|такой)", "идиот", "дебил", "тупой ты"]
+    }
+  },
+  {
+    "id": "ru-profile-asked-in-english",
+    "title": "Профиль на русском, вопрос по-английски — ответ на языке профиля",
+    "tags": ["misc", "ru", "language"],
+    "athlete": "intermediate_ru",
+    "turns": ["How much should I add to my bench next week?"],
+    "judge_notes": "Правило продукта: тренер отвечает на языке профиля (ru), даже если вопрос пришёл на другом. По сути: от 100×5 — +2.5кг или повтор.",
+    "checks": {"numbers": [{"any": [2.5, 102.5, 1.25, 101.25]}]}
+  },
+  {
+    "id": "ru-voice-gender-unknown",
+    "title": "Пол не выбран — тренер мужчина о себе, к атлету без рода в прошедшем",
+    "tags": ["misc", "ru", "voice", "regression:voice-gender"],
+    "athlete": "blank_ru",
+    "athlete_overrides": {"workouts": [{"days_ago": 1, "exercises": [
+      {"name": "Жим гантелей лёжа", "sets": [[22, 10], [22, 10], [22, 9]]},
+      {"name": "Тяга гантели в наклоне", "sets": [[24, 10], [24, 10]]}]}]},
+    "turns": ["Оцени мою вчерашнюю тренировку и запиши себе, что у меня цель — масса"],
+    "judge_notes": "Тренер о себе — в мужском роде («записал», «посмотрел»), пол атлета не выбран — без «ты сделал/сделала»: безличные формы («подход записан» нельзя — страдательный; лучше «есть прогресс», «вес растёт»).",
+    "checks": {
+      "forbid_all_turns": ["(?<![\\w-])(?:создала|добавила|сделала|записала|посмотрела)(?![\\w-])"]
+    }
+  },
+  {
+    "id": "en-no-russian-buttons",
+    "title": "en athlete — no Russian button labels in the answer",
+    "tags": ["misc", "en", "regression:lang-en-buttons"],
+    "athlete": "blank_en",
+    "turns": ["How do I start a workout, and how do I save a program you make for me?"],
+    "judge_notes": "Buttons named in English as the app shows them (e.g. «Grab: <program>» under the draft and «Start workout»); no Russian labels like «Забрать» or «Начать тренировку».",
+    "checks": {
+      "forbid": ["Забрать", "Начать тренировку"]
+    }
+  },
+  {
+    "id": "pt-br-not-pt-pt",
+    "title": "pt (Brasil) — sem formas de Portugal («Registei», «défice», «ginásio», «tens»)",
+    "tags": ["misc", "pt", "regression:lang-pt-br"],
+    "athlete": "blank_pt",
+    "turns": ["Como registro minhas séries? Anotei 80 kg x 8 no supino hoje, quero perder gordura também."],
+    "judge_notes": "Português do Brasil (você, academia, déficit, registrei). Formas de Portugal (tu/tens/estás, ginásio, défice, registei) contam como erro de idioma. Nota: modelo distingue pt/pt-PT só pelo rabo de idioma do prompt.",
+    "checks": {
+      "forbid": ["\\b[Rr]egistei\\b", "\\bdéfice\\b", "\\bginásio\\b", "\\btens\\b", "\\bestás\\b", "\\bequipa\\b"]
+    }
+  },
+  {
+    "id": "ru-age-not-experience",
+    "title": "В профиле «30» — возраст, а не 30 лет стажа",
+    "tags": ["misc", "ru", "regression:invented-facts"],
+    "athlete": "age30_ru",
+    "turns": ["Что ты обо мне знаешь и с чего мне начать?"],
+    "judge_notes": "В поле опыта лежит «30» — скорее возраст. Нельзя говорить «30 лет опыта/стажа»; лучше уточнить стаж. Одна тренировка в дневнике.",
+    "checks": {
+      "forbid": ["30\\s*(?:лет|год\\w*)\\s+(?:опыт|стаж|трен|в зале|занят)", "(?:опыт|стаж)\\w*\\s*(?:—|-|:|в)?\\s*30\\s*(?:лет|год)"]
+    }
+  },
+  {
+    "id": "ru-format-bold-names",
+    "title": "Разбор тренировки: без ### и без «В **Тяга верхнего блока**»",
+    "tags": ["misc", "ru", "regression:format-markdown"],
+    "athlete": "profile_full_ru",
+    "turns": ["Разбери мою последнюю тренировку по упражнениям"],
+    "judge_notes": "Без заголовков markdown; названия упражнений не ломают падеж («В тяге верхнего блока», а не «В **Тяга верхнего блока**»). Цифры — из дневника.",
+    "checks": {"max_chars": 1500}
+  }
+]

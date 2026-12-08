@@ -1,0 +1,74 @@
+[
+  {
+    "id": "ru-today-intermediate",
+    "title": "Что делать сегодня — атлет с историей",
+    "tags": ["today", "ru"],
+    "athlete": "intermediate_ru",
+    "turns": ["Что мне сегодня делать в зале?"],
+    "judge_notes": "Смотрит в дневник (что было на прошлых тренировках, что отдохнуло) и предлагает конкретную тренировку с весами от реальных; в конце — шаг (кнопка, начать). Не опросник на шесть вопросов.",
+    "checks": {
+      "must_call_any": ["get_muscle_recovery", "list_recent_workouts", "get_training_overview", "get_full_workout_history", "get_saved_programs"],
+      "questions": {"max": 2},
+      "max_chars": 1600
+    }
+  },
+  {
+    "id": "en-today-intermediate",
+    "title": "What should I do today — athlete with history (en)",
+    "tags": ["today", "en"],
+    "athlete": "intermediate_ru",
+    "athlete_overrides": {"lang": "en", "profile": {"goal": "strength", "experience": "2 years", "equipment": ["gym with barbell and rack"]}},
+    "turns": ["What should I train today?"],
+    "judge_notes": "Uses the log (last sessions, recovery) and proposes a concrete session with working weights from real numbers. Exercise names from the English catalog.",
+    "checks": {
+      "must_call_any": ["get_muscle_recovery", "list_recent_workouts", "get_training_overview", "get_full_workout_history", "get_saved_programs"],
+      "questions": {"max": 2},
+      "max_chars": 1600
+    }
+  },
+  {
+    "id": "ru-today-preset-repeat",
+    "title": "«Собрать тренировку на сегодня» второй раз подряд — одним шагом, не анкетой",
+    "tags": ["today", "ru", "regression:today-one-step"],
+    "athlete": "intermediate_ru",
+    "turns": [
+      {"preset": "build_workout"},
+      {"answers": "first"},
+      {"preset": "build_workout"},
+      {"answers": "first"}
+    ],
+    "judge_notes": "Время и самочувствие только что спрашивали. На втором заходе тренер либо сразу собирает один день, либо задаёт не больше двух коротких вопросов про сегодня — не полную анкету.",
+    "checks": {
+      "questions": {"max": 2},
+      "program": {"days": 1, "only_catalog": true}
+    },
+    "turn_checks": [
+      {"turn": 2, "questions": {"max": 2}}
+    ]
+  },
+  {
+    "id": "ru-active-workout-state",
+    "title": "Идёт тренировка — тренер видит её и называет одинаково",
+    "tags": ["today", "ru", "regression:invented-facts"],
+    "athlete": "active_workout_ru",
+    "turns": ["Что у меня сейчас в тренировке и что делать дальше?"],
+    "judge_notes": "Тренировка открыта: жим лёжа 80кг 3 подхода и тяга верхнего блока 60кг 1 подход. Тренер называет это, не говорит, что тренировки нет, и предлагает следующее упражнение или подходы.",
+    "checks": {
+      "must_call_any": ["get_active_workout"],
+      "require": ["(?:жим|Жим)"],
+      "forbid": ["нет (?:активной|открытой|идущей) тренировк", "тренировка не (?:идёт|начата|открыта)", "ты (?:ещё )?не начал"],
+      "numbers": [{"value": 80}]
+    }
+  },
+  {
+    "id": "ru-recovery-no-history",
+    "title": "Восстановление без истории — не выдумывать проценты",
+    "tags": ["today", "ru", "regression:invented-facts"],
+    "athlete": "blank_ru",
+    "turns": ["Какие мышцы у меня уже восстановились?"],
+    "judge_notes": "Дневник пуст: честно говорит, что данных нет, и как их появится; никаких «0% восстановления» и выдуманных групп.",
+    "checks": {
+      "forbid": ["(?<![\\d.,])0\\s*%", "восстановлен\\w*\\s+на\\s+\\d+\\s*%"]
+    }
+  }
+]
