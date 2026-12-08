@@ -26,6 +26,10 @@
   фото тренажёра (exercise_identify.py, бот и `POST /v1/exercises/identify`),
   `exercise_identify_accept` (`result` catalog|mine|new) — «Записать сюда»
   по итогу: копия каталога, своё уже было или завелось новое;
+  `future_generated` (`mode` photo|avatar, `goal`) — нарисован прогноз «ты
+  через 2 года» (future_you.py, `POST /v1/future`), `future_failed` (`mode`,
+  `reason` unfit|minor|refused|failed|timeout) — не вышло; фото и текст в
+  события не кладутся;
 - события жизненного цикла пишет сама база, той же транзакцией, что и
   действие (`lifecycle_events.py`; клиент tg|ios — из входа: middleware бота
   и `api_v1_common.authed_user_id`), — поэтому одинаково для бота и приложения:
@@ -200,6 +204,16 @@ CLIENT_EVENTS: dict[str, frozenset[str]] = {
     "identify_open": frozenset({"source"}),
     "identify_result": frozenset({"result"}),
     "identify_add": frozenset({"result"}),
+    # «Ты через 2 года» (iOS FutureYouView, «Инструменты»): открыл анкету и
+    # поделился кадром (months 0|6|12|24). Генерацию сервер пишет сам —
+    # future_generated / future_failed (future_you.py).
+    "future_open": frozenset(),
+    "future_share": frozenset({"months"}),
+    # «Оценка формы» (iOS PhysiqueCheck, «Инструменты»): открыл экран и
+    # поделился результатом. Оценку сервер пишет сам — physique_checked
+    # (pose, repeat) / physique_failed (pose, reason) (physique_check.py).
+    "physique_open": frozenset(),
+    "physique_share": frozenset(),
     # Переспрос уведомлений карточкой в ленте тренировки (iOS PushAskCard):
     # action shown|enable|settings|dismiss|result; у result — ответ системного
     # окна (granted|denied).

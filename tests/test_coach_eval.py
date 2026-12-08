@@ -251,8 +251,9 @@ async def test_variant_applies_model_effort_and_prompt(tmp_path, fake):
 
 
 async def test_setup_rounds_cap_forces_build(tmp_path, monkeypatch):
-    """Расплывчатые ответы дважды: третий опросник подавлен, тренер сам
-    получает «собирай на дефолтах» (как бот)."""
+    """Расплывчатые ответы дважды: второй круг без ответов сам уходит тренеру
+    «собирай на дефолтах» (ai_setup_flow.finish, как бот и /v1) — третьего
+    опросника нет."""
 
     def route(body):
         items = body["input"]
@@ -272,11 +273,11 @@ async def test_setup_rounds_cap_forces_build(tmp_path, monkeypatch):
     run = result["runs"][0]
     assert run["error"] is None, run["error"]
     kinds = [t["kind"] for t in run["turns"]]
-    assert kinds == ["say", "answers", "answers", "auto_enough"]
+    assert kinds == ["say", "answers", "answers"]
     assert len(run["turns"][0]["questions"]) > 1  # ядро опросника + вопрос модели
-    assert run["turns"][2]["questions_suppressed"] is True
     assert "Oui" in run["turns"][1]["question"]
-    assert run["turns"][3]["draft"] is not None
+    assert run["turns"][2]["question"].startswith(ai_trainer.i18n.t_in("fr", "ai.screen.setup_enough_frame"))
+    assert run["turns"][2]["draft"] is not None
     assert run["passed"]
 
 

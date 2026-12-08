@@ -2888,6 +2888,9 @@ async def _deliver_setup(
             "goal": previous_goal or goal,
             "rounds": rounds + 1,
             "scenario": resolved_scenario,
+            # Сколько кругов подряд прошли без ответов — второй такой уходит
+            # в сборку на дефолтах (ai_setup_flow.finish).
+            "vague_rounds": int(previous.get("vague_rounds") or 0),
         }
     )
     await _show_setup_question(message, state)
@@ -2903,23 +2906,19 @@ async def _finish_setup(target: Message, state: FSMContext, user_id: int, setup:
     progress_ui вместо голого «тренер думает»; для остальных (в т.ч. «Тренировка
     на сегодня») поведение не меняется.
     """
-    text = _setup_answers_text(setup)
     scenario = setup.get("scenario")
+    # Текст модели и остаток состояния — общие с /v1 (ai_setup_flow.finish):
+    # там же второй круг без ответов («да», «Sí» на всё) превращается в
+    # «собирай на дефолтах», а ответы кнопками запоминаются для «Как в прошлый раз».
+    text, residual = await ai_setup_flow.finish(
+        user_id, setup, for_client=bool((await state.get_data()).get("ai_client")),
+    )
     # Гасим опросник ДО вызова модели: тренер думает десятки секунд, и всё это
     # время человек может дописать ещё реплику — она обязана уехать вопросом, а
     # не ответом в опросник, которого уже нет. Счётчик кругов переживает: он и
     # есть потолок (см. SETUP_MAX_ROUNDS), а вопросов в нём не остаётся, так что
     # перехватывать сообщения он не будет (см. _active_setup).
-    await state.update_data(
-        ai_setup={
-            "rounds": int(setup.get("rounds") or 1),
-            "goal": setup.get("goal"),
-            # Профиль обновится только после сборки, поэтому «цель уже спросили»
-            # хранится флагом — иначе второй круг задал бы тот же вопрос снова.
-            "goal_asked": bool(setup.get("goal_asked")),
-            "scenario": scenario,
-        }
-    )
+    await state.update_data(ai_setup={**residual, "scenario": scenario})
     # В ai_history и в дневник переписки это уезжает как есть — человеческими
     # строчками «вопрос — ответ», а не служебным JSON: get_full_chat_history
     # читают и модель, и мы.
@@ -2939,9 +2938,10 @@ async def _record_setup_answer(
     ожидание «печатает…» стоит тратить один раз — на программу.
     """
     # None — «пропустил этот вопрос»: место в списке занимает, но ответом не
-    # притворяется (см. _setup_answers_text).
-    setup["answers"] = [*(setup.get("answers") or []), answer]
-    setup["idx"] = int(setup.get("idx") or 0) + 1
+    # притворяется (см. _setup_answers_text). На «Как в прошлый раз» —
+    # общий с /v1 разбор (ai_setup_flow.record_answer): «Поправить» вставляет
+    # следом вопросы названных вводных, «да» словами — то же, что «Собирай так».
+    ai_setup_flow.record_answer(setup, answer)
     await state.update_data(ai_setup=setup)
     if setup["idx"] < len(setup["questions"]):
         await _show_setup_question(target, state)
