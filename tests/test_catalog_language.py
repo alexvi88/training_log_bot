@@ -136,3 +136,32 @@ def test_locale_lookup_matches_the_seed_data_helper():
     slug = exercise_media.EXERCISE_IMAGE_SLUGS["Жим штанги лёжа"]
     assert i18n.t_in("en", f"exercise.{slug}.name") == "Barbell Bench Press"
     assert seed_data.localized_exercise_name("Жим штанги лёжа", "en") == "Barbell Bench Press"
+
+
+# ---------- каталог тренера (list_exercise_catalog) на каждом языке -------
+
+
+def test_coach_catalog_tool_names_every_template_in_every_language():
+    """Живой разбор: турецкому атлету тренер называл «Leg Press», «Plank».
+    Это не провал перевода: в tr-каталоге так и записано (зальная лексика),
+    у каждого шаблона своя строка в каждом каталоге. Держим, чтобы так и
+    оставалось: инструмент отдаёт ровно имя из каталога языка атлета — без
+    русской идентичности, без кириллицы и без тихого отката на английский
+    по отсутствующему ключу."""
+    import ai_trainer
+
+    for lang in i18n.SUPPORTED:
+        catalog = ai_trainer._localized_catalog(lang)
+        shown = [name for names in catalog.values() for name in names]
+        assert len(shown) == len(seed_data.EXERCISE_TEMPLATES), lang
+        for _group, identity in seed_data.EXERCISE_TEMPLATES:
+            slug = seed_data.template_name_slug(identity)
+            assert slug is not None, identity
+            if lang == "ru":
+                continue
+            key = f"exercise.{slug}.name"
+            assert key in i18n._load_catalog(lang), (lang, key)
+            name = seed_data.localized_exercise_name(identity, lang)
+            assert name == i18n._load_catalog(lang)[key], (lang, identity)
+            assert name in shown, (lang, name)
+            assert not i18n_coverage.has_cyrillic(name), (lang, identity, name)
