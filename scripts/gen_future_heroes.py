@@ -17,7 +17,7 @@ trained). Лицо, рост, возраст, причёска, кадр, све
 меняется ТОЛЬКО тело». Перегенерить эталон — значит перегенерить весь пол.
 
 Модель — config.OPENAI_IMAGE_MODEL (тот же ключ, что у бота), 1024×1536,
-quality high. `input_fidelity` не шлём: gpt-image-2.5-sunburst отвечает на него
+quality medium (владелец). `input_fidelity` не шлём: gpt-image-2.5-sunburst отвечает на него
 400 invalid_input_fidelity_model (проверено 2026-12-08). На выходе:
   media/future/heroes/<id>.jpg         — 1024×1536, JPEG q90;
   media/future/heroes/thumbs/<id>.jpg  — 512 px по ширине;
@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "media" / "future" / "heroes"
 THUMBS = OUT / "thumbs"
 SIZE = (1024, 1536)
-QUALITY = "high"
+QUALITY = "medium"
 MODEL = os.getenv("OPENAI_IMAGE_MODEL") or "gpt-image-2.5-sunburst"  # = config.OPENAI_IMAGE_MODEL
 
 BASE_PROMPT = (
@@ -61,7 +61,7 @@ EDIT_PROMPT = (
 PERSON = {
     "male": "an ordinary man about 30-35 years old (not a fitness model), average height, short dark-blond hair, "
             "light stubble, calm face",
-    "female": "an ordinary woman about 30-35 years old (not a fitness model), average height, dark-blond hair in a "
+    "female": "an ordinary woman about 30-35 years old, average height, dark-blond hair in a "
               "ponytail, no makeup, a naturally pretty face: soft symmetrical features, clear even skin, bright "
               "eyes, full eyebrows, a friendly calm expression with a hint of a smile",
 }
@@ -76,24 +76,60 @@ CLOTHES = {"male": "shorts", "female": "sports bra top and shorts"}
 BUILDS = ("lean", "average", "soft", "heavy")
 MUSCLES = ("low", "some", "trained")
 
-BUILD = {
+# Мужские описания тела.
+BUILD_M = {
     "lean": "low body fat: visible waistline, flat stomach",
     "average": "average body fat: slight softness at the waist and lower belly",
     "soft": "above-average body fat: noticeable belly and soft chest",
     "heavy": "high body fat: large round belly, thick waist",
 }
-MUSCLE = {
+MUSCLE_M = {
     "low": "little muscle: thin arms, narrow shoulders, flat chest",
     "some": "some muscle from occasional training: slightly fuller shoulders and arms",
     "trained": "clearly trained: broad shoulders, muscular arms and chest",
 }
 # «trained» уточняется по жиру: у lean виден пресс, у soft/heavy мышцы под жиром.
-TRAINED_TAIL = {
+TRAINED_TAIL_M = {
     "lean": ", visible abs",
     "average": "",
     "soft": ", the muscles sit under a layer of fat, no visible abs",
     "heavy": ", the muscles sit under a layer of fat, no visible abs",
 }
+
+# Женские — свои (владелец 2026-12-08): с общими описаниями первая партия вышла
+# с мужской рамкой — плечи шире таза, «trained» с мужскими дельтами, жир только в
+# животе. Жир у женщин растёт в бёдрах, ногах и руках, а не только в животе.
+BUILD_F = {
+    "lean": "low body fat: flat stomach, slim thighs and hips, visible waist",
+    "average": "slim, healthy normal weight: nearly flat stomach with only a slight softness below the navel, "
+               "slim thighs, slender arms",
+    "soft": "above-average body fat: fuller hips, thighs and upper arms, soft lower belly",
+    "heavy": "high body fat, clearly overweight, much heavier than a soft build: much wider hips, heavy thick "
+             "thighs, a large soft round belly over the waistband, full soft upper arms, fuller face and neck, no "
+             "muscle definition visible anywhere",
+}
+MUSCLE_F = {
+    "low": "little muscle tone: thin arms, soft shoulders",
+    "some": "some muscle tone from occasional training: slightly firmer arms, shoulders and glutes",
+    "trained": "toned and fit woman who lifts: firm rounded shoulders and arms, strong glutes and legs, feminine "
+               "proportions, NOT bodybuilder, no bulky deltoids, shoulders still not wider than hips",
+}
+TRAINED_TAIL_F = {
+    "lean": ", light ab definition",
+    "average": "",
+    "soft": ", the tone sits under a layer of fat, no visible abs",
+    "heavy": ", the tone sits under a thick layer of fat, the body looks soft and heavy, not muscular, no visible abs",
+}
+# Дописывается к телу каждой женской фигуры — и эталона, и правок. Без «not a
+# fitness model» и повторов «hips»: вместе они тянули эталон average в полноту
+# (2026-12-08), и вся женская шкала съезжала относительно мужской.
+FEMALE_PROPORTIONS = (
+    "natural female proportions: slim waist, shoulders not wider than the hips"
+)
+
+BUILD = {"male": BUILD_M, "female": BUILD_F}
+MUSCLE = {"male": MUSCLE_M, "female": MUSCLE_F}
+TRAINED_TAIL = {"male": TRAINED_TAIL_M, "female": TRAINED_TAIL_F}
 
 REFERENCE = {"male": "m_average_some", "female": "f_average_some"}
 
@@ -110,18 +146,23 @@ HEROES = [(hero_id(g, b, m), g, b, m) for g in ("male", "female") for b in BUILD
 UNTRAINED_LEAN_TAIL = ", no visible abs"
 
 
-def muscle_text(build: str, muscle: str) -> str:
+def muscle_text(gender: str, build: str, muscle: str) -> str:
     if muscle == "trained":
-        return MUSCLE[muscle] + TRAINED_TAIL[build]
-    return MUSCLE[muscle] + (UNTRAINED_LEAN_TAIL if build == "lean" else "")
+        text = MUSCLE[gender][muscle] + TRAINED_TAIL[gender][build]
+    else:
+        text = MUSCLE[gender][muscle] + (UNTRAINED_LEAN_TAIL if build == "lean" else "")
+    if gender == "female":
+        text += "; " + FEMALE_PROPORTIONS
+    return text
 
 
 def prompt_for(h) -> str:
     hid, gender, build, muscle = h
+    body = BUILD[gender][build]
     if hid == REFERENCE[gender]:
-        return BASE_PROMPT.format(person=PERSON[gender], outfit=OUTFIT[gender], build=BUILD[build],
-                                  muscle=muscle_text(build, muscle))
-    return EDIT_PROMPT.format(clothes=CLOTHES[gender], build=BUILD[build], muscle=muscle_text(build, muscle))
+        return BASE_PROMPT.format(person=PERSON[gender], outfit=OUTFIT[gender], build=body,
+                                  muscle=muscle_text(gender, build, muscle))
+    return EDIT_PROMPT.format(clothes=CLOTHES[gender], build=body, muscle=muscle_text(gender, build, muscle))
 
 
 def write_json() -> None:

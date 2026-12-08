@@ -7,6 +7,12 @@
 
 ## Сетка
 
+Описания тела у мужчин и женщин разные (`BUILD_M`/`MUSCLE_M` и
+`BUILD_F`/`MUSCLE_F` в скрипте): с общими описаниями женщины вышли с мужской
+рамкой — плечи шире таза, «trained» с мужскими дельтами, жир только в животе.
+Ниже — мужские; женские дословно в скрипте, к каждой женской фигуре
+дописывается `FEMALE_PROPORTIONS` (тонкая талия, плечи не шире таза).
+
 4 уровня жира (`build`) × 3 уровня мышц (`muscle`). Лицо, рост, возраст
 (~30–35), причёска, кадр, свет и одежда у фигур одного пола одни и те же —
 меняется только тело.
@@ -59,11 +65,18 @@
    `EDIT_PROMPT`: «Same person, same face, same hair, same height, same pose,
    same …, same scene, camera, lighting and framing as the reference image.
    Change ONLY the body to: <жир>; <мышцы>.»
+4. Женщины перегенерированы целиком (2026-12-08): новый эталон —
+   `images.generate`, не правка от старого (тот задавал мужскую рамку).
+   Из женского промпта убраны «not a fitness model» и повторы «hips»: вместе
+   они делали эталон `average` полным, и вся шкала съезжала. `heavy` описан
+   усиленно («clearly overweight, much heavier than a soft build… no muscle
+   definition»): от стройного эталона правка иначе не дотягивала до soft.
 3. Кадр уехал (другое лицо, фон, ракурс, обрезка, одежда, текст, не по
    центру) — перегенерировать: `python3 -B scripts/gen_future_heroes.py m_soft_some`.
 
 Модель — `config.OPENAI_IMAGE_MODEL` (`gpt-image-2.5-sunburst`, ключ бота),
-1024×1536, quality high. `input_fidelity` не передаётся: эта модель отвечает
+1024×1536; мужчины сняты на quality high, женщины — на medium (решение
+владельца; в скрипте сейчас `QUALITY = "medium"`). `input_fidelity` не передаётся: эта модель отвечает
 на него 400 `invalid_input_fidelity_model` (проверено 2026-12-08). То же
 касается `future_you.py`, который шлёт `input_fidelity` в `images.edit`, —
 см. описание PR.
