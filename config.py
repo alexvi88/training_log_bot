@@ -401,11 +401,13 @@ OPENAI_SEARCH_MODEL = os.getenv("OPENAI_SEARCH_MODEL", "") or OPENAI_CHAT_MODEL
 OPENAI_VISION_MODEL = os.getenv("OPENAI_VISION_MODEL", "") or OPENAI_CHAT_MODEL
 # Картиночная модель и её параметры. Модель — та, на которой владелец гонял
 # пробы в Playground 8.12.2026; качество medium, сетка — портретом (кадр
-# 512×768, как у селфи). input_fidelity high — держать лицо исходника.
+# 512×768, как у селфи). input_fidelity по умолчанию не шлём: модель из
+# конфига его не принимает (400 invalid_input_fidelity_model на любое
+# значение). Задать — только для модели, которая его знает (gpt-image-1).
 OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.5-sunburst")
 OPENAI_IMAGE_QUALITY = os.getenv("OPENAI_IMAGE_QUALITY", "medium")
 OPENAI_IMAGE_SIZE = os.getenv("OPENAI_IMAGE_SIZE", "1024x1536")
-OPENAI_IMAGE_INPUT_FIDELITY = os.getenv("OPENAI_IMAGE_INPUT_FIDELITY", "high")
+OPENAI_IMAGE_INPUT_FIDELITY = os.getenv("OPENAI_IMAGE_INPUT_FIDELITY", "")
 # Кэш картинок «Ты через 2 года» для готовых героев и рисунка (`future_cache`):
 # фото атлета туда не попадает. Уборка — то, что не читали столько дней.
 FUTURE_CACHE_DIR = os.getenv("FUTURE_CACHE_DIR", "/data/media/future_cache")

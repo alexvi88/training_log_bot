@@ -171,7 +171,8 @@ async def test_photo_mode_draws_four_panels_and_stores_nothing(fresh_db, monkeyp
     assert kwargs["model"] == config.OPENAI_IMAGE_MODEL
     assert kwargs["image"][1] == base64.b64decode(PHOTO.split(",", 1)[1])
     assert "2x2 grid" in kwargs["prompt"] and " kg" not in kwargs["prompt"]
-    assert kwargs["extra_body"]["input_fidelity"] == config.OPENAI_IMAGE_INPUT_FIDELITY
+    # Модель из конфига input_fidelity не принимает (400) — по умолчанию его нет.
+    assert "input_fidelity" not in kwargs["extra_body"]
     fakes.generate.assert_not_awaited()
     assert await _used(fresh_db) == 1
     assert await _events(fresh_db, "future_generated") == [{"mode": "photo", "goal": "recomp"}]
@@ -497,3 +498,12 @@ def test_cache_prune_drops_only_stale(tmp_path):
     os.utime(tmp_path / "future_cache" / "old.img", (stale, stale))
     assert future_cache.prune(60) == 1
     assert future_cache.get("old") is None and future_cache.get("fresh") == b"y"
+
+
+async def test_input_fidelity_goes_only_when_configured(monkeypatch):
+    import future_you
+    monkeypatch.setattr(config, "OPENAI_IMAGE_INPUT_FIDELITY", "")
+    assert "input_fidelity" not in future_you._image_extra(edit=True)
+    monkeypatch.setattr(config, "OPENAI_IMAGE_INPUT_FIDELITY", "high")
+    assert future_you._image_extra(edit=True)["input_fidelity"] == "high"
+    assert "input_fidelity" not in future_you._image_extra()

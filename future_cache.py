@@ -39,7 +39,7 @@ def key(*, prompt: str, image_sha: Optional[str]) -> str:
     material = json.dumps(
         [
             config.OPENAI_IMAGE_MODEL, config.OPENAI_IMAGE_SIZE, config.OPENAI_IMAGE_QUALITY,
-            config.OPENAI_IMAGE_INPUT_FIDELITY if image_sha else None, prompt, image_sha,
+            (config.OPENAI_IMAGE_INPUT_FIDELITY or None) if image_sha else None, prompt, image_sha,
         ],
         ensure_ascii=False,
     )

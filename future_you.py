@@ -282,8 +282,11 @@ class _ImageResult:
             raise FutureFailed("no image in the response") from exc
 
 
-def _image_extra() -> dict[str, Any]:
+def _image_extra(*, edit: bool = False) -> dict[str, Any]:
     extra: dict[str, Any] = {"quality": config.OPENAI_IMAGE_QUALITY}
+    # input_fidelity знает не каждая модель: на чужой — 400 на любое значение.
+    if edit and config.OPENAI_IMAGE_INPUT_FIDELITY:
+        extra["input_fidelity"] = config.OPENAI_IMAGE_INPUT_FIDELITY
     return extra
 
 
@@ -323,7 +326,7 @@ async def _draw(user_id: int, req: Request, result: ff.Plan) -> bytes:
                 prompt=prompt,
                 size=config.OPENAI_IMAGE_SIZE,  # type: ignore[arg-type]
                 n=1,
-                extra_body={**_image_extra(), "input_fidelity": config.OPENAI_IMAGE_INPUT_FIDELITY},
+                extra_body=_image_extra(edit=True),
                 timeout=config.FUTURE_TIMEOUT_SECONDS,
             )
             return _ImageResult(response)
