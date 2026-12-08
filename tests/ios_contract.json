@@ -2673,6 +2673,57 @@
     }
    }
   },
+  "FutureHistory": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "items": {
+     "type": "[FutureHistoryItem]",
+     "optional": false
+    }
+   }
+  },
+  "FutureHistoryItem": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "id": {
+     "type": "Int",
+     "optional": false
+    },
+    "createdAt": {
+     "type": "String",
+     "optional": false
+    },
+    "mode": {
+     "type": "String",
+     "optional": false
+    },
+    "goal": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "label": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "muscle": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "fat": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "thumb": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
   "FutureOption": {
    "file": "TrainingLog/Models/FutureYouModels.swift",
    "fields": {
@@ -2780,6 +2831,16 @@
   "FutureResult": {
    "file": "TrainingLog/Models/FutureYouModels.swift",
    "fields": {
+    "id": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "createdAt": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
     "mode": {
      "type": "String",
      "optional": false
@@ -6857,6 +6918,20 @@
    "nullable": false
   },
   {
+   "swift": "APIClient.futureHistory",
+   "method": "GET",
+   "path": "/future/history",
+   "root": "FutureHistory",
+   "nullable": false
+  },
+  {
+   "swift": "APIClient.futureHistoryDetail",
+   "method": "GET",
+   "path": "/future/history/{}",
+   "root": "FutureResult",
+   "nullable": false
+  },
+  {
    "swift": "APIClient.futureSetup",
    "method": "GET",
    "path": "/future/setup",
@@ -7487,5 +7562,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "5b328220fe1719695c5d24092c81e1aaf887f085"
+ "_ios_commit": "62512ff5f25756a0296c324169b59cb7824177f2"
 }

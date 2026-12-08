@@ -18,6 +18,7 @@ def _support_media_dir(tmp_path, monkeypatch):
     # Кэш картинок «Ты через 2 года» — тоже на диск: свой на каждый тест,
     # иначе картинка одного теста отдавалась бы другому из кэша.
     monkeypatch.setattr(config, "FUTURE_CACHE_DIR", str(tmp_path / "future_cache"))
+    monkeypatch.setattr(config, "FUTURE_HISTORY_DIR", str(tmp_path / "future_history"))
 
 
 @pytest.fixture(autouse=True)

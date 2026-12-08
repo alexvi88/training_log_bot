@@ -43,6 +43,7 @@ import formatting
 import future_cache
 import future_forecast as ff
 import future_heroes
+import future_history
 import i18n
 import lifecycle_events
 import product_metrics
@@ -521,6 +522,10 @@ async def generate(user_id: int, req: Request) -> dict[str, Any]:
         raise
     if not from_cache:
         await db.increment_ai_usage(user_id, ai_limits.KIND_FUTURE)
+    # История: у героя и рисунка — с сеткой, у фото — только анкета и числа.
+    generation_id = await future_history.save(
+        user_id, req, result, grid if req.mode != MODE_PHOTO else None, panels,
+    )
     props = {"mode": req.mode, "goal": req.goal}
     if req.mode != MODE_PHOTO:
         props["cached"] = "yes" if from_cache else "no"
@@ -528,6 +533,7 @@ async def generate(user_id: int, req: Request) -> dict[str, Any]:
     user = await db.get_user(user_id)
     unit = "lb" if user is not None and user["unit"] == "lb" else "kg"
     return {
+        "id": generation_id,
         "mode": req.mode,
         "panels": [
             {"months": months, "image": _data_url(panel, "image/jpeg")}

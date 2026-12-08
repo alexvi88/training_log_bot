@@ -113,6 +113,9 @@ MACHINE_PATHS: dict[str, frozenset[str]] = {
         ".heroes[].id", ".heroes[].gender", ".heroes[].build", ".heroes[].muscle",
     }),
     "POST /future": frozenset({".mode", ".panels[].image"}),
+    # История: режим — перечисление, дата — ISO, картинки — data URL.
+    "GET /future/history": frozenset({".items[].mode", ".items[].created_at", ".items[].thumb"}),
+    "GET /future/history/{generation_id:int}": frozenset({".mode", ".created_at", ".panels[].image"}),
     # «Оценка формы»: поза и id групп — перечисления (front|side|back,
     # shoulders…), подписи — в pose_title / title.
     "GET /physique": frozenset({".poses[].id", ".checks[].pose", ".checks[].groups[].id"}),
@@ -875,6 +878,14 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("POST", "/future", json={**future_form, "mode": "hero", "hero_id": "m_average_some"}, expect=200)
     await w.call("POST", "/future", json={**future_form, "mode": "hero", "hero_id": "m_average_some",
                                          "age": "under_18"}, expect=422)
+    # История: список, рисунок целиком (с кадрами), фото без кадров, удаление.
+    future_items = (await w.call("GET", "/future/history", expect=200)).json()["items"]
+    by_mode = {item["mode"]: item["id"] for item in future_items}
+    await w.call("GET", f"/future/history/{by_mode['avatar']}", expect=200)
+    await w.call("GET", f"/future/history/{by_mode['photo']}", expect=200)
+    await w.call("GET", "/future/history/999999", expect=404)
+    await w.call("DELETE", f"/future/history/{by_mode['avatar']}", expect=200)
+    await w.call("DELETE", "/future/history/999999", expect=404)
     # «Оценка формы»: пусто, две оценки одной позы (вторая — с «что изменилось»),
     # кривые тела, удаление.
     await w.call("GET", "/physique", expect=200)

@@ -6441,6 +6441,7 @@
   "future.error.refused": "Não consegui desenhar com essa foto. Tente outra, de regata e com luz uniforme, ou escolha “Sem foto”. Essa tentativa não conta.",
   "future.error.timeout": "Demorei demais pra desenhar e o tempo acabou. Toque de novo: essa tentativa não conta.",
   "future.error.failed": "A imagem não saiu. Toque de novo: essa tentativa não conta.",
+  "future.error.not_found": "Essa imagem não existe mais: foi apagada ou é de outra conta. Abra seu histórico de novo.",
   "limit.physique.exact": "Hoje já avaliei seu físico {n, plural, one{# vez} other{# vezes}}: por hoje é isso. Amanhã olho de novo.",
   "limit.physique.generic": "Hoje não avalio mais: volta amanhã.",
   "limit.preview.kind.physique": "avaliação do físico por foto",

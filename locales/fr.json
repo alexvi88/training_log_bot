@@ -6441,6 +6441,7 @@
   "future.error.refused": "Je n’ai pas pu dessiner avec cette photo. Essaie-en une autre, en débardeur et avec une lumière égale, ou choisis « Sans photo ». Cet essai ne compte pas.",
   "future.error.timeout": "J’ai mis trop de temps à dessiner. Appuie encore : cet essai ne compte pas.",
   "future.error.failed": "L’image n’a pas marché. Appuie encore : cet essai ne compte pas.",
+  "future.error.not_found": "Cette image n’existe plus : supprimée ou d’un autre compte. Rouvre ton historique.",
   "limit.physique.exact": "J’ai déjà évalué ton physique {n, plural, one{# fois} other{# fois}} aujourd’hui : c’est tout pour aujourd’hui. Je regarde à nouveau demain.",
   "limit.physique.generic": "Plus d’évaluation aujourd’hui : reviens demain.",
   "limit.preview.kind.physique": "évaluation du physique par photo",

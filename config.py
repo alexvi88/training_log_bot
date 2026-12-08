@@ -412,6 +412,12 @@ OPENAI_IMAGE_INPUT_FIDELITY = os.getenv("OPENAI_IMAGE_INPUT_FIDELITY", "")
 # фото атлета туда не попадает. Уборка — то, что не читали столько дней.
 FUTURE_CACHE_DIR = os.getenv("FUTURE_CACHE_DIR", "/data/media/future_cache")
 FUTURE_CACHE_RETENTION_DAYS = int(os.getenv("FUTURE_CACHE_RETENTION_DAYS", "60"))
+# История «Ты через год» (`future_history`): сетка героя или рисунка — своей
+# копией на генерацию (`<id>.img` и миниатюра), чтобы уборка кэша её не
+# снесла. Фото атлета и картинка по нему сюда не попадают никогда — у
+# генерации по фото в истории только анкета и прогноз числами.
+FUTURE_HISTORY_DIR = os.getenv("FUTURE_HISTORY_DIR", "/data/media/future_history")
+FUTURE_HISTORY_LIMIT = 50
 # Главный ответ с инструментами — medium (см. ниже). Быстрые шаги (гейт,
 # комментарий, дайджест, разбор поста, сводка тренера, импорт) — none:
 # размышления у OpenAI съедают тот же max_completion_tokens, что и ответ, — на

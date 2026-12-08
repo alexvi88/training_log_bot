@@ -6441,6 +6441,7 @@
   "future.error.refused": "Bu fotoğraftan çizemedim. Atletle ve düzgün ışıkta başka bir tane dene ya da “Fotoğrafsız”ı seç. Bu deneme sayılmadı.",
   "future.error.timeout": "Çizmek çok uzun sürdü, süre doldu. Tekrar dokun, bu deneme sayılmadı.",
   "future.error.failed": "Resim olmadı. Tekrar dokun, bu deneme sayılmadı.",
+  "future.error.not_found": "Bu resim artık yok: silindi ya da başka bir hesaba ait. Geçmişini yeniden aç.",
   "limit.physique.exact": "Bugün fiziğini zaten {n, plural, one{# kez} other{# kez}} değerlendirdim: bugünlük bu kadar. Yarın yine bakarım.",
   "limit.physique.generic": "Bugün daha fazla değerlendirmiyorum: yarın gel.",
   "limit.preview.kind.physique": "fotoğrafla fizik değerlendirmesi",

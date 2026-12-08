@@ -6441,6 +6441,7 @@
   "future.error.refused": "Couldn’t draw from this photo. Try another — in a tank top, in even light — or pick “No photo”. I didn’t count this try.",
   "future.error.timeout": "Took too long to draw and ran out of time. Tap again — I didn’t count this try.",
   "future.error.failed": "The picture didn’t come out. Tap again — I didn’t count this try.",
+  "future.error.not_found": "That picture is gone — deleted or from another account. Open your history again.",
   "limit.physique.exact": "I've already checked your physique {n, plural, one{# time} other{# times}} today — that's it for today. I'll look again tomorrow.",
   "limit.physique.generic": "No more physique checks today — come back tomorrow.",
   "limit.preview.kind.physique": "photo physique check",

@@ -6441,6 +6441,7 @@
   "future.error.refused": "Mit diesem Foto konnte ich nicht zeichnen. Versuch ein anderes – im Tanktop, bei gleichmäßigem Licht – oder wähl „Ohne Foto“. Der Versuch zählt nicht.",
   "future.error.timeout": "Das Zeichnen hat zu lange gedauert. Tipp nochmal – der Versuch zählt nicht.",
   "future.error.failed": "Das Bild ist nichts geworden. Tipp nochmal – der Versuch zählt nicht.",
+  "future.error.not_found": "Das Bild gibt es nicht mehr – gelöscht oder von einem anderen Konto. Öffne deinen Verlauf neu.",
   "limit.physique.exact": "Ich habe deine Form heute schon {n, plural, one{# Mal} other{# Mal}} angeschaut — für heute ist Schluss. Morgen schaue ich wieder.",
   "limit.physique.generic": "Heute schaue ich nicht mehr — komm morgen wieder.",
   "limit.preview.kind.physique": "Formcheck per Foto",
