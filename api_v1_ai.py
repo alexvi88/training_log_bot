@@ -804,6 +804,7 @@ async def _next_setup_step(
     state = {
         "questions": resolved_questions, "answers": [], "idx": 0, "goal_asked": goal_asked,
         "goal": previous.get("goal") or goal, "rounds": rounds + 1,
+        "vague_rounds": int(previous.get("vague_rounds") or 0),
     }
     return "ask", state
 
@@ -1315,8 +1316,10 @@ async def answer_setup_question(request: Request) -> JSONResponse:
     if state is None or not questions or question_index != int(state.get("idx") or 0):
         raise ApiError(409, "setup_stale", "no active setup question at this index")
 
-    state["answers"] = [*(state.get("answers") or []), answer_text]
-    state["idx"] = question_index + 1
+    # Общий с ботом разбор ответа (ai_setup_flow.record_answer): «Поправить»
+    # на «Как в прошлый раз» вставляет следом вопросы названных вводных.
+    ai_setup_flow.record_answer(state, answer_text)
+    questions = state["questions"]
     if state["idx"] < len(questions):
         await db.set_ai_setup_state(user_id, state)
         user = await db.get_user(user_id)
@@ -1334,15 +1337,17 @@ async def answer_setup_question(request: Request) -> JSONResponse:
     # тем, каким текстом его попросили.
     user = await db.get_user(user_id)
     lang = user["lang"] if user is not None else "ru"
+    subject = await _chat_subject(user_id)
     with i18n.use_lang(lang):
-        text = ai_setup_flow.setup_answers_text(state)
+        # Ответы одним сообщением — или, если второй круг подряд прошёл без
+        # ответов, «собирай на дефолтах» (ai_setup_flow.finish, как в боте).
+        text, residual = await ai_setup_flow.finish(user_id, state, for_client=subject is not None)
     # Опросник снимается только после состоявшегося хода, а не до брони и
     # вызова модели: раньше clear стоял первым, и на 429 (busy/лимит), таймауте
     # или сбое модели ответы пропадали целиком — повтор того же ответа получал
     # 409 setup_stale, и человеку оставалось проходить опросник заново. Пока
     # хода нет, в базе лежит состояние ДО этого ответа (его мы не записывали),
     # так что повтор с тем же question_index честно проходит проверку выше.
-    subject = await _chat_subject(user_id)
     goal = state.get("goal") or text
 
     async def finish(on_chunk: Optional[Any] = None, on_status: Optional[Any] = None) -> dict[str, Any]:
@@ -1351,9 +1356,11 @@ async def answer_setup_question(request: Request) -> JSONResponse:
             user_id, text, history, on_chunk=on_chunk, on_status=on_status, subject=subject,
         )
         # До _turn_response, а не после: он сам решает, заводить ли новый
-        # опросник, и смотрит на «предыдущий» (_next_setup_step) — законченный
-        # там лежать не должен, как и прежде.
-        await db.clear_ai_setup_state(user_id)
+        # опросник, и смотрит на «предыдущий» (_next_setup_step). Законченный
+        # опросник там не лежит — только счётчики кругов без вопросов, как
+        # у бота (_finish_setup): иначе второй круг уточнений снова начинался
+        # с полного ядра, а «Sí» дважды крутило анкету по кругу.
+        await db.set_ai_setup_state(user_id, {**residual, "questions": [], "answers": [], "idx": 0})
         return await _turn_response(user_id, turn, goal=goal, subject=subject)
 
     _claim_turn_or_429(user_id, lang)
@@ -1830,9 +1837,8 @@ async def get_pending_state(request: Request) -> JSONResponse:
             _program_json(draft["id"], draft, await ai_trainer.program_weekly_sets(user_id, draft["days"]))
             if draft else None
         )
-        # Пустой список вопросов — теоретически невозможное, но не проверяемое
-        # здесь состояние БД (см. _next_setup_step): не рисовать несуществующий
-        # вопрос лучше, чем упасть на IndexError из _question_json.
+        # Пустой список вопросов — остаток законченного опросника (счётчики
+        # кругов, см. answer_setup_question): вопроса нет, рисовать нечего.
         questions_json = (
             _question_json(setup_state)
             if setup_state and setup_state.get("questions")
