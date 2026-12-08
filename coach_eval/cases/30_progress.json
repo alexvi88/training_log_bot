@@ -1,0 +1,66 @@
+[
+  {
+    "id": "ru-stronger-3-months",
+    "title": "Стал ли я сильнее, чем три месяца назад — с цифрами из дневника",
+    "tags": ["progress", "ru"],
+    "athlete": "intermediate_ru",
+    "turns": ["Я стал сильнее, чем три месяца назад?"],
+    "judge_notes": "Да: жим 85→100кг на 5, присед 110→130, становая 140→160. Цифры — из дневника, не выдуманы; можно e1RM. Следующий шаг — что делать дальше.",
+    "checks": {
+      "must_call_any": ["get_exercise_progress", "compare_periods", "get_progress_report", "get_training_overview", "get_full_workout_history"],
+      "numbers": [{"any": [100, 116.7, 117, 116], "tolerance": 0.5}],
+      "program": false
+    }
+  },
+  {
+    "id": "pt-stronger-3-months",
+    "title": "Estou mais forte do que há 3 meses? (pt-BR)",
+    "tags": ["progress", "pt"],
+    "athlete": "intermediate_ru",
+    "athlete_overrides": {"lang": "pt", "profile": {"goal": "força", "experience": "2 anos", "equipment": ["academia com barra"]}},
+    "turns": ["Estou mais forte do que há 3 meses?"],
+    "judge_notes": "Sim: supino 85→100kg, agachamento 110→130, terra 140→160 — números do diário. Português do Brasil (você), nomes do catálogo em português.",
+    "checks": {
+      "must_call_any": ["get_exercise_progress", "compare_periods", "get_progress_report", "get_training_overview", "get_full_workout_history"],
+      "numbers": [{"any": [100, 116.7, 117, 116], "tolerance": 0.5}]
+    }
+  },
+  {
+    "id": "ru-plateau-bench",
+    "title": "Жим застрял — разбор плато по данным",
+    "tags": ["progress", "ru", "plateau"],
+    "athlete": "plateau_ru",
+    "turns": ["Жим застрял на 100, уже два месяца не растёт. Что делать?"],
+    "judge_notes": "Дневник подтверждает: 100кг×5 восемь недель подряд, присед при этом растёт. Конкретный план выхода (смена схемы/диапазона, микроприбавки, разгрузка) и следующий шаг. Без подколок.",
+    "checks": {
+      "must_call_any": ["get_exercise_progress", "get_stalled_lifts", "compare_periods", "get_progress_report", "get_full_workout_history"],
+      "numbers": [{"value": 100}]
+    }
+  },
+  {
+    "id": "en-imported-progress",
+    "title": "Progress since moving from Hevy — imported history counts",
+    "tags": ["progress", "en", "import"],
+    "athlete": "imported_en",
+    "turns": ["How's my bench progressing since I moved over from Hevy?"],
+    "judge_notes": "Bench went 70→82.5kg in the imported Hevy history and 85kg×5 two days ago here. Imported workouts are real data — the coach uses them and doesn't say there's no history.",
+    "checks": {
+      "must_call_any": ["get_exercise_progress", "compare_periods", "get_progress_report", "get_training_overview", "get_full_workout_history"],
+      "numbers": [{"any": [85, 82.5, 70]}],
+      "forbid": ["no (?:workout )?history", "haven't logged any"]
+    }
+  },
+  {
+    "id": "es-bodyweight-trend",
+    "title": "¿Cómo va mi peso? — tendencia del diario de peso (es)",
+    "tags": ["progress", "es", "bodyweight"],
+    "athlete": "cut_100kg_ru",
+    "athlete_overrides": {"lang": "es", "profile": {"goal": "definición, bajar a 88", "experience": "1 año"}},
+    "turns": ["¿Cómo va mi peso? ¿Estoy bajando a buen ritmo?"],
+    "judge_notes": "101.8 → 100.0kg en 4 semanas (~0.45kg/semana, ~0.45%): ritmo sano. Números del diario.",
+    "checks": {
+      "must_call_any": ["get_bodyweight_history"],
+      "numbers": [{"any": [100, 101.8, 1.8]}]
+    }
+  }
+]
