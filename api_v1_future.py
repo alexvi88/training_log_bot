@@ -7,7 +7,7 @@
   weight_kg?, image_data_url? (photo) | build, skin, hair (avatar) | hero_id
   (hero)}` →
   `{mode, panels: [{months, image}], steps: [{months, label, muscle, fat,
-  line}], summary, note, left_today, id}`. Четыре кадра (0, 3, 6, 12 месяцев) —
+  line}], summary, note, left_today, id}`. Четыре кадра (0, 6, 12, 24 месяца) —
   JPEG data: URL. `id` — строка истории (`future_history`): у героя и рисунка
   сервер хранит сетку, у фото — только анкету и прогноз числами.
 - `GET /future/history` → `{items: [{id, created_at, mode, goal, label, muscle,

@@ -1,4 +1,4 @@
-"""«Ты через год»: как атлет может выглядеть через 3, 6 и 12 месяцев.
+"""«Ты через год»: как атлет может выглядеть через 6, 12 и 24 месяца.
 
 Только приложение (`api_v1_future.py`, строка в «Инструментах»). Порядок:
 
@@ -61,7 +61,7 @@ EVENT_GENERATED = "future_generated"
 EVENT_FAILED = "future_failed"
 
 DIARY_WEEKS = 8
-_PANEL_MONTHS = (0, 3, 6, 12)  # порядок кадров сетки: слева направо, сверху вниз
+_PANEL_MONTHS = (0, 6, 12, 24)  # порядок кадров сетки: слева направо, сверху вниз
 # Отступ внутрь кадра от линии сетки: белые разделители и неровный край.
 _PANEL_INSET = 0.02
 _JPEG_QUALITY = 85
@@ -435,6 +435,18 @@ def _pace_line(step: ff.Step, goal: str) -> str:
     return i18n.t("future.line.pace_slow")
 
 
+def _fat_text(result: ff.Plan, step: ff.Step, unit: str, unit_word: str) -> Optional[str]:
+    """«−5–8 кг жира (25% → 19%)»: на сушке процент жира — то, ради чего
+    смотрят (владелец: «не пишет, сколько процент жира снижение»)."""
+    if step.fat_kg < 0.1:
+        return None
+    text = i18n.t("future.fat", w=_span(step.fat_kg, unit), unit=unit_word)
+    percent = ff.fat_percent(result, step)
+    if percent is None:
+        return text
+    return i18n.t("future.fat_pct", fat=text, before=percent[0], after=percent[1])
+
+
 def steps_json(result: ff.Plan, unit: str) -> list[dict[str, Any]]:
     unit_word = i18n.t("unit.lb" if unit == "lb" else "unit.kg")
     out: list[dict[str, Any]] = [
@@ -446,7 +458,7 @@ def steps_json(result: ff.Plan, unit: str) -> list[dict[str, Any]]:
             "label": i18n.t(f"future.step.{step.months}"),
             "muscle": i18n.t("future.muscle", w=_span(step.muscle_kg, unit), unit=unit_word)
             if step.muscle_kg >= 0.1 else None,
-            "fat": i18n.t("future.fat", w=_span(step.fat_kg, unit), unit=unit_word) if step.fat_kg >= 0.1 else None,
+            "fat": _fat_text(result, step, unit, unit_word),
             "line": _pace_line(step, result.goal),
         })
     return out

@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -122,7 +123,7 @@ async def test_setup_prefills_from_the_diary(fresh_db, monkeypatch):
     )
     await fresh_db.conn().commit()
     body = (await client.get("/future/setup")).json()
-    assert body["horizons"] == [3, 6, 12]
+    assert body["horizons"] == [6, 12, 24]
     assert body["daily_limit"] == config.AI_FUTURE_DAILY_LIMIT
     assert body["left_today"] == config.AI_FUTURE_DAILY_LIMIT
     assert body["prefill"] == {
@@ -152,8 +153,8 @@ async def test_photo_mode_draws_four_panels_and_stores_nothing(fresh_db, monkeyp
     resp = await client.post("/future", json=_photo_body())
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert [p["months"] for p in body["panels"]] == [0, 3, 6, 12]
-    assert [s["months"] for s in body["steps"]] == [0, 3, 6, 12]
+    assert [p["months"] for p in body["panels"]] == [0, 6, 12, 24]
+    assert [s["months"] for s in body["steps"]] == [0, 6, 12, 24]
     colors = []
     for panel in body["panels"]:
         assert panel["image"].startswith("data:image/jpeg;base64,")
@@ -165,6 +166,8 @@ async def test_photo_mode_draws_four_panels_and_stores_nothing(fresh_db, monkeyp
     assert body["steps"][1]["muscle"].startswith("+") and body["steps"][1]["muscle"].endswith("kg muscle")
     # Телосложение из проверки фото («soft») даёт жир, который есть что сбрасывать.
     assert body["steps"][2]["fat"] and body["steps"][2]["fat"].startswith("−")
+    # И процент жира «было → станет» — ради него сушку и смотрят.
+    assert re.search(r"\(\d+% → \d+%\)$", body["steps"][2]["fat"]), body["steps"][2]["fat"]
     assert body["note"].startswith("This is what you can get with the right training")
     assert body["left_today"] == config.AI_FUTURE_DAILY_LIMIT - 1
     # Фото ушло модели как файл, а промпт — сеткой и без килограммов.
@@ -190,7 +193,8 @@ async def test_avatar_mode_generates_without_a_photo(fresh_db, monkeypatch):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert len(body["panels"]) == 4
-    assert body["steps"][3]["label"] == "1 год"
+    assert body["steps"][2]["label"] == "1 год"
+    assert body["steps"][3]["label"] == "2 года"
     assert body["steps"][1]["fat"] is None  # цель «мышцы» — жир не трогаем
     assert "мышц" in body["steps"][1]["muscle"]
     fakes.vision.assert_not_awaited()
@@ -562,7 +566,7 @@ async def test_history_keeps_drawings_on_the_server_and_photos_only_as_numbers(f
     assert "мышц" in by_id[drawn["id"]]["muscle"]
 
     full = (await client.get(f"/future/history/{drawn['id']}")).json()
-    assert [p["months"] for p in full["panels"]] == [0, 3, 6, 12]
+    assert [p["months"] for p in full["panels"]] == [0, 6, 12, 24]
     assert full["steps"] == drawn["steps"] and full["summary"] == drawn["summary"]
     photo_full = (await client.get(f"/future/history/{photo['id']}")).json()
     assert photo_full["panels"] == [] and photo_full["steps"] == photo["steps"]
@@ -576,7 +580,7 @@ async def test_history_speaks_the_current_language(fresh_db, monkeypatch):
     item = (await client.get("/future/history")).json()["items"][0]
     assert item["label"] == "1 year"
     full = (await client.get(f"/future/history/{drawn['id']}")).json()
-    assert full["steps"][3]["label"] == "1 year"
+    assert full["steps"][2]["label"] == "1 year"
 
 
 async def test_history_delete_drops_row_and_files_and_is_private(fresh_db, monkeypatch):

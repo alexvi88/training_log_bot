@@ -4071,6 +4071,11 @@
      "type": "Bool",
      "optional": true,
      "default": true
+    },
+    "reviewMemory": {
+     "type": "ReviewMemory",
+     "optional": true,
+     "default": true
     }
    }
   },
@@ -4846,6 +4851,35 @@
     "applied": {
      "type": "Bool",
      "optional": false
+    }
+   }
+  },
+  "ReviewMemory": {
+   "file": "TrainingLog/App/ReviewMemory.swift",
+   "fields": {
+    "rated": {
+     "type": "Bool",
+     "optional": false
+    },
+    "rateSlideShown": {
+     "type": "Int",
+     "optional": false
+    },
+    "rateSlideLastAt": {
+     "type": "String",
+     "optional": true
+    },
+    "reviewAsked": {
+     "type": "Int",
+     "optional": false
+    },
+    "reviewLastAt": {
+     "type": "String",
+     "optional": true
+    },
+    "reviewLastVersion": {
+     "type": "String",
+     "optional": true
     }
    }
   },
@@ -7562,5 +7596,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "a101a5d6ebdeba26b26eb91aabc2e1457d9c8314"
+ "_ios_commit": "ec23dd877b1d829d75343efe6a368d808c57a934"
 }

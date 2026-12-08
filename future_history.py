@@ -31,8 +31,9 @@ import i18n
 logger = logging.getLogger(__name__)
 
 _THUMB_WIDTH = 240
-# Миниатюра — кадр «1 год» (последний в сетке).
-_THUMB_PANEL = -1
+# Миниатюра — кадр «1 год», срок по умолчанию на экране (третий в сетке
+# «сейчас / 6 мес / 1 год / 2 года»).
+_THUMB_PANEL = 2
 
 
 def _dir() -> Path:
@@ -159,7 +160,9 @@ async def items(user_id: int) -> list[dict[str, Any]]:
         except (KeyError, TypeError, ValueError):
             logger.warning("future history: unreadable row %s", row["id"])
             continue
-        last = steps[-1] if steps else {}
+        # Строка списка — прогноз на год (срок по умолчанию на экране), у старых
+        # записей без года — самый дальний срок.
+        last = next((s for s in steps if s.get("months") == 12), steps[-1] if steps else {})
         out.append({
             "id": row["id"],
             "created_at": row["created_at"],
