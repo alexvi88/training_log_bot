@@ -363,7 +363,11 @@ def test_text_number_and_catalog_checks():
     assert set(failed) == {"number 100", "number_range белок ∈ [100, 200]", r"forbid /\bнельзя\b/"}
 
     tr_case = {"id": "x", "turns": ["?"], "default_tone": False, "checks": {"no_foreign_catalog_names": "en"}}
-    assert _failed(tr_case, _run_of("Leg Press ve Plank yap.", lang="tr")) == []  # так в tr-каталоге
+    # Заимствования, оставленные в tr-каталоге по решению, — свои слова
+    # (дефис и регистр не в счёт: «EZ-Bar Skull Crusher» = «EZ Bar Skull Crusher»).
+    assert _failed(tr_case, _run_of("Bacak Presi, Plank, Hammer Curl ve EZ-Bar Skull Crusher yap.", lang="tr")) == []
+    # Переведённое — уже чужое: «Leg Press» в tr-ответе — английский жаргон.
+    assert _failed(tr_case, _run_of("Leg Press ve Lat Pulldown yap.", lang="tr")) == ["no_foreign_catalog_names:en"]
     assert _failed(tr_case, _run_of("Push-Ups ve Barbell Squat yap.", lang="tr")) == ["no_foreign_catalog_names:en"]
 
 

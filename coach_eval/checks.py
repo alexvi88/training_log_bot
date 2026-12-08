@@ -88,15 +88,28 @@ def _catalog_ru() -> set[str]:
     return _CATALOG_RU
 
 
+def _loan_fold(text: str) -> str:
+    """Для сверки заимствований: регистр и дефис не в счёт («EZ-Bar Curl» = «EZ Bar Curl»)."""
+    return " ".join(re.sub(r"[-‐–]", " ", text or "").casefold().split())
+
+
 def _foreign_catalog_names(lang: str, foreign: str) -> list[str]:
     """Каталожные имена на языке `foreign`, которые на `lang` звучат иначе: им не
-    место в ответе на `lang` (в tr-каталоге «Leg Press» — своё, его не ловим)."""
+    место в ответе на `lang`. Заимствование, оставленное в каталоге `lang` по
+    решению (в tr — «Plank», «Hack Squat», «Hammer Curl»), не ловим: имя на
+    `foreign`, которое целиком стоит в каком-нибудь имени каталога `lang`, —
+    своё слово этого языка («Face Pull» внутри «Face Pull», «Hammer Curl»
+    внутри «Eğimli Sehpada Hammer Curl»)."""
+    mine_all = [_loan_fold(db.localized_exercise_name(name, lang) or name) for _group, name in seed_data.EXERCISE_TEMPLATES]
     out = []
     for _group, name in seed_data.EXERCISE_TEMPLATES:
-        mine = db.localized_exercise_name(name, lang) or name
         theirs = db.localized_exercise_name(name, foreign) or name
-        if theirs and theirs.casefold() != mine.casefold() and len(theirs) >= 6:
-            out.append(theirs)
+        if not theirs or len(theirs) < 6:
+            continue
+        folded = _loan_fold(theirs)
+        if any(re.search(rf"(?<!\w){re.escape(folded)}(?!\w)", mine) for mine in mine_all):
+            continue
+        out.append(theirs)
     return out
 
 
