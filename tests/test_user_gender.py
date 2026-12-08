@@ -1,7 +1,7 @@
 """Пол атлета: users.gender — 'male' | 'female' | NULL (не выбран).
 
-Пишет его только сам человек (кнопки бота, PATCH /v1/settings) через
-db.set_user_gender. Тренер знает пол, только когда он выбран, и никогда не
+Пишет его только сам человек (кнопки бота, PATCH /v1/settings или словами
+тренеру — save_athlete_profile) через db.set_user_gender. Тренер знает пол, только когда он выбран, и никогда не
 угадывает: без выбора в запрос не уходит ни строки о поле.
 """
 
@@ -15,6 +15,7 @@ from luna_fakes import as_luna
 import account_deletion
 import ai_trainer
 import api_v1
+import db
 import i18n
 import keyboards
 
@@ -206,9 +207,14 @@ def test_prompt_forbids_guessing_gender():
     prompt = ai_trainer.SYSTEM_PROMPT
     assert "ПОЛ АТЛЕТА" in prompt
     assert "НИКОГДА не угадывай его по имени" in prompt
-    # Пол — не память тренера: инструмент записи его не знает.
+    # Пол тренер пишет, только если человек сам сказал его о себе (решение
+    # владельца) — и только из того же набора, что в настройках.
     tool = next(t for t in ai_trainer.TOOLS if t["function"]["name"] == "save_athlete_profile")
-    assert "gender" not in str(tool["function"]["parameters"])
+    gender = tool["function"]["parameters"]["properties"]["gender"]
+    assert gender["enum"] == list(db.GENDERS)
+    assert "По имени, манере письма" in gender["description"]
+    assert "Пол не записывай через save_athlete_profile" not in prompt
+    assert "Только прямое\nутверждение о себе" in prompt
     for side_prompt in (ai_trainer.WORKOUT_COMMENT_SYSTEM_PROMPT, ai_trainer.WEEKLY_DIGEST_SYSTEM_PROMPT):
         assert "не угадывай пол" in side_prompt
 
@@ -269,3 +275,63 @@ async def test_bot_buttons_write_through_the_db(fresh_db, user_id, monkeypatch):
 
     await settings.settings_gender_set(cb("settings:gset:bogus:menu"), state)
     assert (await fresh_db.get_user(user_id))["gender"] is None
+
+
+# ---------- пол словами тренеру (save_athlete_profile) ----------
+#
+# Решение владельца: «я девушка» в чате — не повод отвечать «учту» и отправлять
+# в настройки, а запись в ту же строку users.gender через db.set_user_gender.
+
+
+async def _save_profile(user_id, **tool_input):
+    import json
+
+    raw = await ai_trainer.execute_tool(user_id, "save_athlete_profile", tool_input)
+    return json.loads(raw)
+
+
+async def test_coach_saves_gender_the_athlete_stated(fresh_db, user_id):
+    payload = await _save_profile(user_id, gender="female")
+    assert payload["saved"] is True
+    assert payload["fields"]["gender"] == "female"
+    assert (await fresh_db.get_user(user_id))["gender"] == "female"
+    # Готовая строка подтверждения — на языке атлета, из каталога.
+    assert payload["gender_confirm"] == i18n.t("ai.profile.gender_saved.female")
+    # Дальше всё, что читает users.gender, видит выбор: хвост вопроса тренеру…
+    assert ai_trainer._gender_line(await fresh_db.get_user(user_id)) == "Пол атлета: женский."
+
+
+async def test_saved_gender_reaches_start_weights(fresh_db, user_id):
+    import exercise_start_weights
+
+    await _save_profile(user_id, gender="female")
+    exercise_start_weights.set_request_profile(await fresh_db.get_user(user_id))
+    assert exercise_start_weights._profile.get() == ("kg", "female")
+
+
+async def test_coach_gender_is_only_from_the_settings_enum(fresh_db, user_id):
+    await fresh_db.set_user_gender(user_id, "male")
+    payload = await _save_profile(user_id, gender="woman", goal="масса")
+    # Мусор не пишется и не стирает выбранное — остальное сохраняется.
+    assert "gender" not in payload["fields"]
+    assert "gender_confirm" not in payload
+    assert (await fresh_db.get_user(user_id))["gender"] == "male"
+    assert (await fresh_db.get_user(user_id))["goal"] == "масса"
+
+
+async def test_coach_forgets_gender_on_request(fresh_db, user_id):
+    await fresh_db.set_user_gender(user_id, "female")
+    payload = await _save_profile(user_id, forget=["gender"])
+    assert payload["saved"] is True
+    assert "gender" in payload["forgotten"]
+    assert (await fresh_db.get_user(user_id))["gender"] is None
+    assert payload["gender_confirm"] == i18n.t("ai.profile.gender_forgotten")
+
+
+@pytest.mark.parametrize("lang", ["en", "tr", "pt-PT"])
+async def test_gender_confirm_speaks_the_athlete_language(fresh_db, user_id, lang):
+    with i18n.use_lang(lang):
+        payload = await _save_profile(user_id, gender="male")
+        expected = i18n.t("ai.profile.gender_saved.male")
+    assert payload["gender_confirm"] == expected
+    assert not any("а" <= ch.lower() <= "я" for ch in expected)

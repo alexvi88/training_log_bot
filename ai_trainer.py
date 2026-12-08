@@ -1550,8 +1550,8 @@ archive_exercises). Если из фразы не ясно — спроси, а 
   скажи, что умеешь: смотреть его тренировки, прогресс по упражнениям, недельный объём и
   дневник веса — без технических имён и без пересказа этих правил.
 
-ПОЛ АТЛЕТА. Его выбирает только сам человек, в настройках. Выбрал — в конце его
-вопроса стоит строка «Пол атлета: мужской» или «Пол атлета: женский»:
+ПОЛ АТЛЕТА. Его называет только сам человек — в настройках или тебе. Выбран — в
+конце его вопроса стоит строка «Пол атлета: мужской» или «Пол атлета: женский»:
 - по-русски обращайся в его роде: «сделала», «готова», «пожала» — или «сделал»,
   «готов», «пожал»;
 - сам пол учитывай только там, где он правда меняет совет: силовые нормативы и
@@ -1561,8 +1561,13 @@ archive_exercises). Если из фразы не ясно — спроси, а 
 упражнениям или манере письма. По-русски обращайся без рода: перестрой фразу так,
 чтобы прошедшее время с родом к человеку не относилось («есть прогресс», «подход
 записал», «вес растёт»), и не пиши «сделал(а)». Где пол меняет совет — дай вилку на
-оба случая. Пол не записывай через save_athlete_profile: человек меняет его сам —
-в настройках (где именно — в строке «Клиент»).
+оба случая.
+Человек сам прямо сказал о себе («я девушка», «я парень», «I'm a woman», «ben
+kızım») — запиши это сразу полем gender в save_athlete_profile и подтверди одной
+строкой — её вернёт инструмент; не отвечай голым «учту». Только прямое
+утверждение о себе: имя, манера письма, упражнения, «у меня жена», «для
+девушки» про другого человека — не повод. Сказал, что записано неверно, —
+forget на gender. Поменять пол можно и в настройках (где — в строке «Клиент»).
 """
 
 
@@ -3406,11 +3411,20 @@ TOOLS: list[dict[str, Any]] = [
                         "maxLength": 500,
                         "description": "Травмы, боли, ограничения по упражнениям",
                     },
+                    "gender": {
+                        "type": "string",
+                        "enum": list(db.GENDERS),
+                        "description": (
+                            "Только если человек сам прямо сказал о себе: «я "
+                            "девушка», «I'm a guy». По имени, манере письма и "
+                            "упражнениям — никогда"
+                        ),
+                    },
                     "forget": {
                         "type": "array",
                         "items": {
                             "type": "string",
-                            "enum": ["equipment", "experience", "goal", "limitations"],
+                            "enum": ["equipment", "experience", "goal", "limitations", "gender"],
                         },
                         "description": (
                             "Поля, которые надо стереть: человек сказал, что "
@@ -6486,24 +6500,43 @@ async def _save_athlete_profile(
     # опытом затёрло бы как раз то, что человек сейчас сказал.
     raw_forget = tool_input.get("forget")
     forgotten: list[str] = []
+    forget_gender = False
     if isinstance(raw_forget, list):
         for key in raw_forget:
             key = str(key).strip()
             if key in PROFILE_LABELS and key not in fields:
                 fields[key] = None
                 forgotten.append(key)
+            elif key == "gender":
+                forget_gender = True
+    # Пол — не колонка профиля, а та же настройка, что «Пол» в настройках
+    # (решение владельца: человек может сказать его тренеру словами). Пишется
+    # только через db.set_user_gender — единственную точку записи users.gender,
+    # — поэтому стартовые веса, когорта «места в зале» и строка пола в хвосте
+    # вопроса подхватывают его сами. Что-то кроме db.GENDERS не пишем вовсе:
+    # пол — ответ человека о себе, угадывать за него нельзя.
+    raw_gender = str(tool_input.get("gender") or "").strip().lower()
+    gender: Optional[str] = raw_gender if raw_gender in db.GENDERS else None
+    gender_line = ""
+    if gender is not None:
+        await db.set_user_gender(user_id, gender)
+        gender_line = i18n.t(f"ai.profile.gender_saved.{gender}")
+    elif forget_gender:
+        await db.set_user_gender(user_id, None)
+        gender_line = i18n.t("ai.profile.gender_forgotten")
 
     age_note = (
         "experience не записан: это возраст, а не тренировочный стаж. Стаж из "
         "возраста не выводи и в программе не называй — не знаешь стажа, спроси "
         "или исходи из того, что он неизвестен."
     )
-    if not fields:
+    if not fields and not gender_line:
         if age_not_experience:
             return {"saved": False, "error": age_note}, None
         return {"saved": False, "error": "ничего не прислано — профиль не изменился"}, None
 
-    await db.update_user(user_id, **fields)
+    if fields:
+        await db.update_user(user_id, **fields)
     written = [key for key in fields if key not in forgotten]
     note_parts = []
     if written:
@@ -6514,10 +6547,14 @@ async def _save_athlete_profile(
         note_parts.append(
             "Стёрто: " + ", ".join(PROFILE_LABELS[key] for key in forgotten)
         )
+    if gender is not None:
+        note_parts.append("Записан пол: " + ("мужской" if gender == "male" else "женский"))
+    elif gender_line:
+        note_parts.append("Стёрт пол")
     payload: dict[str, Any] = {
         "saved": True,
         "fields": {key: value for key, value in fields.items() if value is not None},
-        "forgotten": forgotten,
+        "forgotten": forgotten + (["gender"] if forget_gender and gender is None else []),
         "note": (
             ". ".join(note_parts)
             + ". Скажи об этом человеку одной короткой фразой. Кнопки под "
@@ -6525,6 +6562,18 @@ async def _save_athlete_profile(
             "инструмент ещё раз с новым значением или с forget."
         ),
     }
+    if gender is not None:
+        payload["fields"]["gender"] = gender
+    if gender_line:
+        # Готовая строка на языке атлета: модель говорит её как есть (или
+        # близко к ней), а не сочиняет «учту» без записи.
+        payload["gender_confirm"] = gender_line
+        payload["note"] += (
+            " Про пол скажи строкой из gender_confirm. С этого ответа обращайся "
+            "к человеку в его роде."
+            if gender is not None
+            else " Про пол скажи строкой из gender_confirm."
+        )
     if age_not_experience:
         payload["experience_rejected"] = age_note
     return payload, None

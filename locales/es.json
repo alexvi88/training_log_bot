@@ -6339,5 +6339,8 @@
   "workout.edit_sets_hint_cardio": "Toca una serie para cambiarla o borrarla.\n<i>O envía una nueva: \"25\" o \"5 km 28 min\".</i>",
   "workout.edit_no_sets_hint_cardio": "<i>Aún no hay series. Envía el tiempo, por ejemplo \"25\" o \"5 km 28 min\".</i>",
   "workout.voice_cardio_failed": "No logré sacar el tiempo del mensaje de voz{heard}. Prueba decir algo como \"25 minutos\" o \"5 kilómetros, 28 minutos\".",
-  "cardio.record_duration": "🏃 Récord: lo más largo hasta ahora — {value} · {exercise}"
+  "cardio.record_duration": "🏃 Récord: lo más largo hasta ahora — {value} · {exercise}",
+  "ai.profile.gender_saved.male": "Anotado: hombre. Lo cambias cuando quieras en ajustes, fila «Sexo».",
+  "ai.profile.gender_saved.female": "Anotado: mujer. Lo cambias cuando quieras en ajustes, fila «Sexo».",
+  "ai.profile.gender_forgotten": "Borré tu sexo — hablaré en neutro. Lo eliges de nuevo en ajustes, fila «Sexo»."
 }

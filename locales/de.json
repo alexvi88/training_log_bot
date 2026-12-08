@@ -6339,5 +6339,8 @@
   "workout.edit_sets_hint_cardio": "Tipp auf einen Satz, um ihn zu ändern oder zu löschen.\n<i>Oder schick einen neuen: \"25\" oder \"5 km 28 Min.\".</i>",
   "workout.edit_no_sets_hint_cardio": "<i>Noch keine Sätze. Schick die Zeit, z. B. \"25\" oder \"5 km 28 Min.\".</i>",
   "workout.voice_cardio_failed": "Aus der Sprachnachricht{heard} hab ich die Zeit nicht rausgehört. Sag sowas wie \"25 Minuten\" oder \"5 Kilometer, 28 Minuten\".",
-  "cardio.record_duration": "🏃 Rekord: so lange wie noch nie — {value} · {exercise}"
+  "cardio.record_duration": "🏃 Rekord: so lange wie noch nie — {value} · {exercise}",
+  "ai.profile.gender_saved.male": "Eingetragen: männlich. Ändern kannst du das jederzeit in den Einstellungen, Zeile „Geschlecht“.",
+  "ai.profile.gender_saved.female": "Eingetragen: weiblich. Ändern kannst du das jederzeit in den Einstellungen, Zeile „Geschlecht“.",
+  "ai.profile.gender_forgotten": "Geschlecht gelöscht — ich bleibe neutral. Neu wählen in den Einstellungen, Zeile „Geschlecht“."
 }

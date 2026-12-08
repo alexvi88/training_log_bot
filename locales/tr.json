@@ -6339,5 +6339,8 @@
   "workout.edit_sets_hint_cardio": "Değiştirmek ya da silmek için bir sete dokun.\n<i>Ya da yenisini gönder: \"25\" ya da \"5 km 28 dk\".</i>",
   "workout.edit_no_sets_hint_cardio": "<i>Henüz set yok. Süreyi gönder, örneğin \"25\" ya da \"5 km 28 dk\".</i>",
   "workout.voice_cardio_failed": "Sesli mesajdan{heard} süreyi çıkaramadım. Şöyle bir şey söylemeyi dene: \"25 dakika\" ya da \"5 kilometre, 28 dakika\".",
-  "cardio.record_duration": "🏃 Rekor: şimdiye kadarki en uzun — {value} · {exercise}"
+  "cardio.record_duration": "🏃 Rekor: şimdiye kadarki en uzun — {value} · {exercise}",
+  "ai.profile.gender_saved.male": "Kaydettim: erkek. İstediğin zaman ayarlardan, Cinsiyet satırından değiştirebilirsin.",
+  "ai.profile.gender_saved.female": "Kaydettim: kadın. İstediğin zaman ayarlardan, Cinsiyet satırından değiştirebilirsin.",
+  "ai.profile.gender_forgotten": "Cinsiyetini sildim — nötr konuşurum. Ayarlardan, Cinsiyet satırından yeniden seçebilirsin."
 }
