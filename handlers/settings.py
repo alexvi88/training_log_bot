@@ -218,6 +218,8 @@ async def settings_profile_clear(callback: CallbackQuery, state: FSMContext):
     await db.update_user(
         callback.from_user.id,
         days_per_week=None, experience=None, goal=None, equipment=None, limitations=None,
+        # Ответы кнопками на опросник — та же память тренера (ai_setup_flow.known_inputs).
+        setup_memory=None,
     )
     await callback.answer(i18n.t("settings.profile.clear_alert"))
     await settings_profile(callback, state)
