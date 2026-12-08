@@ -202,3 +202,62 @@ async def test_unnamed_program_and_days_take_the_athletes_language(fresh_db, use
         )
     assert draft["name"] == "Program"
     assert draft["days"][0]["name"] == "Day 1"
+
+
+# --- новичку — без нордических сгибаний ----------------------------------------
+#
+# Разбор 499 ходов: новичку дома без железа тренер ставил нордические сгибания
+# и glute-ham raise. В каталоге их нет, но своё упражнение с таким именем до
+# черновика доходит — код отсекает его, а не только промпт.
+
+
+def test_prompt_and_schema_keep_nordics_away_from_beginners():
+    prompt = ai_trainer.SYSTEM_PROMPT
+    assert "без нордических\n  сгибаний и glute-ham raise" in prompt
+    assert _tool("propose_program")["parameters"]["properties"]["beginner"]["type"] == "boolean"
+
+
+def test_advanced_movement_detector():
+    for name in ("Нордические сгибания", "Nordic curl", "Natural glute-ham raise", "GHR", "Curl nórdico"):
+        assert ai_trainer.is_advanced_for_beginner(name), name
+    for name in ("Румынская тяга", "Сгибание ног лёжа", "Ягодичный мост", None):
+        assert not ai_trainer.is_advanced_for_beginner(name), name
+
+
+def test_beginner_detector_reads_the_athletes_own_words():
+    for value in ("новичок", "начинающий", "beginner", "principiante", "Anfänger", "yeni başladım"):
+        assert ai_trainer.is_beginner_experience(value), value
+    for value in ("тренируюсь 6 лет", "начинал 5 лет назад, сейчас 3 года стажа", "", None):
+        assert not ai_trainer.is_beginner_experience(value), value
+
+
+async def test_beginner_flag_drops_nordics_from_the_draft(fresh_db, user_id):
+    await db.create_exercise(user_id, "Нордические сгибания", None)
+    payload, drafts = await _propose(
+        user_id,
+        [{"name": "День 1", "exercises": [_ex("Нордические сгибания"), _ex("Румынская тяга")]}],
+        beginner=True,
+    )
+    assert payload["not_for_beginner"] == ["Нордические сгибания"]
+    assert "not_for_beginner_note" in payload
+    names = [item["name"] for item in drafts[-1]["days"][0]["items"]]
+    assert "Нордические сгибания" not in names and "Румынская тяга" in names
+
+
+async def test_beginner_experience_in_profile_drops_nordics_without_the_flag(fresh_db, user_id):
+    await db.update_user(user_id, experience="новичок, полгода дома")
+    await db.create_exercise(user_id, "Нордические сгибания", None)
+    payload, _ = await _propose(
+        user_id, [{"name": "День 1", "exercises": [_ex("Нордические сгибания"), _ex("Ягодичный мост")]}],
+    )
+    assert payload["not_for_beginner"] == ["Нордические сгибания"]
+
+
+async def test_experienced_athlete_keeps_nordics(fresh_db, user_id):
+    await db.update_user(user_id, experience="тренируюсь 6 лет")
+    await db.create_exercise(user_id, "Нордические сгибания", None)
+    payload, drafts = await _propose(
+        user_id, [{"name": "День 1", "exercises": [_ex("Нордические сгибания"), _ex("Ягодичный мост")]}],
+    )
+    assert "not_for_beginner" not in payload
+    assert "Нордические сгибания" in [item["name"] for item in drafts[-1]["days"][0]["items"]]

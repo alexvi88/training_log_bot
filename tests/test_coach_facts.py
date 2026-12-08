@@ -470,7 +470,7 @@ def test_prompt_shapes_a_progress_review():
         "«status says»",
         # Структура разбора.
         "Разбор прогресса или застоя",
-        "короткие разделы «## »: Растёт, На паузе, Под вопросом",
+        "короткие разделы жирной строкой: **Растёт**, **На паузе**, **Под вопросом**",
         "до 6 движений, остальные — только если спросят",
         "один следующий шаг вес×повторы",
         "в личном диапазоне атлета",
@@ -481,8 +481,9 @@ def test_prompt_shapes_a_progress_review():
     start = prompt.index("Разбор прогресса или застоя")
     example = prompt[start:prompt.index("Main step:", start)]
     assert "I shouldn't call it progressing" in example
-    assert "## Растёт" in example and "## На паузе" in example
-    assert "## Moving" in example and "## On pause" in example
+    assert "**Растёт**" in example and "**На паузе**" in example
+    assert "**Moving**" in example and "**On pause**" in example
+    assert "## " not in example
     assert "Главное:" in example
     assert len(example) < 2000, "пример разбора разросся — он живёт в кэшируемом префиксе"
     # Плохие фразы из живого ответа звучат только в «Нет», не в образце.
