@@ -1110,6 +1110,19 @@ CREATE INDEX IF NOT EXISTS idx_exercise_merges_user ON exercise_merges (user_id,
 -- запроса и языка: ни самого текста, ни user_id здесь нет. template_name —
 -- идентичность шаблона (NULL — «такого в каталоге нет»), difference — короткая
 -- фраза модели «чем отличается» на языке ключа.
+-- «Оценка формы» (physique_check.py, `/v1/physique`): оценка фото атлета
+-- AI-тренером — поза, диапазон % жира, группы мышц, разбор (data — JSON). Фото
+-- здесь нет и нигде на сервере: оно остаётся на телефоне. Уходит с аккаунтом
+-- (user_id) и кнопкой «Удалить» у оценки.
+CREATE TABLE IF NOT EXISTS physique_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    pose TEXT NOT NULL,
+    data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_physique_checks_user ON physique_checks (user_id, created_at);
+
 CREATE TABLE IF NOT EXISTS search_ask_cache (
     key TEXT PRIMARY KEY,
     template_name TEXT,
@@ -9837,6 +9850,8 @@ _MERGE_CONTENT_TABLES = frozenset({
     # тренировки и упражнения атлета — переезжают вместе с ними, иначе
     # «Отменить импорт» и «Разъединить» после привязки не нашли бы своего.
     "exercise_aliases", "import_batches", "exercise_merges",
+    # «Оценка формы» — история атлета, переезжает с ним.
+    "physique_checks",
 })
 
 #
@@ -14453,6 +14468,46 @@ async def increment_ai_usage(telegram_id: int, kind: str) -> None:
             (telegram_id, kind, today),
         )
         await conn().commit()
+
+
+async def add_physique_check(user_id: int, pose: str, data: dict[str, Any]) -> int:
+    """Сохранить оценку формы; вернёт её id."""
+    async with _write_lock:
+        cur = await conn().execute(
+            "INSERT INTO physique_checks (user_id, created_at, pose, data) VALUES (?, ?, ?, ?)",
+            (user_id, now_iso(), pose, json.dumps(data, ensure_ascii=False)),
+        )
+        await conn().commit()
+        return int(cur.lastrowid)
+
+
+async def list_physique_checks(user_id: int, limit: int = 50) -> list[Any]:
+    """Оценки формы атлета, новые первыми."""
+    cur = await conn().execute(
+        "SELECT id, created_at, pose, data FROM physique_checks WHERE user_id = ? "
+        "ORDER BY created_at DESC, id DESC LIMIT ?",
+        (user_id, limit),
+    )
+    return list(await cur.fetchall())
+
+
+async def last_physique_check(user_id: int, pose: str) -> Optional[Any]:
+    """Последняя оценка этой позы — с ней сравнивается новая."""
+    cur = await conn().execute(
+        "SELECT id, created_at, pose, data FROM physique_checks WHERE user_id = ? AND pose = ? "
+        "ORDER BY created_at DESC, id DESC LIMIT 1",
+        (user_id, pose),
+    )
+    return await cur.fetchone()
+
+
+async def delete_physique_check(user_id: int, check_id: int) -> bool:
+    async with _write_lock:
+        cur = await conn().execute(
+            "DELETE FROM physique_checks WHERE id = ? AND user_id = ?", (check_id, user_id),
+        )
+        await conn().commit()
+        return cur.rowcount > 0
 
 
 async def has_limit_ack(telegram_id: int, kind: str, date_str: str) -> bool:

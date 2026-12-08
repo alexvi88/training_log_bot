@@ -4096,6 +4096,185 @@
     }
    }
   },
+  "PhysiqueCheck": {
+   "file": "TrainingLog/Models/PhysiqueCheckModels.swift",
+   "fields": {
+    "id": {
+     "type": "Int",
+     "optional": false
+    },
+    "createdAt": {
+     "type": "String",
+     "optional": false
+    },
+    "pose": {
+     "type": "String",
+     "optional": false
+    },
+    "poseTitle": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "bodyFatLow": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "bodyFatHigh": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "muscle": {
+     "type": "Double",
+     "optional": true,
+     "default": true
+    },
+    "groups": {
+     "type": "[PhysiqueGroup]",
+     "optional": true,
+     "default": true
+    },
+    "strengths": {
+     "type": "[String]",
+     "optional": true,
+     "default": true
+    },
+    "focus": {
+     "type": "[String]",
+     "optional": true,
+     "default": true
+    },
+    "summary": {
+     "type": "String",
+     "optional": false
+    },
+    "changes": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "previousId": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
+  "PhysiqueCreated": {
+   "file": "TrainingLog/Models/PhysiqueCheckModels.swift",
+   "fields": {
+    "leftToday": {
+     "type": "Int",
+     "optional": true
+    }
+   },
+   "custom_init": true,
+   "flatten": [
+    "PhysiqueCheck"
+   ]
+  },
+  "PhysiqueGroup": {
+   "file": "TrainingLog/Models/PhysiqueCheckModels.swift",
+   "fields": {
+    "id": {
+     "type": "String",
+     "optional": false
+    },
+    "title": {
+     "type": "String",
+     "optional": false
+    },
+    "score": {
+     "type": "Int",
+     "optional": false
+    },
+    "note": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
+  "PhysiqueOverview": {
+   "file": "TrainingLog/Models/PhysiqueCheckModels.swift",
+   "fields": {
+    "aiConsent": {
+     "type": "Bool",
+     "optional": false
+    },
+    "leftToday": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "dailyLimit": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "poses": {
+     "type": "[PhysiquePose]",
+     "optional": false
+    },
+    "checks": {
+     "type": "[PhysiqueCheck]",
+     "optional": false
+    },
+    "trend": {
+     "type": "[PhysiqueTrendPoint]",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
+  "PhysiquePose": {
+   "file": "TrainingLog/Models/PhysiqueCheckModels.swift",
+   "fields": {
+    "id": {
+     "type": "String",
+     "optional": false
+    },
+    "title": {
+     "type": "String",
+     "optional": false
+    },
+    "hint": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
+  "PhysiqueTrendPoint": {
+   "file": "TrainingLog/Models/PhysiqueCheckModels.swift",
+   "fields": {
+    "checkId": {
+     "type": "Int",
+     "optional": false
+    },
+    "createdAt": {
+     "type": "String",
+     "optional": false
+    },
+    "bodyFatLow": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "bodyFatHigh": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "muscle": {
+     "type": "Double",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
   "Program": {
    "file": "TrainingLog/Models/ParityModels.swift",
    "fields": {
@@ -6803,6 +6982,20 @@
    "nullable": false
   },
   {
+   "swift": "APIClient.physiqueOverview",
+   "method": "GET",
+   "path": "/physique",
+   "root": "PhysiqueOverview",
+   "nullable": false
+  },
+  {
+   "swift": "APIClient.createPhysiqueCheck",
+   "method": "POST",
+   "path": "/physique",
+   "root": "PhysiqueCreated",
+   "nullable": false
+  },
+  {
    "swift": "APIClient.clearAthleteProfile",
    "method": "DELETE",
    "path": "/profile",
@@ -7258,5 +7451,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "b9f2c70cc2fc58317ed4efb39d312310e1d4fa6e"
+ "_ios_commit": "bf7e5c70a33b059df138842c49d23eb68bf07773"
 }

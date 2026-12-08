@@ -111,6 +111,10 @@ MACHINE_PATHS: dict[str, frozenset[str]] = {
         ".prefill.goal", ".prefill.experience", ".prefill.gender", ".prefill.age",
     }),
     "POST /future": frozenset({".mode", ".panels[].image"}),
+    # «Оценка формы»: поза и id групп — перечисления (front|side|back,
+    # shoulders…), подписи — в pose_title / title.
+    "GET /physique": frozenset({".poses[].id", ".checks[].pose", ".checks[].groups[].id"}),
+    "POST /physique": frozenset({".pose", ".groups[].id"}),
 }
 
 # Машинные поля: коды, ключи, даты, url, токены, перечисления. В них не бывает
@@ -554,6 +558,21 @@ def _install_fakes(monkeypatch, tmp_path, lang: str) -> dict[str, Any]:
     monkeypatch.setattr(future_you, "check_photo", fake_future_check)
     monkeypatch.setattr(future_you, "_draw", fake_future_draw)
 
+    import physique_check
+
+    async def fake_physique_verdict(user_id, raw, mime, pose, previous):
+        # «Оценка формы»: разбор тренера — на языке атлета (текст модели),
+        # подписи позы и групп — из каталога.
+        return {
+            "people": 1, "adult": True, "body_visible": True, "body_fat_low": 17, "body_fat_high": 21,
+            "groups": {"shoulders": 3, "chest": 2, "arms": 3, "back": 0, "core": 2, "legs": 0},
+            "notes": {"shoulders": "", "chest": model["identify_tip"], "arms": "", "back": "", "core": "", "legs": ""},
+            "strengths": [model["identify_title"]], "focus": [model["identify_tip"]],
+            "summary": model["comment"], "changes": model["comment"] if previous is not None else "",
+        }
+
+    monkeypatch.setattr(physique_check, "_model_verdict", fake_physique_verdict)
+
     async def fake_coach_summary(coach_id, messages):
         captured["langs"].append(i18n.get_lang())
         captured["coach_prompt"] = messages[0]["content"]
@@ -828,6 +847,17 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("POST", "/future", json={**future_form, "mode": "photo", "age": "under_18",
                                          "image_data_url": f"data:image/png;base64,{PNG_1PX}"}, expect=422)
     await w.call("POST", "/future", json={"mode": "avatar"}, expect=400)
+    # «Оценка формы»: пусто, две оценки одной позы (вторая — с «что изменилось»),
+    # кривые тела, удаление.
+    await w.call("GET", "/physique", expect=200)
+    physique_photo = f"data:image/png;base64,{PNG_1PX}"
+    await w.call("POST", "/physique", json={"pose": "front", "image_data_url": physique_photo}, expect=200)
+    second_check = await w.call("POST", "/physique", json={"pose": "front", "image_data_url": physique_photo}, expect=200)
+    await w.call("POST", "/physique", json={"pose": "top", "image_data_url": physique_photo}, expect=400)
+    await w.call("POST", "/physique", json={"pose": "side"}, expect=400)
+    await w.call("GET", "/physique", expect=200)
+    await w.call("DELETE", f"/physique/{second_check.json()['id']}", expect=200)
+    await w.call("DELETE", "/physique/999999", expect=404)
 
     # «Место в зале»: толпа атлетов с той же идентичностью, что у копии
     # каталога, — тексты доступного места (процент, подсказка, ось, когорта)

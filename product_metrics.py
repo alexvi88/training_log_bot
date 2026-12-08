@@ -209,6 +209,11 @@ CLIENT_EVENTS: dict[str, frozenset[str]] = {
     # future_generated / future_failed (future_you.py).
     "future_open": frozenset(),
     "future_share": frozenset({"months"}),
+    # «Оценка формы» (iOS PhysiqueCheck, «Инструменты»): открыл экран и
+    # поделился результатом. Оценку сервер пишет сам — physique_checked
+    # (pose, repeat) / physique_failed (pose, reason) (physique_check.py).
+    "physique_open": frozenset(),
+    "physique_share": frozenset(),
     # Переспрос уведомлений карточкой в ленте тренировки (iOS PushAskCard):
     # action shown|enable|settings|dismiss|result; у result — ответ системного
     # окна (granted|denied).

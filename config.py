@@ -964,6 +964,14 @@ AI_FUTURE_DAILY_LIMIT = int(os.getenv("AI_FUTURE_DAILY_LIMIT", "2"))
 # Генерация сетки идёт 40–120 с; дольше — обрываем и квоту не тратим.
 FUTURE_TIMEOUT_SECONDS = float(os.getenv("FUTURE_TIMEOUT_SECONDS", "170"))
 
+# «Оценка формы» (physique_check.py, `POST /v1/physique`): сколько оценок фото
+# в сутки на человека (решение владельца — 2). Вызов — Luna с картинкой, доли
+# цента, поэтому SOFT его не трогает, HARD держит. Негодное фото квоту не тратит.
+AI_PHYSIQUE_DAILY_LIMIT = int(os.getenv("AI_PHYSIQUE_DAILY_LIMIT", "2"))
+PHYSIQUE_TIMEOUT_SECONDS = float(os.getenv("PHYSIQUE_TIMEOUT_SECONDS", "75"))
+# Сколько оценок отдаёт история `GET /v1/physique` (старые в базе остаются).
+PHYSIQUE_HISTORY_LIMIT = 50
+
 # Сколько в сутки на человека нажатий «Спросить тренера, что это» с вызовом
 # модели (search_ask.py). Ответ из общего кэша квоту не тратит; двадцать —
 # с запасом на того, кто заводит программу из незнакомых названий.

@@ -66,6 +66,7 @@ import api_v1_import
 import api_v1_inbox
 import api_v1_mcp
 import api_v1_media
+import api_v1_physique
 import api_v1_programs
 import api_v1_progress
 import api_v1_progress_score
@@ -3000,6 +3001,7 @@ routes += (
     + api_v1_history.routes
     + api_v1_templates.routes
     + api_v1_future.routes
+    + api_v1_physique.routes
     + api_v1_identify.routes
     + api_v1_diagnostics.routes
     + api_v1_events.routes
