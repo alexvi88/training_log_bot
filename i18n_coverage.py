@@ -205,6 +205,10 @@ LOCALIZED: list[str] = [
     "exercise_identify.py",
     "exercise_duplicates.py",
     "api_v1_identify.py",
+    "future_you.py",
+    "api_v1_future.py",
+    "physique_check.py",
+    "api_v1_physique.py",
     # «Спросить тренера, что это»: промпт английский, язык фразы модели — в
     # нём же по users.lang, тексты тренера — search.ask.* через i18n.t, имя
     # шаблона — seed_data.localized_exercise_name.
@@ -832,6 +836,10 @@ NEVER_LOCALIZED: dict[str, str] = {
         "вес «для старта» по каталогу — только числа; кириллица — русская "
         "идентичность шаблонов (ключи таблицы), на экран не попадает; каждое "
         "имя сверено с EXERCISE_TEMPLATES тестом tests/test_exercise_start_weights.py"
+    ),
+    "future_forecast.py": (
+        "прогноз «ты через N месяцев» — числа и английское задание картиночной "
+        "модели; атлету этот текст не показывается"
     ),
     "exercise_muscles.py": (
         "кириллица здесь — русская идентичность шаблонов каталога (ключи схемы "

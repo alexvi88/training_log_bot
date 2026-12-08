@@ -399,6 +399,13 @@ OPENAI_SEARCH_MODEL = os.getenv("OPENAI_SEARCH_MODEL", "") or OPENAI_CHAT_MODEL
 # окажется, что нет или хуже нужного, — сюда ставится модель OpenAI со зрением,
 # без правок кода. Картинки OpenAI биллит входными токенами — они уже в usage.
 OPENAI_VISION_MODEL = os.getenv("OPENAI_VISION_MODEL", "") or OPENAI_CHAT_MODEL
+# Картиночная модель и её параметры. Модель — та, на которой владелец гонял
+# пробы в Playground 8.12.2026; качество medium, сетка — портретом (кадр
+# 512×768, как у селфи). input_fidelity high — держать лицо исходника.
+OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.5-sunburst")
+OPENAI_IMAGE_QUALITY = os.getenv("OPENAI_IMAGE_QUALITY", "medium")
+OPENAI_IMAGE_SIZE = os.getenv("OPENAI_IMAGE_SIZE", "1024x1536")
+OPENAI_IMAGE_INPUT_FIDELITY = os.getenv("OPENAI_IMAGE_INPUT_FIDELITY", "high")
 # Главный ответ с инструментами — medium (см. ниже). Быстрые шаги (гейт,
 # комментарий, дайджест, разбор поста, сводка тренера, импорт) — none:
 # размышления у OpenAI съедают тот же max_completion_tokens, что и ответ, — на
@@ -724,6 +731,14 @@ def video_analysis_available() -> bool:
 # деньгам за те дни должен считать их по своей ставке, а не по дефолтной.
 # Удалять строки нельзя, пока в cost_events есть такие записи (90 дней).
 LLM_PRICES_USD_PER_1K: dict[str, tuple[float, float]] = {
+    # Картиночная модель «Ты через 2 года» (future_you.py). Владелец сверил в
+    # Playground: одна генерация (quality medium, 1024×1536, фото на входе) —
+    # ~$0.02. Ставки подобраны под это: ~1.8к входа × $2.5/1M + ~1.6к выхода ×
+    # $10/1M ≈ $0.02. Поправить без кода — FUTURE_PRICE_IN/OUT_PER_1K.
+    OPENAI_IMAGE_MODEL: (
+        float(os.getenv("FUTURE_PRICE_IN_PER_1K", "0.0025")),
+        float(os.getenv("FUTURE_PRICE_OUT_PER_1K", "0.01")),
+    ),
     # xAI — историческая: в коде не вызывается, строки только для старых
     # записей cost_events (см. выше). Ставки — прайс xAI на момент вызовов.
     "grok-4-1-fast": (0.0002, 0.0005),
@@ -939,6 +954,23 @@ AI_IMPORT_DAILY_LIMIT = int(os.getenv("AI_IMPORT_DAILY_LIMIT", "10"))
 # так что повторное открытие экрана квоту не тратит; 30 — с запасом на
 # человека, который разбирает свой список после переезда из Hevy.
 AI_MERGE_SUGGEST_DAILY_LIMIT = int(os.getenv("AI_MERGE_SUGGEST_DAILY_LIMIT", "30"))
+
+# «Ты через 2 года» (future_you.py, `POST /v1/future`): сколько картинок в
+# сутки на человека. Одна генерация — одна сетка 2×2 (сейчас, 6, 12, 24
+# месяца), самый дорогой одиночный шаг продукта после разбора видео, поэтому
+# потолок низкий, а SOFT-потолок по деньгам выключает его первым
+# (ai_limits._EXTRAS). Отказ провайдера и негодное фото квоту не тратят.
+AI_FUTURE_DAILY_LIMIT = int(os.getenv("AI_FUTURE_DAILY_LIMIT", "2"))
+# Генерация сетки идёт 40–120 с; дольше — обрываем и квоту не тратим.
+FUTURE_TIMEOUT_SECONDS = float(os.getenv("FUTURE_TIMEOUT_SECONDS", "170"))
+
+# «Оценка формы» (physique_check.py, `POST /v1/physique`): сколько оценок фото
+# в сутки на человека (решение владельца — 2). Вызов — Luna с картинкой, доли
+# цента, поэтому SOFT его не трогает, HARD держит. Негодное фото квоту не тратит.
+AI_PHYSIQUE_DAILY_LIMIT = int(os.getenv("AI_PHYSIQUE_DAILY_LIMIT", "2"))
+PHYSIQUE_TIMEOUT_SECONDS = float(os.getenv("PHYSIQUE_TIMEOUT_SECONDS", "75"))
+# Сколько оценок отдаёт история `GET /v1/physique` (старые в базе остаются).
+PHYSIQUE_HISTORY_LIMIT = 50
 
 # Сколько в сутки на человека нажатий «Спросить тренера, что это» с вызовом
 # модели (search_ask.py). Ответ из общего кэша квоту не тратит; двадцать —
