@@ -3,7 +3,9 @@
 
 **Что сравнивается.** Одно число на атлета и упражнение — лучшее за
 WINDOW_DAYS дней той же меркой, что «Оценка» (`progress_score.metric_of`):
-e1RM по Эпли у упражнений с весом (подходы до config.E1RM_MAX_REPS повторов),
+e1RM у упражнений с весом — тот же, что в истории и прогрессе атлета
+(`analytics.e1rm`: Эпли с запасом из RPE, подходы до config.E1RM_MAX_REPS
+повторов; «№1 в дневнике ≈ 153кг» = максимум e1RM в истории),
 у «… с весом» (`seed_data.is_weighted_bodyweight`) — e1RM довеска, у своего
 веса — лучшие повторы в подходе. Упражнения на время не сравниваются. Внутри
 всё в кг; показ — в единицах атлета.
@@ -77,6 +79,11 @@ BODYWEIGHT_KG = (30.0, 250.0)
 COHORTS = ("all", "male", "female")
 BASES = ("abs", "rel")
 TOP_STEP = 5
+# Версия мерки в сохранённых корзинах (`crowd_standing_buckets`): корзины
+# другой версии не читаются, а пересчитываются сразу — иначе свежая мерка
+# своего числа атлета сравнивалась бы со вчерашними корзинами старой.
+# 2 — e1RM с RPE, как в истории (раньше — Эпли без RPE).
+METRIC_VERSION = 2
 
 REASON_FEW = "few_athletes"
 REASON_NO_DATA = "no_data"
@@ -110,11 +117,12 @@ def metric_for(identity: str) -> Optional[str]:
     return progress_score.metric_of(identity, load)
 
 
-def epley(weight: float, reps: int) -> float:
-    """Та же мерка, что db._standing_e1rm_sql: Эпли без RPE."""
-    if reps > config.E1RM_MAX_REPS or weight <= 0:
+def epley(weight: float, reps: int, rpe: Optional[float] = None) -> float:
+    """Та же мерка, что db._standing_e1rm_sql и e1RM в истории атлета:
+    `analytics.e1rm` по Эпли с запасом из RPE; 0 — подход не в счёт."""
+    if weight <= 0:
         return 0.0
-    return weight if reps <= 1 else weight * (1 + reps / 30.0)
+    return analytics.e1rm(weight, reps, "epley", rpe)
 
 
 def _db_value(metric: str, identity: str, load_e1rm, added_e1rm, reps) -> Optional[float]:
@@ -202,7 +210,8 @@ async def _recount() -> None:
     data = aggregate(await db.crowd_standing_bests(since, await db.own_account_ids()))
     today = _today()
     await db.save_crowd_standing_state(
-        {identity: json.dumps(payload, sort_keys=True) for identity, payload in data.items()}, today,
+        {identity: json.dumps({**payload, "v": METRIC_VERSION}, sort_keys=True)
+         for identity, payload in data.items()}, today,
     )
     _cache.update(data=data, day=today, at=time.monotonic())
 
@@ -216,9 +225,12 @@ async def _load_saved() -> None:
         if _cache["day"]:
             return
         state = await db.crowd_standing_state()
-        if state:
+        data = {k: json.loads(p) for k, (p, _d) in state.items()}
+        # Корзины старой мерки (METRIC_VERSION) не годятся даже на день:
+        # пусто — refresh пересчитает сразу.
+        if data and all(payload.get("v") == METRIC_VERSION for payload in data.values()):
             day = next(iter(state.values()))[1]
-            _cache.update(data={k: json.loads(p) for k, (p, _d) in state.items()}, day=day)
+            _cache.update(data=data, day=day)
             if day == _today():
                 _cache["at"] = time.monotonic()
 
@@ -353,6 +365,8 @@ class OwnBest:
     #: Лучший подход: вес (у «… с весом» — довесок) и повторы.
     weight: float
     reps: int
+    #: RPE лучшего подхода — запас повторов в e1RM (analytics.effective_reps).
+    rpe: Optional[float] = None
 
 
 def own_bests(rows: list[Any]) -> dict[str, OwnBest]:
@@ -371,19 +385,21 @@ def own_bests(rows: list[Any]) -> dict[str, OwnBest]:
         last[identity] = (r["exercise_id"], r["display_name"])
         reps = int(r["reps"] or 0)
         if metric == progress_score.METRIC_REPS:
-            value, weight = float(reps), 0.0
+            value, weight, rpe = float(reps), 0.0, None
             if reps > MAX_REPS:
                 continue
         else:
             weight = float((r["weight"] if seed_data.is_weighted_bodyweight(identity) else r["load"]) or 0)
-            value = epley(weight, reps)
+            rpe = r["rpe"]
+            value = epley(weight, reps, rpe)
         if value <= 0:
             continue
         prev = out.get(identity)
         if prev is None or value > prev.value:
-            out[identity] = OwnBest(identity, metric, r["exercise_id"], r["display_name"], value, weight, reps)
+            out[identity] = OwnBest(identity, metric, r["exercise_id"], r["display_name"], value, weight, reps, rpe)
     return {
-        identity: OwnBest(b.identity, b.metric, last[identity][0], last[identity][1], b.value, b.weight, b.reps)
+        identity: OwnBest(b.identity, b.metric, last[identity][0], last[identity][1], b.value, b.weight, b.reps,
+                          b.rpe)
         for identity, b in out.items()
     }
 
@@ -418,7 +434,8 @@ def _delta_text(delta: float, metric: str, basis: str, unit: str, best: OwnBest,
         return i18n.t("standing.reps", n=max(1, math.ceil(delta - 1e-9)))
     e1rm_kg = delta * bw_kg if basis == "rel" and bw_kg else delta
     e1rm_user = e1rm_kg * config.LB_PER_KG if unit == "lb" else e1rm_kg
-    per_set = e1rm_user if best.reps <= 1 else e1rm_user / (1 + best.reps / 30.0)
+    # Обратно к весу на тех же повторах и том же RPE (мерка линейна по весу).
+    per_set = e1rm_user / (epley(1.0, best.reps, best.rpe) or 1.0)
     return _weight(_round_up(per_set, analytics.plate_step(unit)), unit)
 
 
@@ -443,11 +460,12 @@ def _value_text(best: OwnBest, basis: str, unit: str, bw_kg: Optional[float]) ->
 
 
 def set_text(best: OwnBest, unit: str) -> str:
-    """«105кг × 3», «+20кг × 5», «14 повторов»."""
+    """«105кг × 3», «127.5кг × 3 @7», «+20кг × 5», «14 повторов»."""
     if best.metric == progress_score.METRIC_REPS:
         return i18n.t("standing.value.reps", n=best.reps)
     plus = "+" if seed_data.is_weighted_bodyweight(best.identity) else ""
-    return f"{plus}{_weight(best.weight, unit)} × {best.reps}"
+    # RPE — как в истории («127.5кг × 3 @7»): без него e1RM подхода не сходится.
+    return f"{plus}{_weight(best.weight, unit)} × {best.reps}{formatting.format_rpe(best.rpe)}"
 
 
 def _empty(exercise_id: int, name: str, metric: Optional[str], basis: str, reason: str,
