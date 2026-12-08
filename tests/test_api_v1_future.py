@@ -1,0 +1,356 @@
+"""«Ты через 2 года» (`/v1/future*`): анкета, проверка фото, генерация сетки,
+отказы без списания квоты, ничего не хранится."""
+
+from __future__ import annotations
+
+import base64
+import io
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import httpx
+import openai
+import pytest
+from PIL import Image
+
+import ai_limits
+import ai_trainer
+import api_v1
+import api_v1_ai
+import config
+import future_you
+
+PHOTO = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0fake-jpeg").decode()
+
+
+def _grid_png(width=1024, height=1536) -> bytes:
+    """Сетка 2×2 четырёх цветов — по цвету кадра видно, что резка верная."""
+    picture = Image.new("RGB", (width, height), "white")
+    colors = [(200, 0, 0), (0, 200, 0), (0, 0, 200), (200, 200, 0)]
+    for index, color in enumerate(colors):
+        row, col = divmod(index, 2)
+        picture.paste(color, (col * width // 2 + 4, row * height // 2 + 4, (col + 1) * width // 2 - 4,
+                              (row + 1) * height // 2 - 4))
+    out = io.BytesIO()
+    picture.save(out, format="PNG")
+    return out.getvalue()
+
+
+def _check(**overrides):
+    data = {"people": 1, "adult": True, "body_visible": True, "build": "soft"}
+    data.update(overrides)
+    return data
+
+
+def _install(monkeypatch, check=None, *, image=None, image_error=None):
+    """Подменить модель зрения (проверка фото) и картиночную модель."""
+    vision = AsyncMock(return_value=SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(check or _check())))],
+        usage=SimpleNamespace(prompt_tokens=900, completion_tokens=30),
+    ))
+    backend = ai_trainer.ChatBackend(
+        client=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=vision))),
+        model=config.OPENAI_VISION_MODEL, effort="none", quick_effort="none",
+    )
+    monkeypatch.setattr(ai_trainer, "vision_backend", lambda: backend)
+    monkeypatch.setattr(ai_trainer, "is_configured", lambda: True)
+    drawn = SimpleNamespace(
+        data=[SimpleNamespace(b64_json=base64.b64encode(image or _grid_png()).decode())],
+        usage={"input_tokens": 1800, "output_tokens": 1600},
+    )
+    edit = AsyncMock(return_value=drawn, side_effect=image_error)
+    generate = AsyncMock(return_value=drawn, side_effect=image_error)
+    images = SimpleNamespace(images=SimpleNamespace(edit=edit, generate=generate))
+    monkeypatch.setattr(ai_trainer, "_get_client", lambda: images)
+    return SimpleNamespace(vision=vision, edit=edit, generate=generate)
+
+
+async def _client(fresh_db, lang="en", telegram_id=111):
+    await fresh_db.get_or_create_user(telegram_id=telegram_id, username="tester")
+    await fresh_db.set_user_lang(telegram_id, lang)
+    code = await fresh_db.issue_oauth_link_code(telegram_id, ttl_seconds=600, digits=8)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=api_v1.build_app()), base_url="http://test")
+    resp = await client.post("/auth/link", json={"code": code})
+    client.headers["Authorization"] = f"Bearer {resp.json()['token']}"
+    return client
+
+
+def _photo_body(**overrides):
+    body = {
+        "mode": "photo", "goal": "recomp", "experience": "new", "sessions_per_week": 3,
+        "age": "30_39", "gender": "male", "image_data_url": PHOTO,
+    }
+    body.update(overrides)
+    return body
+
+
+def _avatar_body(**overrides):
+    body = {
+        "mode": "avatar", "goal": "muscle", "experience": "lt1", "sessions_per_week": 4,
+        "age": "18_29", "gender": "female", "build": "average", "skin": "medium", "hair": "long_dark",
+    }
+    body.update(overrides)
+    return body
+
+
+async def _events(fresh_db, name):
+    cur = await fresh_db.conn().execute("SELECT props FROM analytics_events WHERE event = ? ORDER BY id", (name,))
+    return [json.loads(r["props"] or "{}") for r in await cur.fetchall()]
+
+
+async def _used(fresh_db, telegram_id=111):
+    return await fresh_db.get_ai_usage_today(telegram_id, ai_limits.KIND_FUTURE)
+
+
+# ---------- анкета ----------
+
+
+async def test_setup_prefills_from_the_diary(fresh_db, monkeypatch):
+    client = await _client(fresh_db, lang="ru")
+    await fresh_db.set_user_gender(111, "female")
+    await fresh_db.add_bodyweight_log(111, 61.5)
+    for _ in range(16):
+        await fresh_db.conn().execute(
+            "INSERT INTO workouts (user_id, status, started_at, finished_at) "
+            "VALUES (111, 'finished', datetime('now', '-20 days'), datetime('now', '-20 days'))"
+        )
+    await fresh_db.conn().execute(
+        "INSERT INTO workouts (user_id, status, started_at, finished_at) "
+        "VALUES (111, 'finished', datetime('now', '-400 days'), datetime('now', '-400 days'))"
+    )
+    await fresh_db.conn().commit()
+    body = (await client.get("/future/setup")).json()
+    assert body["horizons"] == [6, 12, 24]
+    assert body["daily_limit"] == config.AI_FUTURE_DAILY_LIMIT
+    assert body["left_today"] == config.AI_FUTURE_DAILY_LIMIT
+    assert body["prefill"] == {
+        "goal": None, "experience": "1to3", "sessions_per_week": 2, "diary_sessions_per_week": 2.0,
+        "gender": "female", "age": None, "weight_kg": 61.5,
+    }
+    goals = body["options"]["goal"]
+    assert [g["id"] for g in goals] == ["muscle", "recomp", "fat_loss"]
+    assert goals[0]["title"] == "Набрать мышцы" and goals[0]["subtitle"]
+    assert body["options"]["age"][-1] == {"id": "under_18", "title": "Младше 18", "subtitle": None}
+
+
+async def test_setup_of_an_empty_diary_claims_nothing(fresh_db):
+    client = await _client(fresh_db)
+    prefill = (await client.get("/future/setup")).json()["prefill"]
+    assert prefill["experience"] is None
+    assert prefill["sessions_per_week"] is None and prefill["diary_sessions_per_week"] is None
+    assert prefill["weight_kg"] is None
+
+
+# ---------- генерация ----------
+
+
+async def test_photo_mode_draws_four_panels_and_stores_nothing(fresh_db, monkeypatch):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db)
+    resp = await client.post("/future", json=_photo_body())
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert [p["months"] for p in body["panels"]] == [0, 6, 12, 24]
+    assert [s["months"] for s in body["steps"]] == [0, 6, 12, 24]
+    colors = []
+    for panel in body["panels"]:
+        assert panel["image"].startswith("data:image/jpeg;base64,")
+        picture = Image.open(io.BytesIO(base64.b64decode(panel["image"].split(",", 1)[1])))
+        assert picture.size[0] < 512 and picture.size[1] < 768
+        colors.append(picture.convert("RGB").getpixel((picture.size[0] // 2, picture.size[1] // 2)))
+    assert colors[0][0] > 150 and colors[1][1] > 150 and colors[2][2] > 150  # TL, TR, BL по порядку
+    assert body["steps"][0] == {"months": 0, "label": "Now", "muscle": None, "fat": None, "line": None}
+    assert body["steps"][1]["muscle"].startswith("+") and body["steps"][1]["muscle"].endswith("kg muscle")
+    # Телосложение из проверки фото («soft») даёт жир, который есть что сбрасывать.
+    assert body["steps"][2]["fat"] and body["steps"][2]["fat"].startswith("−")
+    assert "3 sessions a week" in body["note"]
+    assert body["left_today"] == config.AI_FUTURE_DAILY_LIMIT - 1
+    # Фото ушло модели как файл, а промпт — сеткой и без килограммов.
+    kwargs = fakes.edit.await_args.kwargs
+    assert kwargs["model"] == config.OPENAI_IMAGE_MODEL
+    assert kwargs["image"][1] == base64.b64decode(PHOTO.split(",", 1)[1])
+    assert "2x2 grid" in kwargs["prompt"] and " kg" not in kwargs["prompt"]
+    assert kwargs["extra_body"]["input_fidelity"] == config.OPENAI_IMAGE_INPUT_FIDELITY
+    fakes.generate.assert_not_awaited()
+    assert await _used(fresh_db) == 1
+    assert await _events(fresh_db, "future_generated") == [{"mode": "photo", "goal": "recomp"}]
+    # Цена генерации — в cost_events, по модели картинок.
+    cur = await fresh_db.conn().execute("SELECT model, prompt_tokens, completion_tokens FROM cost_events")
+    models = {(r["model"], r["prompt_tokens"], r["completion_tokens"]) for r in await cur.fetchall()}
+    assert (config.OPENAI_IMAGE_MODEL, 1800, 1600) in models
+
+
+async def test_avatar_mode_generates_without_a_photo(fresh_db, monkeypatch):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db, lang="ru")
+    resp = await client.post("/future", json=_avatar_body())
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert len(body["panels"]) == 4
+    assert body["steps"][3]["label"] == "2 года"
+    assert body["steps"][1]["fat"] is None  # цель «мышцы» — жир не трогаем
+    assert "мышц" in body["steps"][1]["muscle"]
+    fakes.vision.assert_not_awaited()
+    fakes.edit.assert_not_awaited()
+    prompt = fakes.generate.await_args.kwargs["prompt"]
+    assert "woman" in prompt and "long dark hair" in prompt and "bold black outline" in prompt
+
+
+async def test_lb_athlete_sees_pounds(fresh_db, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db)
+    await fresh_db.conn().execute("UPDATE users SET unit = 'lb' WHERE telegram_id = 111")
+    await fresh_db.conn().commit()
+    body = (await client.post("/future", json=_avatar_body(gender="male"))).json()
+    assert body["steps"][3]["muscle"].endswith("lb muscle")
+
+
+async def test_summary_tells_the_truth_about_the_diary(fresh_db, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db)
+    for _ in range(8):  # одна тренировка в неделю за 8 недель
+        await fresh_db.conn().execute(
+            "INSERT INTO workouts (user_id, status, started_at, finished_at) "
+            "VALUES (111, 'finished', datetime('now', '-3 days'), datetime('now', '-3 days'))"
+        )
+    await fresh_db.conn().commit()
+    body = (await client.post("/future", json=_avatar_body(sessions_per_week=4))).json()
+    assert "Your diary average right now: 1 a week" in body["summary"]
+    assert "4 sessions a week" in body["summary"]
+
+
+@pytest.mark.parametrize(
+    "check, code",
+    [
+        (_check(people=0), "future_photo_unfit"),
+        (_check(people=2), "future_photo_unfit"),
+        (_check(body_visible=False), "future_photo_unfit"),
+        (_check(adult=False), "future_minor"),
+    ],
+)
+async def test_unfit_photo_is_refused_before_drawing(fresh_db, monkeypatch, check, code):
+    fakes = _install(monkeypatch, check)
+    client = await _client(fresh_db)
+    resp = await client.post("/future", json=_photo_body())
+    assert resp.status_code == 422 and resp.json()["error"] == code
+    assert resp.json()["message"] and resp.json()["message"] != resp.json()["detail"]
+    fakes.edit.assert_not_awaited()
+    assert await _used(fresh_db) == 0
+    assert len(await _events(fresh_db, "future_failed")) == 1
+
+
+async def test_under_18_never_sends_a_photo(fresh_db, monkeypatch):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db)
+    resp = await client.post("/future", json=_photo_body(age="under_18"))
+    assert resp.status_code == 422 and resp.json()["error"] == "future_minor"
+    fakes.vision.assert_not_awaited()
+    fakes.edit.assert_not_awaited()
+    # Рисунок без фото — можно.
+    assert (await client.post("/future", json=_avatar_body(age="under_18"))).status_code == 200
+
+
+async def test_moderation_refusal_costs_no_quota(fresh_db, monkeypatch):
+    request = httpx.Request("POST", "https://api.openai.com/v1/images/edits")
+    error = openai.BadRequestError(
+        "Your request was rejected by the safety system.",
+        response=httpx.Response(400, request=request),
+        body={"code": "moderation_blocked"},
+    )
+    _install(monkeypatch, image_error=error)
+    client = await _client(fresh_db)
+    resp = await client.post("/future", json=_photo_body())
+    assert resp.status_code == 422 and resp.json()["error"] == "future_refused"
+    assert await _used(fresh_db) == 0
+
+
+async def test_broken_image_is_502_and_costs_no_quota(fresh_db, monkeypatch):
+    _install(monkeypatch, image=b"not an image")
+    client = await _client(fresh_db)
+    resp = await client.post("/future", json=_avatar_body())
+    assert resp.status_code == 502 and resp.json()["error"] == "generation_failed"
+    assert await _used(fresh_db) == 0
+
+
+async def test_daily_limit_is_429_before_any_model_call(fresh_db, monkeypatch):
+    fakes = _install(monkeypatch)
+    monkeypatch.setattr(config, "AI_FUTURE_DAILY_LIMIT", 1)
+    ai_limits.reset_cache()
+    client = await _client(fresh_db)
+    await fresh_db.increment_ai_usage(111, ai_limits.KIND_FUTURE)
+    resp = await client.post("/future", json=_photo_body())
+    assert resp.status_code == 429 and resp.json()["error"] == "future_limit_exceeded"
+    assert "1 picture" in resp.json()["message"]
+    fakes.vision.assert_not_awaited()
+    fakes.edit.assert_not_awaited()
+    assert (await client.get("/future/setup")).json()["left_today"] == 0
+
+
+async def test_soft_spend_cap_turns_the_feature_off_first(fresh_db, monkeypatch):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db)
+
+    async def soft():
+        return ai_limits.KIND_SPEND_SOFT
+
+    monkeypatch.setattr(ai_limits, "spend_level", soft)
+    resp = await client.post("/future", json=_avatar_body())
+    assert resp.status_code == 429 and resp.json()["error"] == "future_limit_exceeded"
+    fakes.generate.assert_not_awaited()
+
+
+async def test_form_validation_speaks_coach(fresh_db, monkeypatch):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db)
+    for bad in (
+        _photo_body(goal="bulk"),
+        _photo_body(sessions_per_week=0),
+        _photo_body(sessions_per_week=True),
+        _avatar_body(build=None),
+        _avatar_body(skin="green"),
+    ):
+        resp = await client.post("/future", json=bad)
+        assert resp.status_code == 400, bad
+        assert resp.json()["message"].startswith("Couldn’t read the form")
+    resp = await client.post("/future", json=_photo_body(image_data_url=None))
+    assert resp.status_code == 400 and "Attach a photo" in resp.json()["message"]
+    gif = "data:image/gif;base64," + base64.b64encode(b"GIF89a").decode()
+    assert (await client.post("/future", json=_photo_body(image_data_url=gif))).status_code == 415
+    monkeypatch.setattr(api_v1_ai, "MAX_IMAGE_BYTES", 4)
+    assert (await client.post("/future", json=_photo_body())).json()["error"] == "photo_too_big"
+    fakes.vision.assert_not_awaited()
+    fakes.edit.assert_not_awaited()
+
+
+async def test_consent_is_required_when_the_app_shows_the_sheet(fresh_db, monkeypatch):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db)
+    client.headers[config.AI_CONSENT_CLIENT_HEADER] = "1"
+    assert (await client.get("/future/setup")).json()["ai_consent"] is False
+    resp = await client.post("/future", json=_avatar_body())
+    assert resp.status_code == 403 and resp.json()["error"] == "ai_consent_required"
+    fakes.generate.assert_not_awaited()
+
+
+def test_verdict_rules():
+    assert future_you.verdict(_check(build="heavy")) == "heavy"
+    assert future_you.verdict(_check(build="weird")) == "average"
+    for bad, reason in (
+        (None, "unclear"), (_check(people=0), "no_person"), (_check(people=2), "several_people"),
+        (_check(adult=False), "minor"), (_check(body_visible=False), "no_body"),
+    ):
+        with pytest.raises(future_you.FutureUnfit) as info:
+            future_you.verdict(bad)
+        assert info.value.reason == reason
+
+
+def test_experience_from_the_first_workout():
+    import datetime as dt
+
+    now = dt.datetime(2026, 12, 8, tzinfo=dt.timezone.utc)
+    assert future_you.experience_from_first(None, now) is None
+    assert future_you.experience_from_first("2026-11-01 10:00:00", now) == "new"
+    assert future_you.experience_from_first("2026-03-01 10:00:00", now) == "lt1"
+    assert future_you.experience_from_first("2025-01-01T10:00:00+00:00", now) == "1to3"
+    assert future_you.experience_from_first("2020-01-01 10:00:00", now) == "3plus"

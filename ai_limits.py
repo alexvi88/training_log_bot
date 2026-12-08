@@ -60,6 +60,9 @@ KIND_MERGE_SUGGEST = "merge_suggest"
 # каталоге, — только по нажатию, ответ общий на всех в кэше. Отказ — «не
 # подскажу» на экране, без текста лимита.
 KIND_SEARCH_ASK = "search_ask"
+# «Ты через 2 года» (future_you.py): картинка прогноза. Самый дорогой одиночный
+# шаг — SOFT-потолок по деньгам выключает его первым (_EXTRAS).
+KIND_FUTURE = "future"
 # Не вид лимита для check(): счётчик провальных разборов видео (после ответа
 # провайдера), по нему check(KIND_VIDEO) отказывает с отдельным текстом.
 KIND_VIDEO_FAIL = "video_fail"
@@ -68,7 +71,7 @@ KIND_SPEND_HARD = "spend_hard"
 
 # Дорогие необязательные шаги: их SOFT-потолок выключает первыми, оставляя
 # тренера на связи. Вопрос сюда не входит намеренно — он и есть продукт.
-_EXTRAS = (KIND_SEARCH, KIND_SEARCH_GLOBAL, KIND_VIDEO)
+_EXTRAS = (KIND_SEARCH, KIND_SEARCH_GLOBAL, KIND_VIDEO, KIND_FUTURE)
 
 # Виды, которые SOFT не выключает (голос — способ логировать подходы, импорт —
 # разовый переезд), но HARD-стоп по деньгам держит так же, как вопрос.
@@ -80,6 +83,7 @@ _GENERIC_USAGE = {
     KIND_IMPORT: lambda: config.AI_IMPORT_DAILY_LIMIT,
     KIND_MERGE_SUGGEST: lambda: config.AI_MERGE_SUGGEST_DAILY_LIMIT,
     KIND_SEARCH_ASK: lambda: config.AI_SEARCH_ASK_DAILY_LIMIT,
+    KIND_FUTURE: lambda: config.AI_FUTURE_DAILY_LIMIT,
 }
 
 
@@ -210,6 +214,12 @@ def _import_text(reason: str) -> str:
     return i18n.t("limit.import.generic")
 
 
+def _future_text(reason: str) -> str:
+    if reason == KIND_FUTURE:
+        return i18n.t("limit.future.exact", n=config.AI_FUTURE_DAILY_LIMIT)
+    return i18n.t("limit.future.generic")
+
+
 def _user_text(kind: str, reason: str) -> Optional[str]:
     """reason — из-за чего блок: сам вид лимита или ступень по деньгам."""
     if reason == KIND_SPEND_HARD:
@@ -222,6 +232,8 @@ def _user_text(kind: str, reason: str) -> Optional[str]:
         return _question_limit_text()
     if kind == KIND_VIDEO:
         return _video_text(reason)
+    if kind == KIND_FUTURE:
+        return _future_text(reason)
     # Поисковые: молча отвечаем без свежести.
     return None
 
@@ -233,6 +245,7 @@ _KIND_TITLE_KEYS = {
     KIND_VIDEO: "limit.preview.kind.video",
     KIND_VOICE: "limit.preview.kind.voice",
     KIND_IMPORT: "limit.preview.kind.import",
+    KIND_FUTURE: "limit.preview.kind.future",
     KIND_SPEND_SOFT: "limit.preview.kind.spend_soft",
     KIND_SPEND_HARD: "limit.preview.kind.spend_hard",
 }

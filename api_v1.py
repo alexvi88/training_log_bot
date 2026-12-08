@@ -56,6 +56,7 @@ import api_v1_events
 import api_v1_feedback
 import api_v1_food
 import api_v1_funnel
+import api_v1_future
 import api_v1_games
 import api_v1_guides
 import api_v1_hall_of_fame
@@ -2998,6 +2999,7 @@ routes += (
     + api_v1_hall_of_fame.routes
     + api_v1_history.routes
     + api_v1_templates.routes
+    + api_v1_future.routes
     + api_v1_identify.routes
     + api_v1_diagnostics.routes
     + api_v1_events.routes

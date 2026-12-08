@@ -205,6 +205,8 @@ LOCALIZED: list[str] = [
     "exercise_identify.py",
     "exercise_duplicates.py",
     "api_v1_identify.py",
+    "future_you.py",
+    "api_v1_future.py",
     # «Спросить тренера, что это»: промпт английский, язык фразы модели — в
     # нём же по users.lang, тексты тренера — search.ask.* через i18n.t, имя
     # шаблона — seed_data.localized_exercise_name.

@@ -2642,6 +2642,208 @@
    ],
    "reason": "init(from:) через singleValueContainer: строка или целое"
   },
+  "FutureOption": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "id": {
+     "type": "String",
+     "optional": false
+    },
+    "title": {
+     "type": "String",
+     "optional": false
+    },
+    "subtitle": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
+  "FutureOptions": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "goal": {
+     "type": "[FutureOption]",
+     "optional": false
+    },
+    "experience": {
+     "type": "[FutureOption]",
+     "optional": false
+    },
+    "age": {
+     "type": "[FutureOption]",
+     "optional": false
+    },
+    "gender": {
+     "type": "[FutureOption]",
+     "optional": false
+    },
+    "build": {
+     "type": "[FutureOption]",
+     "optional": false
+    },
+    "skin": {
+     "type": "[FutureOption]",
+     "optional": false
+    },
+    "hair": {
+     "type": "[FutureOption]",
+     "optional": false
+    }
+   }
+  },
+  "FuturePanel": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "months": {
+     "type": "Int",
+     "optional": false
+    },
+    "image": {
+     "type": "String",
+     "optional": false
+    }
+   }
+  },
+  "FuturePrefill": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "goal": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "experience": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "sessionsPerWeek": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "diarySessionsPerWeek": {
+     "type": "Double",
+     "optional": true,
+     "default": true
+    },
+    "gender": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "age": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "weightKg": {
+     "type": "Double",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
+  "FutureResult": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "mode": {
+     "type": "String",
+     "optional": false
+    },
+    "panels": {
+     "type": "[FuturePanel]",
+     "optional": false
+    },
+    "steps": {
+     "type": "[FutureStep]",
+     "optional": false
+    },
+    "summary": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "note": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "leftToday": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
+  "FutureSetup": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "aiConsent": {
+     "type": "Bool",
+     "optional": false
+    },
+    "leftToday": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "dailyLimit": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "horizons": {
+     "type": "[Int]",
+     "optional": true,
+     "default": true
+    },
+    "unit": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "prefill": {
+     "type": "FuturePrefill",
+     "optional": true,
+     "default": true
+    },
+    "options": {
+     "type": "FutureOptions",
+     "optional": false
+    }
+   }
+  },
+  "FutureStep": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "months": {
+     "type": "Int",
+     "optional": false
+    },
+    "label": {
+     "type": "String",
+     "optional": false
+    },
+    "muscle": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "fat": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "line": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
   "GameBadge": {
    "file": "TrainingLog/Models/GameModels.swift",
    "fields": {
@@ -6433,6 +6635,20 @@
    "nullable": false
   },
   {
+   "swift": "APIClient.createFuture",
+   "method": "POST",
+   "path": "/future",
+   "root": "FutureResult",
+   "nullable": false
+  },
+  {
+   "swift": "APIClient.futureSetup",
+   "method": "GET",
+   "path": "/future/setup",
+   "root": "FutureSetup",
+   "nullable": false
+  },
+  {
    "swift": "APIClient.gamesOverview",
    "method": "GET",
    "path": "/games",
@@ -7042,5 +7258,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "f6d6bd28b62b921a3cdc3381fe7966d2c1d56cb7"
+ "_ios_commit": "b9f2c70cc2fc58317ed4efb39d312310e1d4fa6e"
 }

@@ -103,6 +103,14 @@ MACHINE_PATHS: dict[str, frozenset[str]] = {
     # Слайд тоннажа: id предмета (humpback, space_station…) — по нему
     # приложение рисует спрайт; название — в title/scale_text.
     "POST /workouts/{workout_id:int}/finish": frozenset({".rewards.tonnage_object.id"}),
+    # «Ты через 2 года»: id вариантов анкеты (muscle, lt1, 18_29…) — значения
+    # для POST /future, подпись — в title/subtitle; цель и стаж в prefill и
+    # режим ответа — те же перечисления, картинка — data URL.
+    "GET /future/setup": frozenset({
+        *(f".options.{group}[].id" for group in ("goal", "experience", "age", "gender", "build", "skin", "hair")),
+        ".prefill.goal", ".prefill.experience", ".prefill.gender", ".prefill.age",
+    }),
+    "POST /future": frozenset({".mode", ".panels[].image"}),
 }
 
 # Машинные поля: коды, ключи, даты, url, токены, перечисления. В них не бывает
@@ -528,6 +536,24 @@ def _install_fakes(monkeypatch, tmp_path, lang: str) -> dict[str, Any]:
 
     monkeypatch.setattr(search_ask, "_model_answer", fake_search_ask)
 
+    import future_you
+
+    async def fake_future_check(user_id, raw, mime):
+        return "average"
+
+    async def fake_future_draw(user_id, req, result):
+        # «Ты через 2 года»: картинка — сетка 2×2, текст вокруг (шаги, сводка,
+        # заметка) собирает сервер из каталога — его и проверяет инвариант.
+        import io as _io
+
+        from PIL import Image
+        out = _io.BytesIO()
+        Image.new("RGB", (1024, 1536), (120, 90, 60)).save(out, format="PNG")
+        return out.getvalue()
+
+    monkeypatch.setattr(future_you, "check_photo", fake_future_check)
+    monkeypatch.setattr(future_you, "_draw", fake_future_draw)
+
     async def fake_coach_summary(coach_id, messages):
         captured["langs"].append(i18n.get_lang())
         captured["coach_prompt"] = messages[0]["content"]
@@ -791,6 +817,17 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
         "name": text["exercise"] + " 7", "muscle_group": "?", "equipment": "machine",
     }, expect=400)
     await w.call("POST", "/exercises/identify/accept", json={"catalog_name": "?"}, expect=400)
+    # «Ты через 2 года»: анкета, рисунок, фото, кривая форма и младше 18 с фото.
+    await w.call("GET", "/future/setup", expect=200)
+    future_form = {"goal": "muscle", "experience": "new", "sessions_per_week": 3,
+                   "age": "18_29", "gender": "male", "weight_kg": 80}
+    await w.call("POST", "/future", json={**future_form, "mode": "avatar", "build": "average"}, expect=200)
+    await w.call("POST", "/future", json={**future_form, "mode": "photo",
+                                         "image_data_url": f"data:image/png;base64,{PNG_1PX}"}, expect=200)
+    await w.call("POST", "/future", json={**future_form, "mode": "photo"}, expect=400)
+    await w.call("POST", "/future", json={**future_form, "mode": "photo", "age": "under_18",
+                                         "image_data_url": f"data:image/png;base64,{PNG_1PX}"}, expect=422)
+    await w.call("POST", "/future", json={"mode": "avatar"}, expect=400)
 
     # «Место в зале»: толпа атлетов с той же идентичностью, что у копии
     # каталога, — тексты доступного места (процент, подсказка, ось, когорта)

@@ -6990,6 +6990,21 @@ def is_imported_workout(row) -> bool:
     return batch is not None or source == "import"
 
 
+async def training_cadence(user_id: int, *, weeks: int = 8) -> tuple[Optional[str], int]:
+    """Для прогноза «ты через N месяцев» (future_you.py): начало первой
+    законченной тренировки и сколько законченных за последние `weeks` недель.
+    Перенесённая импортом история считается: стаж — это данные, а не опыт с
+    нашим вводом (как у прогресса и звания)."""
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(weeks=weeks)).strftime("%Y-%m-%d %H:%M:%S")
+    cur = await conn().execute(
+        "SELECT MIN(started_at), SUM(CASE WHEN started_at >= ? THEN 1 ELSE 0 END) "
+        "FROM workouts WHERE user_id = ? AND status = 'finished'",
+        (since, user_id),
+    )
+    first, recent = await cur.fetchone()
+    return first, int(recent or 0)
+
+
 async def count_workouts(user_id: int, status: str = "finished", *, in_app_only: bool = False) -> int:
     """`in_app_only` — без перенесённых импортом: атлет, который принёс сорок
     тренировок из Hevy, нашим вводом ещё не пользовался, и подсказки новичку
