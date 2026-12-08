@@ -82,6 +82,8 @@
                      имени шаблона], require_identity_any: [regex], no_foreign_names: "en"
                      (в черновике нет каталожных имён этого языка, отличных от своих)
     require / require_any / forbid   regex (без учёта регистра) по ПОСЛЕДНЕМУ ответу
+    require_seen     regex по тому, что атлет видит последним ходом: ответ и
+                     вопросы опросника под ним (подтверждение «Как в прошлый раз: …»)
     forbid_all_turns                 regex по каждому ответу
     max_chars / min_chars            длина последнего ответа
     numbers          [{"value": 100} | {"any": [100, 116.7]} |

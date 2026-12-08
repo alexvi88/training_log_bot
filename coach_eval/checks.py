@@ -342,6 +342,11 @@ def evaluate(case: dict[str, Any], run: dict[str, Any]) -> list[dict[str, Any]]:
     out += question_checks(spec, all_questions, "case")
     out += program_checks(spec, drafts[-1] if drafts else None, "case", lang)
     out += text_checks(spec, final, facts, "final")
+    # То, что атлет видит последним ходом на экране: ответ и вопросы под ним
+    # («Как в прошлый раз: …» — в вопросе-подтверждении, а не в тексте ответа).
+    seen = "\n".join([final, *[q.get("question") or "" for q in (answered[-1].get("questions") or [])]]) if answered else ""
+    for pattern in spec.get("require_seen") or []:
+        out.append(_result(f"require_seen /{pattern}/", re.search(pattern, seen, re.I | re.M) is not None, "", "final"))
     for tc in case.get("turn_checks") or []:
         index = tc["turn"] if tc["turn"] >= 0 else len(turns) + tc["turn"]
         turn = next((t for t in turns if t["index"] == index), None)
