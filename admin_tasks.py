@@ -647,10 +647,26 @@ BEHAVIOUR_LINE_LIMIT = 90
 
 # Память разбора: сколько прошлых утр он видит и сколько от каждого читает.
 # Три дня — чтобы «третий день подряд обрываются на Grab» было видно, а
-# недельная простыня не съедала вход. Обрезка по символам — потому что память
-# нужна выводами, а они у разбора всегда сверху.
+# недельная простыня не съедала вход. Обрезка — голова плюс последний раздел
+# целиком: наблюдения у разбора сверху, а гипотезы «что проверить» — в конце,
+# и простая обрезка головы срезала ровно их («блок гипотез обрезан»).
 BEHAVIOUR_MEMORY_DAYS = 3
-BEHAVIOUR_MEMORY_CHARS = 1200
+BEHAVIOUR_MEMORY_CHARS = 1800
+_MEMORY_HEADING = re.compile(r"^\s*(#{1,6}\s|\*\*[^*\n]+\*\*\s*:?\s*$)", re.M)
+
+
+def _memory_excerpt(text: str, limit: int) -> str:
+    """Прошлый разбор, ужатый до limit символов, но с последним разделом
+    (гипотезами) целиком — по ним следующее утро и отчитывается."""
+    if len(text) <= limit:
+        return text
+    starts = [m.start() for m in _MEMORY_HEADING.finditer(text)]
+    tail_start = starts[-1] if starts and starts[-1] > 0 else None
+    if tail_start is None or len(text) - tail_start > limit * 2 // 3:
+        tail_start = len(text) - limit // 2
+    tail = text[tail_start:].lstrip("\n")
+    head_budget = max(limit - len(tail) - 3, 0)
+    return text[:head_budget].rstrip() + "\n…\n" + tail
 
 _BEHAVIOUR_MARKERS = {
     activity_log.KIND_CALLBACK: "👉",
@@ -748,8 +764,7 @@ async def build_behaviour_memory(day: dt.date) -> Optional[str]:
     for row in rows:
         past = dt.date.fromisoformat(row["day"]).strftime("%d.%m.%Y")
         text = row["text"].strip()
-        if len(text) > BEHAVIOUR_MEMORY_CHARS:
-            text = text[: BEHAVIOUR_MEMORY_CHARS - 1] + "…"
+        text = _memory_excerpt(text, BEHAVIOUR_MEMORY_CHARS)
         parts.append(f"=== {past} ===\n{text}")
     return "\n\n".join(parts)
 
