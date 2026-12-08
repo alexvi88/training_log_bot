@@ -439,6 +439,39 @@ Fly.io/Tigris), сроки чистки (`*_RETENTION_DAYS` в `config.py`), ч�
 новые данные атлета или меняешь срок хранения — поправь обе языковые версии
 политики тем же PR.
 
+## Евал тренера
+
+Правило: **поменял промпт тренера (`ai_trainer.SYSTEM_PROMPT`, хвосты, описания
+инструментов), модель или глубину — прогони евал и сравни с baseline**; в PR —
+таблица «сдал / судья / $ / сек» по обоим вариантам. Решаем цифрами, не на глаз.
+
+Что это: `coach_eval/` + `scripts/coach_eval.py`. Кейсы (`coach_eval/cases/*.json`,
+~50, ru/en/tr/es/pt/fr) — атлет из `athletes.json` (язык, пол, единица, профиль,
+история, перенос, идущая тренировка, программы) и ходы, включая ответы на
+опросник. Каждый ход идёт через настоящий `ai_trainer.ask` (полный цикл с
+инструментами) во ВРЕМЕННОЙ SQLite — боевая база не открывается; цена — по
+`config.call_price_usd`, в `cost_events` не пишется. Проверки детерминированные
+(язык, голос по `TONE_OF_VOICE.md`, инструменты, опросник, черновик программы,
+числа из дневника) плюс судья: одна оценка 1–5 по шести осям старшей моделью
+(`OPENAI_ADMIN_DATA_MODEL`, сбой — Luna). Варианты — `variants.json` или на лету
+(`effort=low`, `model=…`, `prompt=файл`, сумма через «+»). Отчёт — `report.html`
+(светлая/тёмная тема, телефон) и `result.json`; теги `regression:*` — случаи из
+живых логов, своей таблицей. Схема кейса и проверок — докстринг
+`coach_eval/__init__.py`; новый случай из логов — кейс туда же с тегом
+`regression:<коротко>`.
+
+Запуск (нужен `OPENAI_API_KEY`, вызовы платные):
+
+    python scripts/coach_eval.py --variants baseline,effort_low --out /tmp/eval
+    python scripts/coach_eval.py --only 'ru-program-*' --repeat 3 --no-judge
+
+На Fly: `fly ssh console -a training-log-bot`, затем `cd /app && python
+scripts/coach_eval.py --out /data/coach_eval/<дата>` (отчёт забрать `fly ssh
+sftp get`). В GitHub: Actions → «Coach eval» (`workflow_dispatch`: variants, only,
+tag, repeat, judge; секрет `OPENAI_API_KEY`), отчёт — артефактом. Без сети весь
+набор гоняет `tests/test_coach_eval.py` на подставной модели — битый кейс
+падает там, а не в платном прогоне.
+
 ## Проверки перед пушем
 
 - Тесты: `python -m pytest -q` — весь набор должен быть зелёным.

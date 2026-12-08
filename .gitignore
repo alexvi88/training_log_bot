@@ -21,3 +21,6 @@ coverage.xml
 # петли. В репозиторий едет только готовый media/exercises/<slug>_demo.mp4.
 media/exercises/_demo_work/
 seo_shots/
+
+# Отчёты евала тренера (scripts/coach_eval.py --out по умолчанию).
+coach_eval_out/
