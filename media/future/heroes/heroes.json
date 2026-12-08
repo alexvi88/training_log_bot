@@ -1,0 +1,170 @@
+[
+ {
+  "id": "m_lean_low",
+  "gender": "male",
+  "build": "lean",
+  "muscle": "low",
+  "age": "30_39"
+ },
+ {
+  "id": "m_lean_some",
+  "gender": "male",
+  "build": "lean",
+  "muscle": "some",
+  "age": "30_39"
+ },
+ {
+  "id": "m_lean_trained",
+  "gender": "male",
+  "build": "lean",
+  "muscle": "trained",
+  "age": "30_39"
+ },
+ {
+  "id": "m_average_low",
+  "gender": "male",
+  "build": "average",
+  "muscle": "low",
+  "age": "30_39"
+ },
+ {
+  "id": "m_average_some",
+  "gender": "male",
+  "build": "average",
+  "muscle": "some",
+  "age": "30_39"
+ },
+ {
+  "id": "m_average_trained",
+  "gender": "male",
+  "build": "average",
+  "muscle": "trained",
+  "age": "30_39"
+ },
+ {
+  "id": "m_soft_low",
+  "gender": "male",
+  "build": "soft",
+  "muscle": "low",
+  "age": "30_39"
+ },
+ {
+  "id": "m_soft_some",
+  "gender": "male",
+  "build": "soft",
+  "muscle": "some",
+  "age": "30_39"
+ },
+ {
+  "id": "m_soft_trained",
+  "gender": "male",
+  "build": "soft",
+  "muscle": "trained",
+  "age": "30_39"
+ },
+ {
+  "id": "m_heavy_low",
+  "gender": "male",
+  "build": "heavy",
+  "muscle": "low",
+  "age": "30_39"
+ },
+ {
+  "id": "m_heavy_some",
+  "gender": "male",
+  "build": "heavy",
+  "muscle": "some",
+  "age": "30_39"
+ },
+ {
+  "id": "m_heavy_trained",
+  "gender": "male",
+  "build": "heavy",
+  "muscle": "trained",
+  "age": "30_39"
+ },
+ {
+  "id": "f_lean_low",
+  "gender": "female",
+  "build": "lean",
+  "muscle": "low",
+  "age": "30_39"
+ },
+ {
+  "id": "f_lean_some",
+  "gender": "female",
+  "build": "lean",
+  "muscle": "some",
+  "age": "30_39"
+ },
+ {
+  "id": "f_lean_trained",
+  "gender": "female",
+  "build": "lean",
+  "muscle": "trained",
+  "age": "30_39"
+ },
+ {
+  "id": "f_average_low",
+  "gender": "female",
+  "build": "average",
+  "muscle": "low",
+  "age": "30_39"
+ },
+ {
+  "id": "f_average_some",
+  "gender": "female",
+  "build": "average",
+  "muscle": "some",
+  "age": "30_39"
+ },
+ {
+  "id": "f_average_trained",
+  "gender": "female",
+  "build": "average",
+  "muscle": "trained",
+  "age": "30_39"
+ },
+ {
+  "id": "f_soft_low",
+  "gender": "female",
+  "build": "soft",
+  "muscle": "low",
+  "age": "30_39"
+ },
+ {
+  "id": "f_soft_some",
+  "gender": "female",
+  "build": "soft",
+  "muscle": "some",
+  "age": "30_39"
+ },
+ {
+  "id": "f_soft_trained",
+  "gender": "female",
+  "build": "soft",
+  "muscle": "trained",
+  "age": "30_39"
+ },
+ {
+  "id": "f_heavy_low",
+  "gender": "female",
+  "build": "heavy",
+  "muscle": "low",
+  "age": "30_39"
+ },
+ {
+  "id": "f_heavy_some",
+  "gender": "female",
+  "build": "heavy",
+  "muscle": "some",
+  "age": "30_39"
+ },
+ {
+  "id": "f_heavy_trained",
+  "gender": "female",
+  "build": "heavy",
+  "muscle": "trained",
+  "age": "30_39"
+ }
+]

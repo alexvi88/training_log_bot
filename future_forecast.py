@@ -36,10 +36,10 @@ Nuckols и др. (PeerJ, 2025; 29 исследований, 18–45 лет) — 
 основном из-за меньшей исходной массы. Готовой лестницы по десятилетиям нет,
 отсюда мягкие множители `_AGE_FACTOR`.
 
-Частота: две тренировки на мышцу в неделю дают больше одной (Schoenfeld,
-Ogborn, Krieger 2016), объём — дозозависим (Schoenfeld 2017); при равном
-объёме частота почти не важна (Schoenfeld 2019), так что за 1–2 разами стоит
-нехватка объёма, а 4 и 5+ почти не отличаются от 3 — `_SESSIONS_FACTOR`.
+Частота: при равном объёме почти не важна (Schoenfeld 2019), а объём
+анкета не спрашивает, поэтому прогноз — для правильных тренировок (решение
+владельца): что можно получить, если тренироваться как следует, без
+множителя частоты.
 
 ## Жир
 
@@ -87,7 +87,6 @@ BUILDS = ("lean", "average", "soft", "heavy")
 DEFAULT_BUILD = "average"
 
 HORIZONS = (6, 12, 24)
-MIN_SESSIONS, MAX_SESSIONS = 1, 7
 
 # Макдональд, мужчина, кг мышц в месяц по году стажа: 1-й, 2-й, 3-й, дальше.
 _MCDONALD_KG_PER_YEAR = (10.5, 5.5, 2.75, 1.25)
@@ -98,8 +97,6 @@ _UNKNOWN_GENDER_MUSCLE_FACTOR = 0.8
 
 _AGE_FACTOR = {"18_29": 1.0, "30_39": 0.95, "40_49": 0.9, "50_plus": 0.8}
 
-_SESSIONS_FACTOR = {1: 0.5, 2: 0.8, 3: 1.0, 4: 1.05}
-_SESSIONS_FACTOR_MAX = 1.05
 
 _GOAL_MUSCLE_FACTOR = {GOAL_MUSCLE: 1.0, GOAL_RECOMP: 0.7, GOAL_FAT_LOSS: 0.35}
 
@@ -141,7 +138,6 @@ class Step:
 @dataclass(frozen=True)
 class Plan:
     goal: str
-    sessions_per_week: int
     gender: Optional[str]
     build: str
     weight_kg: float
@@ -170,19 +166,10 @@ def _tier(value: float, thresholds: tuple[float, float, float]) -> int:
     return sum(1 for bound in thresholds if value >= bound)
 
 
-def sessions(value: object) -> int:
-    try:
-        number = int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        number = 3
-    return max(MIN_SESSIONS, min(MAX_SESSIONS, number))
-
-
 def plan(
     *,
     goal: str,
     experience: str,
-    sessions_per_week: int,
     age: str,
     gender: Optional[str] = None,
     weight_kg: Optional[float] = None,
@@ -197,7 +184,6 @@ def plan(
     if age not in _AGE_FACTOR:
         raise ValueError(f"unknown age: {age!r}")
     sex = _gender(gender)
-    per_week = sessions(sessions_per_week)
     body = build if build in BUILDS else DEFAULT_BUILD
     weight = float(weight_kg) if weight_kg and 30 <= float(weight_kg) <= 300 else _DEFAULT_WEIGHT_KG[sex]
 
@@ -206,12 +192,8 @@ def plan(
         _REALISM
         * gender_factor
         * _AGE_FACTOR[age]
-        * _SESSIONS_FACTOR.get(per_week, _SESSIONS_FACTOR_MAX)
         * _GOAL_MUSCLE_FACTOR[goal]
     )
-    # Жир уходит от еды, а не от числа тренировок, но одна тренировка в неделю
-    # — ещё не режим: прогноз скромнее.
-    fat_factor = min(1.0, _SESSIONS_FACTOR.get(per_week, 1.0) + 0.25)
     fat_pct = _BUILD_FAT_PCT[sex or "male"][body] if sex else (
         (_BUILD_FAT_PCT["male"][body] + _BUILD_FAT_PCT["female"][body]) / 2
     )
@@ -225,7 +207,7 @@ def plan(
         muscle = sum(_monthly_potential(start + m) for m in range(months)) * muscle_factor
         fat_raw = sum(
             _fat_rate(goal, m) * _WEEKS_PER_MONTH * weight / 100 for m in range(months)
-        ) * fat_factor
+        )
         fat = min(fat_raw, fat_available)
         muscle = round(muscle, 1)
         fat = round(fat, 1)
@@ -240,7 +222,7 @@ def plan(
                 fat_capped=fat_raw > fat_available and _FAT_RATE_PCT_WEEK[goal][0] > 0,
             )
         )
-    return Plan(goal=goal, sessions_per_week=per_week, gender=sex, build=body, weight_kg=weight, steps=tuple(steps))
+    return Plan(goal=goal, gender=sex, build=body, weight_kg=weight, steps=tuple(steps))
 
 
 # ---------- задание картиночной модели ----------
@@ -301,22 +283,20 @@ _GRID = (
 )
 
 
-def _change(step: Step, per_week: int) -> str:
-    sessions_text = "1 session" if per_week == 1 else f"{per_week} sessions"
+def _change(step: Step) -> str:
     return (
-        f"after {step.months} months of consistent strength training, {sessions_text} "
-        f"per week: {_MUSCLE_TEXT[step.muscle_tier]}; {_FAT_TEXT[step.fat_tier]}."
+        f"after {step.months} months of consistent, well-planned strength training: "
+        f"{_MUSCLE_TEXT[step.muscle_tier]}; {_FAT_TEXT[step.fat_tier]}."
     )
 
 
 def _panels(result: Plan, first: str) -> str:
     by_months = {s.months: s for s in result.steps}
-    per_week = result.sessions_per_week
     return (
         f"Top-left: {first}\n"
-        f"Top-right: {_change(by_months[6], per_week)}\n"
-        f"Bottom-left: {_change(by_months[12], per_week)}\n"
-        f"Bottom-right: {_change(by_months[24], per_week)}\n"
+        f"Top-right: {_change(by_months[6])}\n"
+        f"Bottom-left: {_change(by_months[12])}\n"
+        f"Bottom-right: {_change(by_months[24])}\n"
         "The change grows gradually from panel to panel: a regular person who "
         "trains, never a fitness model."
     )

@@ -9,7 +9,7 @@ import future_forecast as ff
 
 
 def _p(**kw):
-    base = dict(goal=ff.GOAL_MUSCLE, experience="new", sessions_per_week=3, age="18_29", gender="male")
+    base = dict(goal=ff.GOAL_MUSCLE, experience="new", age="18_29", gender="male")
     base.update(kw)
     return ff.plan(**base)
 
@@ -43,13 +43,9 @@ def test_women_gain_fewer_kilos_but_the_same_visible_change():
         assert _step(woman, months).muscle_tier == _step(man, months).muscle_tier
 
 
-def test_age_and_frequency_lower_the_forecast():
+def test_age_lowers_the_forecast():
     by_age = [_step(_p(age=a), 12).muscle_kg for a in ff.AGES]
     assert by_age == sorted(by_age, reverse=True) and by_age[0] > by_age[-1]
-    by_sessions = [_step(_p(sessions_per_week=s), 12).muscle_kg for s in range(1, 8)]
-    assert by_sessions == sorted(by_sessions)
-    # После четырёх тренировок прибавка почти исчезает.
-    assert by_sessions[6] - by_sessions[3] < by_sessions[2] - by_sessions[1]
 
 
 def test_longer_never_gives_less():
@@ -63,7 +59,7 @@ def test_longer_never_gives_less():
 
 
 def test_no_promise_beyond_the_ceiling():
-    best = _p(sessions_per_week=7)
+    best = _p()
     assert _step(best, 12).muscle_kg <= 7.5
     assert _step(best, 24).muscle_kg <= 11.5
     assert _step(best, 12).muscle_tier < 3  # «атлетичное тело» за год не рисуем
@@ -122,5 +118,6 @@ def test_prompts_pin_the_grid_and_carry_no_kilos():
             assert not re.search(r"\d\s*kg\b", prompt)
             assert prompt.isascii()
     assert "skin tone and color grading" in ff.photo_prompt(_p())
-    assert "1 session per week" in ff.photo_prompt(_p(sessions_per_week=1))
+    assert "well-planned strength training" in ff.photo_prompt(_p())
+    assert "session" not in ff.photo_prompt(_p())
     assert "bold black outline" in ff.avatar_prompt(_p(), age="18_29", skin="dark", hair="bald")

@@ -15,6 +15,9 @@ def _support_media_dir(tmp_path, monkeypatch):
     """Фото реплик поддержки (/feedback, /support/messages) пишутся на диск —
     в тестах во временный каталог, а не в боевой /data."""
     monkeypatch.setattr(config, "SUPPORT_MEDIA_DIR", str(tmp_path / "support_media"))
+    # Кэш картинок «Ты через 2 года» — тоже на диск: свой на каждый тест,
+    # иначе картинка одного теста отдавалась бы другому из кэша.
+    monkeypatch.setattr(config, "FUTURE_CACHE_DIR", str(tmp_path / "future_cache"))
 
 
 @pytest.fixture(autouse=True)

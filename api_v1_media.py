@@ -38,6 +38,7 @@ import exercise_descriptions
 import exercise_media
 import exercise_muscles
 import exercise_photos
+import future_heroes
 import guide_stories
 import i18n
 import seed_data
@@ -203,6 +204,12 @@ async def get_program_cover(request: Request) -> FileResponse:
     return _serve_file(seed_data.PROGRAM_COVER_DIR, request.path_params["name"])
 
 
+async def get_future_hero(request: Request) -> FileResponse:
+    """Кадр готового героя «Ты через 2 года» (`media/future/heroes/[thumbs/]<id>.jpg`,
+    future_heroes.thumb_url) — публично, картинка не личная, кэш на год."""
+    return _serve_file(str(future_heroes.HEROES_DIR), request.path_params["name"])
+
+
 def _serve_file(root: str, name: str) -> FileResponse:
     media_root = os.path.realpath(root)
     candidate = os.path.realpath(os.path.join(root, name))
@@ -312,4 +319,5 @@ routes = [
     Route("/media/exercises/{name:path}", get_media_file, methods=["GET"]),
     Route("/media/guides/{name:path}", get_guide_cover, methods=["GET"]),
     Route("/media/programs/{name:path}", get_program_cover, methods=["GET"]),
+    Route("/media/future/heroes/{name:path}", get_future_hero, methods=["GET"]),
 ]

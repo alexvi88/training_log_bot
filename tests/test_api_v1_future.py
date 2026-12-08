@@ -78,7 +78,7 @@ async def _client(fresh_db, lang="en", telegram_id=111):
 
 def _photo_body(**overrides):
     body = {
-        "mode": "photo", "goal": "recomp", "experience": "new", "sessions_per_week": 3,
+        "mode": "photo", "goal": "recomp", "experience": "new",
         "age": "30_39", "gender": "male", "image_data_url": PHOTO,
     }
     body.update(overrides)
@@ -87,7 +87,7 @@ def _photo_body(**overrides):
 
 def _avatar_body(**overrides):
     body = {
-        "mode": "avatar", "goal": "muscle", "experience": "lt1", "sessions_per_week": 4,
+        "mode": "avatar", "goal": "muscle", "experience": "lt1",
         "age": "18_29", "gender": "female", "build": "average", "skin": "medium", "hair": "long_dark",
     }
     body.update(overrides)
@@ -164,14 +164,15 @@ async def test_photo_mode_draws_four_panels_and_stores_nothing(fresh_db, monkeyp
     assert body["steps"][1]["muscle"].startswith("+") and body["steps"][1]["muscle"].endswith("kg muscle")
     # Телосложение из проверки фото («soft») даёт жир, который есть что сбрасывать.
     assert body["steps"][2]["fat"] and body["steps"][2]["fat"].startswith("−")
-    assert "3 sessions a week" in body["note"]
+    assert body["note"].startswith("This is what you can get with the right training")
     assert body["left_today"] == config.AI_FUTURE_DAILY_LIMIT - 1
     # Фото ушло модели как файл, а промпт — сеткой и без килограммов.
     kwargs = fakes.edit.await_args.kwargs
     assert kwargs["model"] == config.OPENAI_IMAGE_MODEL
     assert kwargs["image"][1] == base64.b64decode(PHOTO.split(",", 1)[1])
     assert "2x2 grid" in kwargs["prompt"] and " kg" not in kwargs["prompt"]
-    assert kwargs["extra_body"]["input_fidelity"] == config.OPENAI_IMAGE_INPUT_FIDELITY
+    # Модель из конфига input_fidelity не принимает (400) — по умолчанию его нет.
+    assert "input_fidelity" not in kwargs["extra_body"]
     fakes.generate.assert_not_awaited()
     assert await _used(fresh_db) == 1
     assert await _events(fresh_db, "future_generated") == [{"mode": "photo", "goal": "recomp"}]
@@ -206,18 +207,15 @@ async def test_lb_athlete_sees_pounds(fresh_db, monkeypatch):
     assert body["steps"][3]["muscle"].endswith("lb muscle")
 
 
-async def test_summary_tells_the_truth_about_the_diary(fresh_db, monkeypatch):
+async def test_frequency_is_not_asked_and_old_builds_still_pass(fresh_db, monkeypatch):
+    # Прогноз — для правильных тренировок: частоты в нём нет. Сборка 182 ещё
+    # шлёт `sessions_per_week` — его молча пропускаем, ответ тот же.
     _install(monkeypatch)
     client = await _client(fresh_db)
-    for _ in range(8):  # одна тренировка в неделю за 8 недель
-        await fresh_db.conn().execute(
-            "INSERT INTO workouts (user_id, status, started_at, finished_at) "
-            "VALUES (111, 'finished', datetime('now', '-3 days'), datetime('now', '-3 days'))"
-        )
-    await fresh_db.conn().commit()
-    body = (await client.post("/future", json=_avatar_body(sessions_per_week=4))).json()
-    assert "Your diary average right now: 1 a week" in body["summary"]
-    assert "4 sessions a week" in body["summary"]
+    plain = (await client.post("/future", json=_avatar_body())).json()
+    old = (await client.post("/future", json=_avatar_body(sessions_per_week=1))).json()
+    assert plain["steps"] == old["steps"] and plain["summary"] == old["summary"]
+    assert "session" not in plain["summary"] and "session" not in plain["note"]
 
 
 @pytest.mark.parametrize(
@@ -320,8 +318,6 @@ async def test_form_validation_speaks_coach(fresh_db, monkeypatch):
     client = await _client(fresh_db)
     for bad in (
         _photo_body(goal="bulk"),
-        _photo_body(sessions_per_week=0),
-        _photo_body(sessions_per_week=True),
         _avatar_body(build=None),
         _avatar_body(skin="green"),
     ):
@@ -369,3 +365,157 @@ def test_experience_from_the_first_workout():
     assert future_you.experience_from_first("2026-03-01 10:00:00", now) == "lt1"
     assert future_you.experience_from_first("2025-01-01T10:00:00+00:00", now) == "1to3"
     assert future_you.experience_from_first("2020-01-01 10:00:00", now) == "3plus"
+
+
+# ---------- готовые герои и кэш ----------
+
+
+@pytest.fixture
+def heroes(tmp_path, monkeypatch):
+    """Два героя во временной папке: кадр «сейчас» и heroes.json."""
+    import future_heroes
+
+    folder = tmp_path / "heroes"
+    (folder / "thumbs").mkdir(parents=True)
+    for hero_id, color in (("m1", (90, 60, 40)), ("f1", (60, 40, 90))):
+        out = io.BytesIO()
+        Image.new("RGB", (1024, 1536), color).save(out, format="JPEG")
+        (folder / f"{hero_id}.jpg").write_bytes(out.getvalue())
+        (folder / "thumbs" / f"{hero_id}.jpg").write_bytes(out.getvalue())
+    (folder / "heroes.json").write_text(json.dumps([
+        {"id": "m1", "gender": "male", "build": "soft", "skin": "light", "age": "30_39"},
+        {"id": "f1", "gender": "female", "build": "lean", "muscle": "trained", "age": "18_29"},
+        {"id": "x9", "gender": "male", "build": "average"},  # без кадра — пропускается
+    ]))
+    monkeypatch.setattr(future_heroes, "HEROES_DIR", folder)
+    future_heroes.heroes.cache_clear()
+    future_heroes.image.cache_clear()
+    yield folder
+    future_heroes.heroes.cache_clear()
+    future_heroes.image.cache_clear()
+
+
+def _hero_body(**overrides):
+    body = {"mode": "hero", "hero_id": "m1", "goal": "muscle", "experience": "new", "age": "18_29", "gender": "male"}
+    body.update(overrides)
+    return body
+
+
+async def test_setup_lists_heroes_with_pictures(fresh_db, heroes):
+    client = await _client(fresh_db)
+    listed = (await client.get("/future/setup")).json()["heroes"]
+    assert [h["id"] for h in listed] == ["m1", "f1"]
+    # Пути — без /v1, как у остальных медиа: приложение добавляет его само.
+    assert listed[0] == {"id": "m1", "gender": "male", "build": "soft", "muscle": None,
+                         "thumb": "/media/future/heroes/thumbs/m1.jpg",
+                         "image": "/media/future/heroes/m1.jpg"}
+    picture = await client.get(listed[0]["thumb"])
+    assert picture.status_code == 200 and picture.headers["content-type"] == "image/jpeg"
+    assert (await client.get("/media/future/heroes/../heroes.json")).status_code == 404
+
+
+async def test_no_heroes_yet_means_empty_list(fresh_db, tmp_path, monkeypatch):
+    import future_heroes
+
+    monkeypatch.setattr(future_heroes, "HEROES_DIR", tmp_path / "nothing")
+    future_heroes.heroes.cache_clear()
+    client = await _client(fresh_db)
+    assert (await client.get("/future/setup")).json()["heroes"] == []
+    future_heroes.heroes.cache_clear()
+
+
+async def test_hero_is_drawn_once_then_served_from_cache_for_free(fresh_db, heroes, monkeypatch):
+    fakes = _install(monkeypatch)
+    first = await _client(fresh_db)
+    resp = await first.post("/future", json=_hero_body())
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["left_today"] == config.AI_FUTURE_DAILY_LIMIT - 1
+    # Правится кадр героя, а не рисуется с нуля; проверки фото нет.
+    assert fakes.edit.await_count == 1 and fakes.generate.await_count == 0
+    fakes.vision.assert_not_awaited()
+    sent = fakes.edit.await_args.kwargs["image"][1]
+    assert sent == (heroes / "m1.jpg").read_bytes()
+    # Другой атлет с тем же героем и целью — из кэша: ни вызова, ни квоты,
+    # даже когда квота кончилась.
+    second = await _client(fresh_db, telegram_id=222)
+    for _ in range(config.AI_FUTURE_DAILY_LIMIT):
+        await fresh_db.increment_ai_usage(222, ai_limits.KIND_FUTURE)
+    again = await second.post("/future", json=_hero_body())
+    assert again.status_code == 200, again.text
+    assert fakes.edit.await_count == 1
+    assert again.json()["panels"] == resp.json()["panels"]
+    # Другая цель — другая картинка, снова платная.
+    other = await first.post("/future", json=_hero_body(goal="fat_loss"))
+    assert other.status_code == 200 and fakes.edit.await_count == 2
+
+
+async def test_hero_sets_gender_and_build(fresh_db, heroes, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db)
+    body = (await client.post("/future", json=_hero_body(hero_id="f1", gender="male", goal="fat_loss"))).json()
+    # f1 — худая: сбрасывать почти нечего, у женщины мышц в кг меньше.
+    female = (await client.post("/future", json=_hero_body(hero_id="m1", goal="fat_loss"))).json()
+    assert body["steps"][3]["fat"] != female["steps"][3]["fat"]
+
+
+async def test_unknown_hero_is_a_form_error(fresh_db, heroes, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db)
+    resp = await client.post("/future", json=_hero_body(hero_id="zz"))
+    assert resp.status_code == 400
+    assert resp.json()["message"].startswith("Couldn’t read the form")
+
+
+async def test_hero_is_not_for_minors(fresh_db, heroes, monkeypatch):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db)
+    resp = await client.post("/future", json=_hero_body(age="under_18"))
+    assert resp.status_code == 422 and resp.json()["error"] == "future_minor"
+    assert resp.json()["message"].startswith("Ready-made heroes are 18+")
+    fakes.edit.assert_not_awaited()
+    listed = (await client.get("/future/setup")).json()["heroes"]
+    assert listed[1]["muscle"] == "trained"
+
+
+async def test_athlete_photo_is_never_cached(fresh_db, monkeypatch, tmp_path):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db)
+    for _ in range(2):
+        assert (await client.post("/future", json=_photo_body())).status_code == 200
+    assert fakes.edit.await_count == 2
+    cache = tmp_path / "future_cache"
+    assert not cache.exists() or not any(cache.iterdir())
+
+
+def test_cache_key_follows_prompt_model_and_picture(monkeypatch):
+    import future_cache
+
+    base = future_cache.key(prompt="p", image_sha="a")
+    assert base == future_cache.key(prompt="p", image_sha="a")
+    assert base != future_cache.key(prompt="p2", image_sha="a")
+    assert base != future_cache.key(prompt="p", image_sha="b")
+    monkeypatch.setattr(config, "OPENAI_IMAGE_MODEL", "another")
+    assert base != future_cache.key(prompt="p", image_sha="a")
+
+
+def test_cache_prune_drops_only_stale(tmp_path):
+    import os
+    import time
+
+    import future_cache
+
+    future_cache.put("old", b"x")
+    future_cache.put("fresh", b"y")
+    stale = time.time() - 61 * 86400
+    os.utime(tmp_path / "future_cache" / "old.img", (stale, stale))
+    assert future_cache.prune(60) == 1
+    assert future_cache.get("old") is None and future_cache.get("fresh") == b"y"
+
+
+async def test_input_fidelity_goes_only_when_configured(monkeypatch):
+    import future_you
+    monkeypatch.setattr(config, "OPENAI_IMAGE_INPUT_FIDELITY", "")
+    assert "input_fidelity" not in future_you._image_extra(edit=True)
+    monkeypatch.setattr(config, "OPENAI_IMAGE_INPUT_FIDELITY", "high")
+    assert future_you._image_extra(edit=True)["input_fidelity"] == "high"
+    assert "input_fidelity" not in future_you._image_extra()

@@ -109,6 +109,8 @@ MACHINE_PATHS: dict[str, frozenset[str]] = {
     "GET /future/setup": frozenset({
         *(f".options.{group}[].id" for group in ("goal", "experience", "age", "gender", "build", "skin", "hair")),
         ".prefill.goal", ".prefill.experience", ".prefill.gender", ".prefill.age",
+        # Герой: id, пол, жир и мышцы — перечисления для сетки, текста нет.
+        ".heroes[].id", ".heroes[].gender", ".heroes[].build", ".heroes[].muscle",
     }),
     "POST /future": frozenset({".mode", ".panels[].image"}),
     # «Оценка формы»: поза и id групп — перечисления (front|side|back,
@@ -317,6 +319,7 @@ SKIPPED: dict[str, str] = {
     "GET /media/exercises/{name:path}": "раздаёт файл картинки (не JSON, текста нет)",
     "GET /media/guides/{name:path}": "раздаёт обложку гайда (не JSON, текста нет)",
     "GET /media/programs/{name:path}": "раздаёт обложку программы каталога (не JSON, текста нет)",
+    "GET /media/future/heroes/{name:path}": "раздаёт кадр героя «Ты через 2 года» (не JSON, текста нет)",
     "GET /exercises/{exercise_id:int}/photo": "раздаёт байты фото (не JSON, текста нет)",
     "GET /ai/history/{turn_id:int}/image": "раздаёт байты картинки чата (не JSON)",
     "GET /ai/history/{turn_id:int}/image/{index:int}": "раздаёт байты второго-третьего фото хода (не JSON)",
@@ -557,6 +560,28 @@ def _install_fakes(monkeypatch, tmp_path, lang: str) -> dict[str, Any]:
 
     monkeypatch.setattr(future_you, "check_photo", fake_future_check)
     monkeypatch.setattr(future_you, "_draw", fake_future_draw)
+
+    # Один готовый герой — во временной папке: список `heroes` и режим hero
+    # проходят сценарием (кадр героя в правку уходит фейку `_draw`).
+    import json as _json
+    import tempfile
+    from pathlib import Path
+
+    from PIL import Image as _Image
+
+    import future_heroes
+    heroes_dir = Path(tempfile.mkdtemp(prefix="heroes_"))
+    (heroes_dir / "thumbs").mkdir()
+    _Image.new("RGB", (64, 96), (90, 60, 40)).save(heroes_dir / "m_average_some.jpg", format="JPEG")
+    _Image.new("RGB", (32, 48), (90, 60, 40)).save(heroes_dir / "thumbs" / "m_average_some.jpg", format="JPEG")
+    (heroes_dir / "heroes.json").write_text(_json.dumps([
+        {"id": "m_average_some", "gender": "male", "build": "average", "muscle": "some", "age": "30_39"},
+    ]))
+    monkeypatch.setattr(future_heroes, "HEROES_DIR", heroes_dir)
+    # Рисунок, фото и герой — три картинки, квота дня у атлета две.
+    monkeypatch.setattr(config, "AI_FUTURE_DAILY_LIMIT", 5)
+    future_heroes.heroes.cache_clear()
+    future_heroes.image.cache_clear()
 
     import physique_check
 
@@ -838,7 +863,7 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("POST", "/exercises/identify/accept", json={"catalog_name": "?"}, expect=400)
     # «Ты через 2 года»: анкета, рисунок, фото, кривая форма и младше 18 с фото.
     await w.call("GET", "/future/setup", expect=200)
-    future_form = {"goal": "muscle", "experience": "new", "sessions_per_week": 3,
+    future_form = {"goal": "muscle", "experience": "new",
                    "age": "18_29", "gender": "male", "weight_kg": 80}
     await w.call("POST", "/future", json={**future_form, "mode": "avatar", "build": "average"}, expect=200)
     await w.call("POST", "/future", json={**future_form, "mode": "photo",
@@ -847,6 +872,9 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("POST", "/future", json={**future_form, "mode": "photo", "age": "under_18",
                                          "image_data_url": f"data:image/png;base64,{PNG_1PX}"}, expect=422)
     await w.call("POST", "/future", json={"mode": "avatar"}, expect=400)
+    await w.call("POST", "/future", json={**future_form, "mode": "hero", "hero_id": "m_average_some"}, expect=200)
+    await w.call("POST", "/future", json={**future_form, "mode": "hero", "hero_id": "m_average_some",
+                                         "age": "under_18"}, expect=422)
     # «Оценка формы»: пусто, две оценки одной позы (вторая — с «что изменилось»),
     # кривые тела, удаление.
     await w.call("GET", "/physique", expect=200)

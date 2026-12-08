@@ -3,8 +3,9 @@
 - `GET /future/setup` → `{ai_consent, left_today, daily_limit, horizons, unit,
   prefill, options}`: варианты анкеты с подписями на языке атлета и
   предзаполнение по дневнику (стаж, частота за 8 недель, пол, вес).
-- `POST /future` `{mode, goal, experience, sessions_per_week, age, gender,
-  weight_kg?, image_data_url? (photo) | build, skin, hair (avatar)}` →
+- `POST /future` `{mode, goal, experience, age, gender,
+  weight_kg?, image_data_url? (photo) | build, skin, hair (avatar) | hero_id
+  (hero)}` →
   `{mode, panels: [{months, image}], steps: [{months, label, muscle, fat,
   line}], summary, note, left_today}`. Четыре кадра (0, 6, 12, 24 месяца) —
   JPEG data: URL, на сервере не хранятся.
@@ -33,6 +34,7 @@ import api_v1_common as common
 import config
 import db
 import future_forecast as ff
+import future_heroes
 import future_you
 import i18n
 from api_v1_common import JSONResponse
@@ -62,6 +64,13 @@ async def setup(request: Request) -> JSONResponse:
             "weight_kg": known["weight_kg"],
         },
         "options": future_you.options(),
+        # Готовые герои: пол — чтобы приложение показало своих, телосложение —
+        # для подписи. Пусто, пока кадров нет: тогда рисунок по выбору.
+        "heroes": [
+            {"id": h.id, "gender": h.gender, "build": h.build, "muscle": h.muscle,
+             "thumb": future_heroes.thumb_url(h.id), "image": future_heroes.image_url(h.id)}
+            for h in future_heroes.heroes()
+        ],
     })
 
 
@@ -81,17 +90,13 @@ def _weight(value: Any) -> Optional[float]:
 def parse(body: dict[str, Any]) -> future_you.Request:
     """Тело `POST /future` → запрос ядра; негодное — 400 с текстом тренера."""
     mode = _choice(body, "mode", future_you.MODES)
-    sessions = body.get("sessions_per_week")
-    if isinstance(sessions, bool) or not isinstance(sessions, int) or not (
-        ff.MIN_SESSIONS <= sessions <= ff.MAX_SESSIONS
-    ):
-        raise ApiError(400, "bad_request", "sessions_per_week must be 1..7", key="future.error.form")
+    # `sessions_per_week` больше не спрашиваем: прогноз — для правильных
+    # тренировок. Сборка 182 его ещё шлёт — поле молча пропускается.
     gender = body.get("gender")
     req = future_you.Request(
         mode=mode,
         goal=_choice(body, "goal", ff.GOALS),
         experience=_choice(body, "experience", ff.EXPERIENCES),
-        sessions_per_week=sessions,
         age=_choice(body, "age", (*ff.AGES, ff.AGE_UNDER_18)),
         gender=gender if gender in ff.GENDERS else None,
         weight_kg=_weight(body.get("weight_kg")),
@@ -113,6 +118,15 @@ def parse(body: dict[str, Any]) -> future_you.Request:
             ),
         )
         req.image = (raw, "image/jpeg" if mime == "image/jpg" else mime)
+    elif mode == future_you.MODE_HERO:
+        # Взрослый герой с прогнозом взрослого — не для подростка: ему рисунок.
+        if req.age == ff.AGE_UNDER_18:
+            raise ApiError(422, "future_minor", "hero mode is 18+", key="future.error.minor_hero")
+        hero = future_heroes.hero(body.get("hero_id"))
+        if hero is None:
+            raise ApiError(400, "bad_request", "unknown hero_id", key="future.error.form")
+        req.hero_id = hero.id
+        req.gender = hero.gender
     else:
         req.build = _choice(body, "build", ff.BUILDS)
         # Кожа и волосы — по желанию: не выбрал — рисунок берёт средние.
@@ -127,9 +141,12 @@ async def generate(request: Request) -> JSONResponse:
     if not ai_trainer.is_configured():
         raise ApiError(503, "not_configured", "ai trainer is not configured")
     req = parse(await common.json_body(request))
-    block = await ai_limits.check(user_id, ai_limits.KIND_FUTURE)
-    if block is not None:
-        raise ApiError(429, "future_limit_exceeded", "daily future limit reached", human=block.user_text)
+    # Картинка из кэша (герой или рисунок, такую уже рисовали) — бесплатна:
+    # ни квоты, ни потолка по деньгам, ни брони хода.
+    if not await future_you.cached(user_id, req):
+        block = await ai_limits.check(user_id, ai_limits.KIND_FUTURE)
+        if block is not None:
+            raise ApiError(429, "future_limit_exceeded", "daily future limit reached", human=block.user_text)
     lang = common.request_lang(request)
     api_v1_ai._claim_turn_or_429(user_id, lang)
     try:
