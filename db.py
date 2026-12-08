@@ -44,6 +44,7 @@ from seed_data import (
     CARDIO_GROUP_NAME,
     CARDIO_TEMPLATES,
     EXERCISE_TEMPLATES,
+    LEGACY_EXERCISE_NAMES,
     LEGACY_PROGRAM_TEXTS,
     MEASURE_CARDIO,
     MUSCLE_GROUP_PRESETS,
@@ -55,6 +56,7 @@ from seed_data import (
     catalog_popularity,
     exercise_is_reps_only,
     is_catalog_hidden,
+    legacy_exercise_names,
     legacy_program_texts,
     localized_exercise_name,
     localized_program_day_name,
@@ -2593,7 +2595,7 @@ async def _sync_template_measures(db) -> None:
 
 
 # Bumped whenever a one-shot migration is added to _run_one_shot_migrations.
-_SCHEMA_VERSION = 18
+_SCHEMA_VERSION = 19
 
 
 async def _run_one_shot_migrations() -> None:
@@ -2647,6 +2649,9 @@ async def _run_one_shot_migrations() -> None:
         # После v17: она ставит старым копиям режим каталога, и только тогда
         # «Подтягивания» узнаются как «только повторы».
         await _move_weighted_sets_to_weighted_variant()
+    if version < 19:
+        # Турецкий каталог упражнений: английский жаргон → турецкие имена.
+        await _relocalize_legacy_exercise_names()
     # Not parameterizable — SQLite only accepts a literal here. The value is an
     # internal constant, never user input.
     await _conn.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
@@ -3959,9 +3964,42 @@ async def _relocalize_catalog_exercise(row: Any, lang: str, templates: set[str])
         return False
     wanted = localized_exercise_name(canonical, lang)
     current = (row["name"] or "").strip()
-    if current == wanted or current not in _catalog_spellings(localized_exercise_name, canonical):
+    if current == wanted or current not in (
+        _catalog_spellings(localized_exercise_name, canonical) | legacy_exercise_names(canonical)
+    ):
         return False
     return bool(await update_exercise_name(row["id"], wanted))
+
+
+async def _relocalize_legacy_exercise_names() -> None:
+    """Копии шаблонов под прежним именем каталога (seed_data.LEGACY_EXERCISE_NAMES:
+    турецкий каталог — «Leg Press» → «Bacak Presi» и т.д.) — на текущее имя
+    на языке атлета (`users.lang`), тем же `_relocalize_catalog_exercise`, что
+    и смена языка. Своё имя, данное человеком, и занятое — пропуск.
+
+    Программы и дни имён упражнений не хранят (routine_exercises ссылается на
+    упражнение по id), поэтому переименования копии хватает и им.
+
+    One-shot (см. `_run_one_shot_migrations`), но и повтор безвреден: он
+    находит только имена из таблицы прежних, а переименованное уже не в ней."""
+    legacy = {name for by_slug in LEGACY_EXERCISE_NAMES.values() for names in by_slug.values() for name in names}
+    if not legacy:
+        return
+    placeholders = ",".join("?" * len(legacy))
+    cur = await _conn.execute(
+        "SELECT e.id, e.name, e.original_name, u.lang FROM exercises e "
+        "LEFT JOIN users u ON u.telegram_id = e.user_id "
+        f"WHERE e.is_template = 0 AND e.name IN ({placeholders})",
+        tuple(legacy),
+    )
+    rows = await cur.fetchall()
+    templates = {name for _group, name in EXERCISE_TEMPLATES}
+    renamed = 0
+    for row in rows:
+        lang = row["lang"] if row["lang"] in i18n.SUPPORTED else i18n.DEFAULT_LANG
+        if await _relocalize_catalog_exercise(row, lang, templates):
+            renamed += 1
+    logger.info("relocalize_legacy_exercise_names: %d of %d copies renamed", renamed, len(rows))
 
 
 def _catalog_key_of_program(name: str, day_names: list[str]) -> Optional[str]:

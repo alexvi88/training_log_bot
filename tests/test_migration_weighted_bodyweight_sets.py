@@ -332,7 +332,7 @@ async def test_runs_once_on_startup_from_v17(fresh_db):
     assert await _weighted_left(pull) == 0
     assert len(await _copies(user, WEIGHTED)) == 1
     (version,) = await (await db.conn().execute("PRAGMA user_version")).fetchone()
-    assert version == db._SCHEMA_VERSION == 18
+    assert version == db._SCHEMA_VERSION >= 18
 
 
 # ---------- прогресс обоих упражнений через /v1 ----------
