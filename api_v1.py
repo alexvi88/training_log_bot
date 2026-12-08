@@ -618,6 +618,11 @@ async def me(request: Request) -> JSONResponse:
             # публичный адрес сервера не задан; тогда приложение собирает
             # прежнюю t.me-ссылку само.
             "invite_url": acquisition.referral_web_link(config.site_base_url(), user_id),
+            # Память просьб об оценке (db.review_memory): слайд «Оцени
+            # дневник» и системное окно. Приложение сливает её со своей из
+            # UserDefaults — переустановка больше не стирает «уже оценил».
+            # Всегда объект; старые сборки поле не читают.
+            "review_memory": await db.review_memory(user_id),
             # Полей ai_model/ai_model_options нет: выбора модели тренера
             # больше нет, и приложение строку «Модель тренера» не показывает.
         }
