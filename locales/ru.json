@@ -1138,6 +1138,8 @@
   "program.add_single_tail": "Добавлю как программу — начать по ней тренировку можно в один тап.",
   "program.batch_name": "Программа от {date}",
   "program.batch_name_no_date": "Программа",
+  "program.ai_default_name": "Программа",
+  "program.ai_default_day": "День {n}",
   "program.changes_header": "🔄 <b>Что меняется:</b>",
   "program.changes_hidden": "<i>…и ещё {n} {n, plural, one{изменение} few{изменения} many{изменений} other{изменения}} — не поместились, полный состав смотри ниже и в «🗂 Программы» после сохранения.</i>",
   "program.changes_same": "Состав тот же — меняется только порядок или название.",

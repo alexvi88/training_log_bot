@@ -1138,6 +1138,8 @@
   "program.add_single_tail": "Vou adicionar como programa — começar um treino com ele é um toque.",
   "program.batch_name": "Programa de {date}",
   "program.batch_name_no_date": "Programa",
+  "program.ai_default_name": "Programa",
+  "program.ai_default_day": "Dia {n}",
   "program.changes_header": "🔄 <b>O que muda:</b>",
   "program.changes_hidden": "<i>…e mais {n} {n, plural, one{mudança} other{mudanças}} — a lista completa está abaixo e em “🗂 Programas” depois de salvar.</i>",
   "program.changes_same": "Mesmos exercícios — só mudou a ordem ou o nome.",

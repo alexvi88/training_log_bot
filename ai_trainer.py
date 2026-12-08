@@ -6055,7 +6055,7 @@ async def _propose_program(
     if not isinstance(raw_days, list) or not raw_days:
         return {"error": "days пустой — программа не показана пользователю"}, None
 
-    program_name, program_name_truncated = _clean_program_name(tool_input.get("name"), "Программа")
+    program_name, program_name_truncated = _clean_program_name(tool_input.get("name"), i18n.t("program.ai_default_name"))
     # description объявлено обязательным в схеме, но обязательность у модели —
     # не гарантия: пропущенное поле не должно ронять предложение, иначе человек
     # не увидит собранную программу из-за отсутствующей пары фраз. Программу
@@ -6093,7 +6093,7 @@ async def _propose_program(
         raw_exercises = raw_day.get("exercises")
         if not isinstance(raw_exercises, list):
             continue
-        day_name, day_name_truncated = _clean_program_name(raw_day.get("name"), f"День {index}")
+        day_name, day_name_truncated = _clean_program_name(raw_day.get("name"), i18n.t("program.ai_default_day", n=index))
         day_name = _unique_day_name(day_name, seen_day_names)
 
         items: list[dict[str, Any]] = []

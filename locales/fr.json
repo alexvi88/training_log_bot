@@ -1138,6 +1138,8 @@
   "program.add_single_tail": "Je l’ajoute comme programme — pour lancer une séance, un seul tap suffit.",
   "program.batch_name": "Programme du {date}",
   "program.batch_name_no_date": "Programme",
+  "program.ai_default_name": "Programme",
+  "program.ai_default_day": "Jour {n}",
   "program.changes_header": "🔄 <b>Ce qui change :</b>",
   "program.changes_hidden": "<i>…et encore {n} {n, plural, one{changement} other{changements}} — la liste complète est plus bas et dans « 🗂 Programmes » après l’enregistrement.</i>",
   "program.changes_same": "Mêmes exercices — seuls l’ordre ou le nom ont changé.",

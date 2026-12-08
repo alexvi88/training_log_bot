@@ -1138,6 +1138,8 @@
   "program.add_single_tail": "Ich lege es als Plan an — ein Training daraus startest du mit einem Tipp.",
   "program.batch_name": "Plan vom {date}",
   "program.batch_name_no_date": "Plan",
+  "program.ai_default_name": "Programm",
+  "program.ai_default_day": "Tag {n}",
   "program.changes_header": "🔄 <b>Was sich ändert:</b>",
   "program.changes_hidden": "<i>…und noch {n} {n, plural, one{Änderung} other{Änderungen}} — die ganze Liste siehst du unten und nach dem Speichern in „🗂 Pläne“.</i>",
   "program.changes_same": "Gleiche Übungen — nur Reihenfolge oder Name haben sich geändert.",

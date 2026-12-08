@@ -1138,6 +1138,8 @@
   "program.add_single_tail": "I'll add it as a program — starting a workout from it is one tap.",
   "program.batch_name": "Program from {date}",
   "program.batch_name_no_date": "Program",
+  "program.ai_default_name": "Program",
+  "program.ai_default_day": "Day {n}",
   "program.changes_header": "🔄 <b>What's changing:</b>",
   "program.changes_hidden": "<i>…and {n} more {n, plural, one{change} other{changes}} — see the full list below and in “🗂 Programs” after saving.</i>",
   "program.changes_same": "Same exercises — only the order or name changed.",
