@@ -186,12 +186,13 @@ async def get_athlete_profile(request: Request) -> JSONResponse:
 async def clear_athlete_profile(request: Request) -> JSONResponse:
     """«🗑 Очистить» на экране профиля — та же запись, что и у бота
     (handlers.settings.settings_profile_clear): все поля памяти разом,
-    включая уже неиспользуемый days_per_week, чтобы не оставлять в базе
-    осколок старого значения."""
+    включая уже неиспользуемый days_per_week и запомненные ответы опросника
+    (setup_memory), чтобы не оставлять в базе осколок старого значения."""
     user_id = await _authed_user_id(request)
     await db.update_user(
         user_id,
         days_per_week=None, experience=None, goal=None, equipment=None, limitations=None,
+        setup_memory=None,
     )
     user = await db.get_user(user_id)
     return JSONResponse(_profile_json(user))

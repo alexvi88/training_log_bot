@@ -121,6 +121,13 @@ CREATE TABLE IF NOT EXISTS users (
     days_per_week INTEGER,
     equipment TEXT,
     limitations TEXT,
+    -- Последние ответы кнопками на опросник перед программой (ai_setup_flow):
+    -- JSON {слот: {"v": ключ варианта, "at": дата}} — ключ, а не подпись, так
+    -- что смена языка ничего не ломает. Это не молчаливый ответ: в следующий
+    -- раз тренер называет их одной строкой и просит «так или поправишь»
+    -- (ai_setup_flow.known_inputs), старше config.SETUP_MEMORY_DAYS — не
+    -- предлагает вовсе.
+    setup_memory TEXT,
     -- Когда тренер в последний раз показывал человеку, что из этого помнит
     -- (см. handlers.ai_trainer._memory_reminder). В FSM этой отметке не место:
     -- /start чистит состояние целиком, кроме трёх AI-ключей, и напоминание
@@ -2014,7 +2021,7 @@ async def _migrate_schema() -> None:
     user_cols = await _column_names("users")
     for profile_col, col_type in (
         ("experience", "TEXT"), ("goal", "TEXT"), ("days_per_week", "INTEGER"),
-        ("equipment", "TEXT"), ("limitations", "TEXT"),
+        ("equipment", "TEXT"), ("limitations", "TEXT"), ("setup_memory", "TEXT"),
         # Дата последнего напоминания «что я про тебя помню» — см. схему выше.
         ("profile_shown_on", "TEXT"),
     ):
@@ -3567,6 +3574,68 @@ async def get_or_create_user(
 async def get_user(telegram_id: int) -> Optional[aiosqlite.Row]:
     cur = await conn().execute("SELECT * FROM users WHERE telegram_id = ?", (telegram_id,))
     return await cur.fetchone()
+
+
+async def get_setup_memory(telegram_id: int) -> dict[str, dict[str, str]]:
+    """Последние ответы кнопками на опросник (users.setup_memory) — как есть,
+    без отбора по свежести (его делает ai_setup_flow.known_inputs)."""
+    cur = await conn().execute("SELECT setup_memory FROM users WHERE telegram_id = ?", (telegram_id,))
+    row = await cur.fetchone()
+    return parse_setup_memory(row["setup_memory"] if row is not None else None)
+
+
+def parse_setup_memory(raw: Optional[str]) -> dict[str, dict[str, str]]:
+    try:
+        data = json.loads(raw) if raw else {}
+    except ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        str(slot): {"v": str(entry["v"]), "at": str(entry.get("at") or "")}
+        for slot, entry in data.items()
+        if isinstance(entry, dict) and entry.get("v") is not None
+    }
+
+
+async def remember_setup_answers(telegram_id: int, values: dict[str, str], *, on: str) -> None:
+    """Дописать ответы кнопками (слот → ключ варианта) с датой `on`. Остальные
+    слоты остаются, как были."""
+    if not values:
+        return
+    async with _write_lock:
+        cur = await conn().execute("SELECT setup_memory FROM users WHERE telegram_id = ?", (telegram_id,))
+        row = await cur.fetchone()
+        if row is None:
+            return
+        memory = parse_setup_memory(row["setup_memory"])
+        memory.update({slot: {"v": value, "at": on} for slot, value in values.items()})
+        await conn().execute(
+            "UPDATE users SET setup_memory = ? WHERE telegram_id = ?",
+            (json.dumps(memory, ensure_ascii=False, sort_keys=True), telegram_id),
+        )
+        await conn().commit()
+
+
+async def forget_setup_answers(telegram_id: int, slots: Optional[Iterable[str]] = None) -> None:
+    """Стереть запомненные ответы опросника: названные слоты или все разом
+    (None). Профиль поправили словами или очистили — прошлая кнопка больше
+    не правда."""
+    async with _write_lock:
+        if slots is None:
+            await conn().execute("UPDATE users SET setup_memory = NULL WHERE telegram_id = ?", (telegram_id,))
+        else:
+            drop = set(slots)
+            cur = await conn().execute("SELECT setup_memory FROM users WHERE telegram_id = ?", (telegram_id,))
+            row = await cur.fetchone()
+            if row is None:
+                return
+            memory = {k: v for k, v in parse_setup_memory(row["setup_memory"]).items() if k not in drop}
+            await conn().execute(
+                "UPDATE users SET setup_memory = ? WHERE telegram_id = ?",
+                (json.dumps(memory, ensure_ascii=False, sort_keys=True) if memory else None, telegram_id),
+            )
+        await conn().commit()
 
 
 async def is_walk_demo(telegram_id: int) -> bool:

@@ -1014,6 +1014,11 @@ AI_COST_CACHE_SECONDS = float(os.getenv("AI_COST_CACHE_SECONDS", "60"))
 # this table, and only ever one day back.
 COST_EVENTS_RETENTION_DAYS = int(os.getenv("COST_EVENTS_RETENTION_DAYS", "90"))
 
+# Сколько дней ответ кнопкой на опросник перед программой (users.setup_memory)
+# тренер предлагает подтвердить одним тапом «Как в прошлый раз: …». Старше —
+# спрашивает заново: время, зал и самочувствие меняются (ai_setup_flow.known_inputs).
+SETUP_MEMORY_DAYS = int(os.getenv("SETUP_MEMORY_DAYS", "60"))
+
 # Сколько живёт визитка-снапшот (db.shared_items) с момента создания. Таблица
 # только росла и ничем не чистилась: каждое «📤 Поделиться» — строка навсегда.
 # Полгода — с запасом на «переслал в чат, забрали через месяц»; отозвать ссылку
