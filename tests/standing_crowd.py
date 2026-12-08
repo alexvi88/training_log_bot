@@ -14,10 +14,12 @@ def _iso(days_ago: float = 3) -> str:
 async def athlete(
     db, user_id: int, identity: Optional[str], weight: float, reps: int = 5, *, gender: Optional[str] = None,
     unit: str = "kg", bodyweight: Optional[float] = None, lang: str = "ru", name: Optional[str] = None,
-    days_ago: float = 3, load_weight: Optional[float] = None,
+    days_ago: float = 3, load_weight: Optional[float] = None, rpe: Optional[float] = None,
+    exercise_id: Optional[int] = None,
 ) -> int:
     """Атлет с одним подходом в закрытой тренировке; вернёт id упражнения.
-    `identity` None — своё упражнение без каталога (`name`)."""
+    `identity` None — своё упражнение без каталога (`name`); `exercise_id` —
+    ещё одна тренировка в уже заведённом упражнении."""
     c = db.conn()
     iso = _iso(days_ago)
     await c.execute(
@@ -25,11 +27,13 @@ async def athlete(
         (user_id, iso, unit, gender, lang),
     )
     shown = name or identity
-    cur = await c.execute(
-        "INSERT INTO exercises (user_id, name, display_name, original_name, created_at) VALUES (?, ?, ?, ?, ?)",
-        (user_id, shown, shown, identity, iso),
-    )
-    ex_id = cur.lastrowid
+    if exercise_id is None:
+        cur = await c.execute(
+            "INSERT INTO exercises (user_id, name, display_name, original_name, created_at) VALUES (?, ?, ?, ?, ?)",
+            (user_id, shown, shown, identity, iso),
+        )
+        exercise_id = cur.lastrowid
+    ex_id = exercise_id
     if bodyweight:
         await c.execute("INSERT INTO bodyweight_logs (telegram_id, weight, logged_at) VALUES (?, ?, ?)",
                         (user_id, bodyweight, iso))
@@ -39,9 +43,9 @@ async def athlete(
     )
     cur = await c.execute("INSERT INTO workout_blocks (workout_id, order_index) VALUES (?, 0)", (cur.lastrowid,))
     await c.execute(
-        "INSERT INTO sets (block_id, exercise_id, round_index, weight, load_weight, reps, created_at) "
-        "VALUES (?, ?, 0, ?, ?, ?, ?)",
-        (cur.lastrowid, ex_id, weight, load_weight, reps, iso),
+        "INSERT INTO sets (block_id, exercise_id, round_index, weight, load_weight, reps, rpe, created_at) "
+        "VALUES (?, ?, 0, ?, ?, ?, ?, ?)",
+        (cur.lastrowid, ex_id, weight, load_weight, reps, rpe, iso),
     )
     await c.commit()
     return ex_id
