@@ -189,3 +189,16 @@ async def test_full_body_days_pass(fresh_db, user_id):
         full_body=True,
     )
     assert "full_body_check" not in payload
+
+
+async def test_unnamed_program_and_days_take_the_athletes_language(fresh_db, user_id):
+    """Модель не дала имён — подставленные «Программа»/«День 1» не должны
+    уехать англоязычному атлету по-русски."""
+    import i18n
+
+    with i18n.use_lang("en"):
+        _payload, draft = await ai_trainer._propose_program(
+            user_id, {"description": "x", "days": [{"exercises": [_ex("Жим штанги лёжа")]}]},
+        )
+    assert draft["name"] == "Program"
+    assert draft["days"][0]["name"] == "Day 1"

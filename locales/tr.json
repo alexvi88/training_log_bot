@@ -1138,6 +1138,8 @@
   "program.add_single_tail": "Program olarak eklerim — ondan antrenmana başlamak tek dokunuş.",
   "program.batch_name": "Program — {date}",
   "program.batch_name_no_date": "Program",
+  "program.ai_default_name": "Program",
+  "program.ai_default_day": "Gün {n}",
   "program.changes_header": "🔄 <b>Neler değişiyor:</b>",
   "program.changes_hidden": "<i>…ve {n} {n, plural, one{değişiklik} other{değişiklik}} daha — tam liste aşağıda ve kaydettikten sonra “🗂 Programlar”da.</i>",
   "program.changes_same": "Hareketler aynı — sadece sıra ya da ad değişti.",

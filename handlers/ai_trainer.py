@@ -698,6 +698,7 @@ async def start_client_program(callback: CallbackQuery, state: FSMContext, clien
     await _start_ai_scenario(
         callback, state, i18n.t("coach.ai_chat.intro", name=escape(name)),
         coach_program_ai.seed(name), scenario="program", on_claimed=enter,
+        goal=coach_program_ai.shown_seed(name),
     )
 
 
@@ -820,8 +821,15 @@ async def _start_ai_scenario(
     scenario: Optional[str] = None,
     on_claimed: Optional[Callable[[], Any]] = None,
     new_conversation: bool = False,
+    goal: Optional[str] = None,
 ) -> None:
     """Кнопка, которая сама начинает разговор с тренером за пользователя.
+
+    `goal` — просьба словами человека (подпись кнопки), она встанет
+    «Исходной задачей» в ответах на опросник. Без неё туда шёл служебный seed
+    — инструкция модели, которую атлет не говорил (так же, как приложение
+    шлёт `shown_question`, см. api_v1_ai._turn_response). None — сам seed:
+    у готовых вопросов он и есть слова человека.
 
     `new_conversation` — начать с чистого листа, как «🆕 Новый разговор»
     (ai_new_chat): «Тренировка на сегодня» — отдельная просьба, и прошлый
@@ -905,6 +913,7 @@ async def _start_ai_scenario(
         )
         await _handle_question(
             screen, state, seed, history_question=seed, user_id=user_id, scenario=scenario,
+            setup_goal=goal,
         )
     finally:
         _busy.discard(user_id)
@@ -921,9 +930,13 @@ async def ai_build_program(callback: CallbackQuery, state: FSMContext):
         await _start_ai_scenario(
             callback, state, i18n.t("coach.ai_chat.intro", name=escape(client["name"])),
             coach_program_ai.seed(client["name"]), scenario="program",
+            goal=coach_program_ai.shown_seed(client["name"]),
         )
         return
-    await _start_ai_scenario(callback, state, _build_program_intro(), _build_program_seed(), scenario="program")
+    await _start_ai_scenario(
+        callback, state, _build_program_intro(), _build_program_seed(), scenario="program",
+        goal=i18n.t("ai.screen.preset.build_program.label"),
+    )
 
 
 @router.callback_query(F.data == "ann:buildprog")
@@ -935,7 +948,8 @@ async def announcement_build_program(callback: CallbackQuery, state: FSMContext)
     и решает это не пользователь, а то, откуда кнопка приехала.
     """
     await _start_ai_scenario(
-        callback, state, _build_program_intro(), _build_program_seed(), keep_message=True, scenario="program"
+        callback, state, _build_program_intro(), _build_program_seed(), keep_message=True, scenario="program",
+        goal=i18n.t("ai.screen.preset.build_program.label"),
     )
 
 
@@ -952,6 +966,7 @@ async def ai_build_workout(callback: CallbackQuery, state: FSMContext):
     """
     await _start_ai_scenario(
         callback, state, _build_workout_intro(), _build_workout_seed(), new_conversation=True,
+        goal=i18n.t("workout.btn_build_workout_today"),
     )
 
 
@@ -2155,8 +2170,12 @@ async def _handle_question(
     progress_stages: Optional[Sequence[str]] = None,
     question_kind: Optional[str] = None,
     retry_prefix: Optional[str] = None,
+    setup_goal: Optional[str] = None,
 ) -> Optional[str]:
     """Общая логика для текстовых и фото-вопросов: запрос к модели, история, отправка ответа.
+
+    setup_goal — исходная просьба словами человека для опросника, если она не
+    history_question (кнопка шлёт модели seed, см. _start_ai_scenario).
 
     Возвращает текст ответа, если он дошёл до чата, иначе None.
 
@@ -2576,7 +2595,7 @@ async def _handle_question(
     await _deliver_setup(
         message, state, user_id,
         [] if program_draft else setup_questions,
-        goal=history_question,
+        goal=setup_goal or history_question,
         scenario=scenario,
     )
     return answer
