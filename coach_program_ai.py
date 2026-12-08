@@ -48,6 +48,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Optional
 
+import ai_setup_flow
 import ai_trainer
 import coach_service
 import db
@@ -270,7 +271,7 @@ def is_seed(text: str) -> bool:
     if not stripped:
         return False
     for lang in i18n.SUPPORTED:
-        if stripped == i18n.t_in(lang, "ai.screen.build_program_seed").strip():
+        if any(stripped == i18n.t_in(lang, key).strip() for key in ai_setup_flow.BUILD_PROGRAM_SEED_KEYS):
             return True
         # Весь seed с любым именем внутри: начало И хвост. Одного начала мало —
         # у турецкого оно «Sporcum » («мой атлет»), и обычная реплика тренера

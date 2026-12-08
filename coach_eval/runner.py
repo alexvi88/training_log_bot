@@ -365,11 +365,17 @@ async def run_case(
                         # проверки идут по последнему настоящему ответу.
                         turn.update(skipped=True, question="", answer="", seconds=0.0, cost=summarize_cost([]))
                         continue
-                    answers = [_answer_for(q, i, spec["answers"]) for i, q in enumerate(setup["questions"])]
-                    setup["answers"] = answers
-                    question = ai_setup_flow.setup_answers_text(setup)
-                    turn["question_shown"] = " | ".join(f"{q['question']} → {a}" for q, a in zip(setup["questions"], answers, strict=False))
-                    setup = {k: setup[k] for k in ("rounds", "goal", "goal_asked") if k in setup}
+                    # По одному вопросу, как бот и /v1 (ai_setup_flow.record_answer):
+                    # «Поправить» на «Как в прошлый раз» вставляет вопросы следом.
+                    setup.update(answers=[], idx=0)
+                    while setup["idx"] < len(setup["questions"]):
+                        idx = setup["idx"]
+                        ai_setup_flow.record_answer(setup, _answer_for(setup["questions"][idx], idx, spec["answers"]))
+                    turn["question_shown"] = " | ".join(
+                        f"{q['question']} → {a}" for q, a in zip(setup["questions"], setup["answers"], strict=False)
+                    )
+                    turn["questions_answered"] = list(setup["questions"])
+                    question, setup = await ai_setup_flow.finish(telegram_id, setup)
                 else:
                     raise RuntimeError(f"ход {turn['index']}: непонятный ход {spec!r}")
 
@@ -473,7 +479,8 @@ async def _ask_turn(
                          "goal_asked": state.get("goal_asked"), "force_build": True}
             else:
                 state = {"questions": shown[-1], "goal": state.get("goal") or question,
-                         "goal_asked": state.get("goal_asked"), "rounds": rounds + 1}
+                         "goal_asked": state.get("goal_asked"), "rounds": rounds + 1,
+                         "vague_rounds": int(state.get("vague_rounds") or 0)}
         else:
             state = {}
         turn["_setup"] = state

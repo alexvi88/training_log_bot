@@ -330,8 +330,9 @@ async def test_model_question_already_asking_days_is_not_duplicated(fresh_db, us
 
 
 async def test_saved_profile_becomes_first_choice_not_a_skipped_question(fresh_db, user_id, monkeypatch):
-    """Цель, опыт и инвентарь в профиле — вопрос всё равно задан (программа под
-    сегодняшние вводные), но прошлый ответ стоит первой кнопкой."""
+    """Цель, опыт и инвентарь в профиле — молча не подставляются: тренер
+    называет их и спрашивает «так или поправишь» (ai_setup_flow.confirm_question),
+    а «Поправить» открывает их вопросы с прошлым ответом первой кнопкой."""
     import i18n
 
     await fresh_db.update_user(
@@ -342,7 +343,9 @@ async def test_saved_profile_becomes_first_choice_not_a_skipped_question(fresh_d
 
     await _questions_after(user_id, state, _Chat(user_id))
 
-    by_slot = {q["slot"]: q for q in (await state.get_data())["ai_setup"]["questions"] if q.get("slot")}
+    confirm = (await state.get_data())["ai_setup"]["questions"][0]
+    assert confirm["slot"] == "confirm"
+    by_slot = {q["slot"]: q for q in confirm["edit_questions"]}
     with i18n.use_lang("ru"):
         # Совпало с готовым вариантом — первым встаёт он сам, без дубля «Как раньше».
         assert by_slot["goal"]["choices"][0] == i18n.t("ai.screen.setup_goal.choice_mass")
@@ -392,6 +395,8 @@ async def test_today_workout_questions_skip_the_core(fresh_db, user_id):
     resolved, _ = await ai_setup_flow.questions_with_core(user_id, questions, {})
 
     assert [q["question"] for q in resolved] == ["Как самочувствие?"]
+    # Вопросу про самочувствие — кнопки: человек уже разминается.
+    assert resolved[0]["choices"]
     assert "core_note" not in payload
 
 

@@ -121,6 +121,13 @@ CREATE TABLE IF NOT EXISTS users (
     days_per_week INTEGER,
     equipment TEXT,
     limitations TEXT,
+    -- Последние ответы кнопками на опросник перед программой (ai_setup_flow):
+    -- JSON {слот: {"v": ключ варианта, "at": дата}} — ключ, а не подпись, так
+    -- что смена языка ничего не ломает. Это не молчаливый ответ: в следующий
+    -- раз тренер называет их одной строкой и просит «так или поправишь»
+    -- (ai_setup_flow.known_inputs), старше config.SETUP_MEMORY_DAYS — не
+    -- предлагает вовсе.
+    setup_memory TEXT,
     -- Когда тренер в последний раз показывал человеку, что из этого помнит
     -- (см. handlers.ai_trainer._memory_reminder). В FSM этой отметке не место:
     -- /start чистит состояние целиком, кроме трёх AI-ключей, и напоминание
@@ -1110,6 +1117,19 @@ CREATE INDEX IF NOT EXISTS idx_exercise_merges_user ON exercise_merges (user_id,
 -- запроса и языка: ни самого текста, ни user_id здесь нет. template_name —
 -- идентичность шаблона (NULL — «такого в каталоге нет»), difference — короткая
 -- фраза модели «чем отличается» на языке ключа.
+-- «Оценка формы» (physique_check.py, `/v1/physique`): оценка фото атлета
+-- AI-тренером — поза, диапазон % жира, группы мышц, разбор (data — JSON). Фото
+-- здесь нет и нигде на сервере: оно остаётся на телефоне. Уходит с аккаунтом
+-- (user_id) и кнопкой «Удалить» у оценки.
+CREATE TABLE IF NOT EXISTS physique_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    pose TEXT NOT NULL,
+    data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_physique_checks_user ON physique_checks (user_id, created_at);
+
 CREATE TABLE IF NOT EXISTS search_ask_cache (
     key TEXT PRIMARY KEY,
     template_name TEXT,
@@ -2014,7 +2034,7 @@ async def _migrate_schema() -> None:
     user_cols = await _column_names("users")
     for profile_col, col_type in (
         ("experience", "TEXT"), ("goal", "TEXT"), ("days_per_week", "INTEGER"),
-        ("equipment", "TEXT"), ("limitations", "TEXT"),
+        ("equipment", "TEXT"), ("limitations", "TEXT"), ("setup_memory", "TEXT"),
         # Дата последнего напоминания «что я про тебя помню» — см. схему выше.
         ("profile_shown_on", "TEXT"),
     ):
@@ -3567,6 +3587,68 @@ async def get_or_create_user(
 async def get_user(telegram_id: int) -> Optional[aiosqlite.Row]:
     cur = await conn().execute("SELECT * FROM users WHERE telegram_id = ?", (telegram_id,))
     return await cur.fetchone()
+
+
+async def get_setup_memory(telegram_id: int) -> dict[str, dict[str, str]]:
+    """Последние ответы кнопками на опросник (users.setup_memory) — как есть,
+    без отбора по свежести (его делает ai_setup_flow.known_inputs)."""
+    cur = await conn().execute("SELECT setup_memory FROM users WHERE telegram_id = ?", (telegram_id,))
+    row = await cur.fetchone()
+    return parse_setup_memory(row["setup_memory"] if row is not None else None)
+
+
+def parse_setup_memory(raw: Optional[str]) -> dict[str, dict[str, str]]:
+    try:
+        data = json.loads(raw) if raw else {}
+    except ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        str(slot): {"v": str(entry["v"]), "at": str(entry.get("at") or "")}
+        for slot, entry in data.items()
+        if isinstance(entry, dict) and entry.get("v") is not None
+    }
+
+
+async def remember_setup_answers(telegram_id: int, values: dict[str, str], *, on: str) -> None:
+    """Дописать ответы кнопками (слот → ключ варианта) с датой `on`. Остальные
+    слоты остаются, как были."""
+    if not values:
+        return
+    async with _write_lock:
+        cur = await conn().execute("SELECT setup_memory FROM users WHERE telegram_id = ?", (telegram_id,))
+        row = await cur.fetchone()
+        if row is None:
+            return
+        memory = parse_setup_memory(row["setup_memory"])
+        memory.update({slot: {"v": value, "at": on} for slot, value in values.items()})
+        await conn().execute(
+            "UPDATE users SET setup_memory = ? WHERE telegram_id = ?",
+            (json.dumps(memory, ensure_ascii=False, sort_keys=True), telegram_id),
+        )
+        await conn().commit()
+
+
+async def forget_setup_answers(telegram_id: int, slots: Optional[Iterable[str]] = None) -> None:
+    """Стереть запомненные ответы опросника: названные слоты или все разом
+    (None). Профиль поправили словами или очистили — прошлая кнопка больше
+    не правда."""
+    async with _write_lock:
+        if slots is None:
+            await conn().execute("UPDATE users SET setup_memory = NULL WHERE telegram_id = ?", (telegram_id,))
+        else:
+            drop = set(slots)
+            cur = await conn().execute("SELECT setup_memory FROM users WHERE telegram_id = ?", (telegram_id,))
+            row = await cur.fetchone()
+            if row is None:
+                return
+            memory = {k: v for k, v in parse_setup_memory(row["setup_memory"]).items() if k not in drop}
+            await conn().execute(
+                "UPDATE users SET setup_memory = ? WHERE telegram_id = ?",
+                (json.dumps(memory, ensure_ascii=False, sort_keys=True) if memory else None, telegram_id),
+            )
+        await conn().commit()
 
 
 async def is_walk_demo(telegram_id: int) -> bool:
@@ -6990,6 +7072,21 @@ def is_imported_workout(row) -> bool:
     return batch is not None or source == "import"
 
 
+async def training_cadence(user_id: int, *, weeks: int = 8) -> tuple[Optional[str], int]:
+    """Для прогноза «ты через N месяцев» (future_you.py): начало первой
+    законченной тренировки и сколько законченных за последние `weeks` недель.
+    Перенесённая импортом история считается: стаж — это данные, а не опыт с
+    нашим вводом (как у прогресса и звания)."""
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(weeks=weeks)).strftime("%Y-%m-%d %H:%M:%S")
+    cur = await conn().execute(
+        "SELECT MIN(started_at), SUM(CASE WHEN started_at >= ? THEN 1 ELSE 0 END) "
+        "FROM workouts WHERE user_id = ? AND status = 'finished'",
+        (since, user_id),
+    )
+    first, recent = await cur.fetchone()
+    return first, int(recent or 0)
+
+
 async def count_workouts(user_id: int, status: str = "finished", *, in_app_only: bool = False) -> int:
     """`in_app_only` — без перенесённых импортом: атлет, который принёс сорок
     тренировок из Hevy, нашим вводом ещё не пользовался, и подсказки новичку
@@ -9822,6 +9919,8 @@ _MERGE_CONTENT_TABLES = frozenset({
     # тренировки и упражнения атлета — переезжают вместе с ними, иначе
     # «Отменить импорт» и «Разъединить» после привязки не нашли бы своего.
     "exercise_aliases", "import_batches", "exercise_merges",
+    # «Оценка формы» — история атлета, переезжает с ним.
+    "physique_checks",
 })
 
 #
@@ -14438,6 +14537,46 @@ async def increment_ai_usage(telegram_id: int, kind: str) -> None:
             (telegram_id, kind, today),
         )
         await conn().commit()
+
+
+async def add_physique_check(user_id: int, pose: str, data: dict[str, Any]) -> int:
+    """Сохранить оценку формы; вернёт её id."""
+    async with _write_lock:
+        cur = await conn().execute(
+            "INSERT INTO physique_checks (user_id, created_at, pose, data) VALUES (?, ?, ?, ?)",
+            (user_id, now_iso(), pose, json.dumps(data, ensure_ascii=False)),
+        )
+        await conn().commit()
+        return int(cur.lastrowid)
+
+
+async def list_physique_checks(user_id: int, limit: int = 50) -> list[Any]:
+    """Оценки формы атлета, новые первыми."""
+    cur = await conn().execute(
+        "SELECT id, created_at, pose, data FROM physique_checks WHERE user_id = ? "
+        "ORDER BY created_at DESC, id DESC LIMIT ?",
+        (user_id, limit),
+    )
+    return list(await cur.fetchall())
+
+
+async def last_physique_check(user_id: int, pose: str) -> Optional[Any]:
+    """Последняя оценка этой позы — с ней сравнивается новая."""
+    cur = await conn().execute(
+        "SELECT id, created_at, pose, data FROM physique_checks WHERE user_id = ? AND pose = ? "
+        "ORDER BY created_at DESC, id DESC LIMIT 1",
+        (user_id, pose),
+    )
+    return await cur.fetchone()
+
+
+async def delete_physique_check(user_id: int, check_id: int) -> bool:
+    async with _write_lock:
+        cur = await conn().execute(
+            "DELETE FROM physique_checks WHERE id = ? AND user_id = ?", (check_id, user_id),
+        )
+        await conn().commit()
+        return cur.rowcount > 0
 
 
 async def has_limit_ack(telegram_id: int, kind: str, date_str: str) -> bool:
