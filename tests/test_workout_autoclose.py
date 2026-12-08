@@ -26,6 +26,13 @@ async def _workout_with_sets(user_id: int, last_set_minutes_ago: float, sets: in
     for i in range(sets):
         moment = NOW - dt.timedelta(minutes=last_set_minutes_ago + (sets - 1 - i) * 3)
         await db.add_set(block_id, exercise_id, i, 0, 60, 8, created_at=moment.isoformat(timespec="seconds"))
+    # Начало — от первого подхода, а не от часов раннера: ночной прогон CI
+    # иначе давал тренировке «раннюю пташку» к ожидаемому «first».
+    started = NOW - dt.timedelta(minutes=last_set_minutes_ago + (sets - 1) * 3 + 5)
+    await db.conn().execute(
+        "UPDATE workouts SET started_at = ? WHERE id = ?", (started.isoformat(timespec="seconds"), workout_id)
+    )
+    await db.conn().commit()
     return workout_id
 
 
