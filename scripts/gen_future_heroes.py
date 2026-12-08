@@ -181,7 +181,7 @@ def main() -> None:
 
     refs = [h for h in todo if h[0] in REFERENCE.values()]
     with cf.ThreadPoolExecutor(2) as pool:
-        for h, png in zip(refs, pool.map(lambda h: draw(client, h), refs)):
+        for h, png in zip(refs, pool.map(lambda h: draw(client, h), refs), strict=True):
             save(h[0], png)
             print(f"{h[0]} ok (эталон)", flush=True)
     todo = [h for h in todo if h not in refs]
