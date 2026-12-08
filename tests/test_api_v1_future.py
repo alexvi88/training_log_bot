@@ -1,4 +1,4 @@
-"""«Ты через 2 года» (`/v1/future*`): анкета, проверка фото, генерация сетки,
+"""«Ты через год» (`/v1/future*`): анкета, проверка фото, генерация сетки,
 отказы без списания квоты, ничего не хранится."""
 
 from __future__ import annotations
@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -121,7 +122,7 @@ async def test_setup_prefills_from_the_diary(fresh_db, monkeypatch):
     )
     await fresh_db.conn().commit()
     body = (await client.get("/future/setup")).json()
-    assert body["horizons"] == [6, 12, 24]
+    assert body["horizons"] == [3, 6, 12]
     assert body["daily_limit"] == config.AI_FUTURE_DAILY_LIMIT
     assert body["left_today"] == config.AI_FUTURE_DAILY_LIMIT
     assert body["prefill"] == {
@@ -151,8 +152,8 @@ async def test_photo_mode_draws_four_panels_and_stores_nothing(fresh_db, monkeyp
     resp = await client.post("/future", json=_photo_body())
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert [p["months"] for p in body["panels"]] == [0, 6, 12, 24]
-    assert [s["months"] for s in body["steps"]] == [0, 6, 12, 24]
+    assert [p["months"] for p in body["panels"]] == [0, 3, 6, 12]
+    assert [s["months"] for s in body["steps"]] == [0, 3, 6, 12]
     colors = []
     for panel in body["panels"]:
         assert panel["image"].startswith("data:image/jpeg;base64,")
@@ -189,7 +190,7 @@ async def test_avatar_mode_generates_without_a_photo(fresh_db, monkeypatch):
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert len(body["panels"]) == 4
-    assert body["steps"][3]["label"] == "2 года"
+    assert body["steps"][3]["label"] == "1 год"
     assert body["steps"][1]["fat"] is None  # цель «мышцы» — жир не трогаем
     assert "мышц" in body["steps"][1]["muscle"]
     fakes.vision.assert_not_awaited()
@@ -519,3 +520,84 @@ async def test_input_fidelity_goes_only_when_configured(monkeypatch):
     monkeypatch.setattr(config, "OPENAI_IMAGE_INPUT_FIDELITY", "high")
     assert future_you._image_extra(edit=True)["input_fidelity"] == "high"
     assert "input_fidelity" not in future_you._image_extra()
+
+
+def test_forecast_is_a_range_not_a_promise():
+    """«+5–8 кг», а не «+6,1 кг»: точная цифра читалась обещанием."""
+    import future_you
+    import i18n
+
+    with i18n.use_lang("ru"):
+        assert future_you._span(6.1, "kg") == "5–8"
+        assert future_you._span(1.6, "kg") == "1–2"
+        assert future_you._span(0.9, "kg") == "0,5–1"
+        assert future_you._span(0.3, "kg") == "0,3"  # вилки уже нет — одно число
+    with i18n.use_lang("en"):
+        assert future_you._span(6.1, "lb") == "10–17"
+        assert future_you._span(1.5, "lb") == "2.5–4"
+
+
+# ---------- история ----------
+
+
+async def test_history_keeps_drawings_on_the_server_and_photos_only_as_numbers(fresh_db, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db, lang="ru")
+    drawn = (await client.post("/future", json=_avatar_body())).json()
+    photo = (await client.post("/future", json=_photo_body())).json()
+    assert drawn["id"] != photo["id"]
+    history_dir = Path(config.FUTURE_HISTORY_DIR)
+    # Рисунок — сеткой и миниатюрой; от фото на диске не лежит ничего.
+    assert (history_dir / f"{drawn['id']}.img").exists()
+    assert (history_dir / f"{drawn['id']}_thumb.jpg").exists()
+    assert not (history_dir / f"{photo['id']}.img").exists()
+    assert not (history_dir / f"{photo['id']}_thumb.jpg").exists()
+
+    items = (await client.get("/future/history")).json()["items"]
+    assert [item["id"] for item in items] == [photo["id"], drawn["id"]]  # новые первыми
+    by_id = {item["id"]: item for item in items}
+    assert by_id[drawn["id"]]["thumb"].startswith("data:image/jpeg;base64,")
+    assert by_id[photo["id"]]["thumb"] is None
+    assert by_id[drawn["id"]]["label"] == "1 год"
+    assert "мышц" in by_id[drawn["id"]]["muscle"]
+
+    full = (await client.get(f"/future/history/{drawn['id']}")).json()
+    assert [p["months"] for p in full["panels"]] == [0, 3, 6, 12]
+    assert full["steps"] == drawn["steps"] and full["summary"] == drawn["summary"]
+    photo_full = (await client.get(f"/future/history/{photo['id']}")).json()
+    assert photo_full["panels"] == [] and photo_full["steps"] == photo["steps"]
+
+
+async def test_history_speaks_the_current_language(fresh_db, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db, lang="ru")
+    drawn = (await client.post("/future", json=_avatar_body())).json()
+    await fresh_db.set_user_lang(111, "en")
+    item = (await client.get("/future/history")).json()["items"][0]
+    assert item["label"] == "1 year"
+    full = (await client.get(f"/future/history/{drawn['id']}")).json()
+    assert full["steps"][3]["label"] == "1 year"
+
+
+async def test_history_delete_drops_row_and_files_and_is_private(fresh_db, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db, lang="en")
+    drawn = (await client.post("/future", json=_avatar_body())).json()
+    other = await _client(fresh_db, lang="en", telegram_id=222)
+    assert (await other.get(f"/future/history/{drawn['id']}")).status_code == 404
+    assert (await other.delete(f"/future/history/{drawn['id']}")).status_code == 404
+    assert (await other.get("/future/history")).json()["items"] == []
+    resp = await client.delete(f"/future/history/{drawn['id']}")
+    assert resp.status_code == 200 and resp.json() == {"ok": True}
+    assert not (Path(config.FUTURE_HISTORY_DIR) / f"{drawn['id']}.img").exists()
+    missing = await client.get(f"/future/history/{drawn['id']}")
+    assert missing.status_code == 404 and missing.json()["message"]
+
+
+async def test_account_wipe_removes_history_files(fresh_db, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db, lang="en")
+    drawn = (await client.post("/future", json=_avatar_body())).json()
+    await fresh_db.wipe_user_account(111)
+    assert await fresh_db.list_future_generations(111) == []
+    assert not (Path(config.FUTURE_HISTORY_DIR) / f"{drawn['id']}.img").exists()

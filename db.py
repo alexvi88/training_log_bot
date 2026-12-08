@@ -1132,6 +1132,21 @@ CREATE TABLE IF NOT EXISTS physique_checks (
 );
 CREATE INDEX IF NOT EXISTS idx_physique_checks_user ON physique_checks (user_id, created_at);
 
+-- «Ты через год» (future_history.py, `/v1/future/history`): каждая
+-- генерация — режим, анкета и прогноз числами (data — JSON). has_image = 1 —
+-- у героя и рисунка сетка лежит файлом `<id>.img` в FUTURE_HISTORY_DIR; у
+-- генерации по фото картинки на сервере нет (её держит телефон). Уходит с
+-- аккаунтом (user_id) и кнопкой «Удалить».
+CREATE TABLE IF NOT EXISTS future_generations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    data TEXT NOT NULL,
+    has_image INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_future_generations_user ON future_generations (user_id, created_at);
+
 CREATE TABLE IF NOT EXISTS search_ask_cache (
     key TEXT PRIMARY KEY,
     template_name TEXT,
@@ -4570,6 +4585,8 @@ async def wipe_user_account(telegram_id: int) -> None:
     # И фото из переписки с поддержкой (support_messages.photo_path) — тот же
     # случай: файл на диске, в базе только имя.
     support_photo_names = await support_photo_names_for(telegram_id)
+    # И картинки истории «Ты через год» — файлы по id генерации.
+    future_ids = await future_generation_ids(telegram_id)
     async with _write_lock:
         db = conn()
         try:
@@ -4601,6 +4618,11 @@ async def wipe_user_account(telegram_id: int) -> None:
 
         for name in support_photo_names:
             chat_attachments.delete(name, root=config.SUPPORT_MEDIA_DIR)
+    if future_ids:
+        import future_history
+
+        for generation_id in future_ids:
+            future_history.delete_files(generation_id)
 
 
 # ---------- muscle groups ----------
@@ -9958,8 +9980,9 @@ _MERGE_CONTENT_TABLES = frozenset({
     # тренировки и упражнения атлета — переезжают вместе с ними, иначе
     # «Отменить импорт» и «Разъединить» после привязки не нашли бы своего.
     "exercise_aliases", "import_batches", "exercise_merges",
-    # «Оценка формы» — история атлета, переезжает с ним.
-    "physique_checks",
+    # «Оценка формы» и «Ты через год» — история атлета, переезжает с ним
+    # (файлы картинок — по id генерации, не по атлету).
+    "physique_checks", "future_generations",
 })
 
 #
@@ -14679,6 +14702,52 @@ async def delete_physique_check(user_id: int, check_id: int) -> bool:
         )
         await conn().commit()
         return cur.rowcount > 0
+
+
+async def add_future_generation(user_id: int, mode: str, data: dict[str, Any], has_image: bool) -> int:
+    """Записать генерацию «Ты через год»; вернёт её id."""
+    async with _write_lock:
+        cur = await conn().execute(
+            "INSERT INTO future_generations (user_id, created_at, mode, data, has_image) VALUES (?, ?, ?, ?, ?)",
+            (user_id, now_iso(), mode, json.dumps(data, ensure_ascii=False), 1 if has_image else 0),
+        )
+        await conn().commit()
+        return int(cur.lastrowid)
+
+
+async def list_future_generations(user_id: int, limit: int = 50) -> list[Any]:
+    """Генерации атлета, новые первыми."""
+    cur = await conn().execute(
+        "SELECT id, created_at, mode, data, has_image FROM future_generations WHERE user_id = ? "
+        "ORDER BY created_at DESC, id DESC LIMIT ?",
+        (user_id, limit),
+    )
+    return list(await cur.fetchall())
+
+
+async def get_future_generation(user_id: int, generation_id: int) -> Optional[Any]:
+    cur = await conn().execute(
+        "SELECT id, created_at, mode, data, has_image FROM future_generations WHERE id = ? AND user_id = ?",
+        (generation_id, user_id),
+    )
+    return await cur.fetchone()
+
+
+async def delete_future_generation(user_id: int, generation_id: int) -> bool:
+    async with _write_lock:
+        cur = await conn().execute(
+            "DELETE FROM future_generations WHERE id = ? AND user_id = ?", (generation_id, user_id),
+        )
+        await conn().commit()
+        return cur.rowcount > 0
+
+
+async def future_generation_ids(user_id: int) -> list[int]:
+    """Id генераций с картинкой — снять файлы до сноса аккаунта."""
+    cur = await conn().execute(
+        "SELECT id FROM future_generations WHERE user_id = ? AND has_image = 1", (user_id,),
+    )
+    return [int(row[0]) for row in await cur.fetchall()]
 
 
 async def has_limit_ack(telegram_id: int, kind: str, date_str: str) -> bool:

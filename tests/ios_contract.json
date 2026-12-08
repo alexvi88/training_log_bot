@@ -2673,6 +2673,57 @@
     }
    }
   },
+  "FutureHistory": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "items": {
+     "type": "[FutureHistoryItem]",
+     "optional": false
+    }
+   }
+  },
+  "FutureHistoryItem": {
+   "file": "TrainingLog/Models/FutureYouModels.swift",
+   "fields": {
+    "id": {
+     "type": "Int",
+     "optional": false
+    },
+    "createdAt": {
+     "type": "String",
+     "optional": false
+    },
+    "mode": {
+     "type": "String",
+     "optional": false
+    },
+    "goal": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "label": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "muscle": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "fat": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
+    "thumb": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    }
+   }
+  },
   "FutureOption": {
    "file": "TrainingLog/Models/FutureYouModels.swift",
    "fields": {
@@ -2780,6 +2831,16 @@
   "FutureResult": {
    "file": "TrainingLog/Models/FutureYouModels.swift",
    "fields": {
+    "id": {
+     "type": "Int",
+     "optional": true,
+     "default": true
+    },
+    "createdAt": {
+     "type": "String",
+     "optional": true,
+     "default": true
+    },
     "mode": {
      "type": "String",
      "optional": false
@@ -4010,11 +4071,6 @@
      "type": "Bool",
      "optional": true,
      "default": true
-    },
-    "reviewMemory": {
-     "type": "ReviewMemory",
-     "optional": true,
-     "default": true
     }
    }
   },
@@ -4790,35 +4846,6 @@
     "applied": {
      "type": "Bool",
      "optional": false
-    }
-   }
-  },
-  "ReviewMemory": {
-   "file": "TrainingLog/App/ReviewMemory.swift",
-   "fields": {
-    "rated": {
-     "type": "Bool",
-     "optional": false
-    },
-    "rateSlideShown": {
-     "type": "Int",
-     "optional": false
-    },
-    "rateSlideLastAt": {
-     "type": "String",
-     "optional": true
-    },
-    "reviewAsked": {
-     "type": "Int",
-     "optional": false
-    },
-    "reviewLastAt": {
-     "type": "String",
-     "optional": true
-    },
-    "reviewLastVersion": {
-     "type": "String",
-     "optional": true
     }
    }
   },
@@ -6891,6 +6918,20 @@
    "nullable": false
   },
   {
+   "swift": "APIClient.futureHistory",
+   "method": "GET",
+   "path": "/future/history",
+   "root": "FutureHistory",
+   "nullable": false
+  },
+  {
+   "swift": "APIClient.futureHistoryDetail",
+   "method": "GET",
+   "path": "/future/history/{}",
+   "root": "FutureResult",
+   "nullable": false
+  },
+  {
    "swift": "APIClient.futureSetup",
    "method": "GET",
    "path": "/future/setup",
@@ -7521,5 +7562,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "68a65220f03c78055961c5352e3b03516f08aa0f"
+ "_ios_commit": "a101a5d6ebdeba26b26eb91aabc2e1457d9c8314"
 }

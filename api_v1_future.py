@@ -1,4 +1,4 @@
-"""REST `/v1` для «Ты через 2 года» — ядро в future_you.py, только приложение.
+"""REST `/v1` для «Ты через год» — ядро в future_you.py, только приложение.
 
 - `GET /future/setup` → `{ai_consent, left_today, daily_limit, horizons, unit,
   prefill, options}`: варианты анкеты с подписями на языке атлета и
@@ -7,8 +7,15 @@
   weight_kg?, image_data_url? (photo) | build, skin, hair (avatar) | hero_id
   (hero)}` →
   `{mode, panels: [{months, image}], steps: [{months, label, muscle, fat,
-  line}], summary, note, left_today}`. Четыре кадра (0, 6, 12, 24 месяца) —
-  JPEG data: URL, на сервере не хранятся.
+  line}], summary, note, left_today, id}`. Четыре кадра (0, 3, 6, 12 месяцев) —
+  JPEG data: URL. `id` — строка истории (`future_history`): у героя и рисунка
+  сервер хранит сетку, у фото — только анкету и прогноз числами.
+- `GET /future/history` → `{items: [{id, created_at, mode, goal, label, muscle,
+  fat, thumb}]}` — новые первыми, `thumb` — миниатюра кадра «1 год» (у фото
+  `null`: кадры на телефоне).
+- `GET /future/history/{id}` → форма ответа `POST /future` плюс `created_at`;
+  у фото `panels` пусты. `DELETE /future/history/{id}` → `{ok}`. Чужая или
+  удалённая — 404 `future_not_found`.
 
 Ошибки: 403 `ai_consent_required` (то же согласие, что у тренера), 429
 `future_limit_exceeded` (текст лимита) и `busy`, 422 `future_minor` (фото —
@@ -35,6 +42,7 @@ import config
 import db
 import future_forecast as ff
 import future_heroes
+import future_history
 import future_you
 import i18n
 from api_v1_common import JSONResponse
@@ -176,7 +184,34 @@ async def generate(request: Request) -> JSONResponse:
     return JSONResponse(payload)
 
 
+async def history(request: Request) -> JSONResponse:
+    user_id = await common.authed_user_id(request)
+    return JSONResponse({"items": await future_history.items(user_id)})
+
+
+def _generation_id(request: Request) -> int:
+    return int(request.path_params["generation_id"])
+
+
+async def history_detail(request: Request) -> JSONResponse:
+    user_id = await common.authed_user_id(request)
+    found = await future_history.detail(user_id, _generation_id(request))
+    if found is None:
+        raise ApiError(404, "future_not_found", "no such generation", key="future.error.not_found")
+    return JSONResponse(found)
+
+
+async def history_delete(request: Request) -> JSONResponse:
+    user_id = await common.authed_user_id(request)
+    if not await future_history.delete(user_id, _generation_id(request)):
+        raise ApiError(404, "future_not_found", "no such generation", key="future.error.not_found")
+    return JSONResponse({"ok": True})
+
+
 routes = [
     Route("/future/setup", setup, methods=["GET"]),
+    Route("/future/history", history, methods=["GET"]),
+    Route("/future/history/{generation_id:int}", history_detail, methods=["GET"]),
+    Route("/future/history/{generation_id:int}", history_delete, methods=["DELETE"]),
     Route("/future", api_v1_ai._drain_aware(generate), methods=["POST"]),
 ]

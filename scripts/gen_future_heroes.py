@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Готовые «герои» экрана «Ты через 2 года» — media/future/heroes/.
+"""Готовые «герои» экрана «Ты через год» — media/future/heroes/.
 
     OPENAI_API_KEY=… python3 -B scripts/gen_future_heroes.py                  # все 24
     OPENAI_API_KEY=… python3 -B scripts/gen_future_heroes.py m_soft_some,f_lean_low

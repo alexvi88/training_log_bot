@@ -872,7 +872,7 @@ async def _run_retention_cleanup() -> bool:
             keep_categories=tuple(ann.key for ann in announcements.ANNOUNCEMENTS),
         )),
         ("shared_items", lambda: db.delete_shared_items_older_than(cutoff)),
-        # Кэш картинок «Ты через 2 года» — файлы на томе, не база.
+        # Кэш картинок «Ты через год» — файлы на томе, не база.
         ("future_cache", lambda: asyncio.to_thread(future_cache.prune, config.FUTURE_CACHE_RETENTION_DAYS)),
     ]
     all_ok = True

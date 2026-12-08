@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import base64
+import datetime as dt
 import json
 import logging
 from typing import Any, Optional
@@ -78,7 +79,13 @@ If people is not 1, adult is false or body_visible is false, fill the rest with 
 
 Then assess what you actually see:
 - body_fat_low, body_fat_high: a rough visual body-fat range in whole percent, at least 3 points wide (for example 16 and 20). It is an estimate by eye; never narrower than you can honestly tell.
-- groups: muscle development of each group from 1 (untrained) to 5 (competitive bodybuilder level), as seen in this photo and pose. 0 means the group is not visible in this photo (for example chest from the back). Judge a regular gym-goer honestly: most people who train a year or two sit at 2-3.
+- groups: muscle development of each group from 1 to 5, as seen in this photo and pose. 0 means the group is not visible in this photo (for example chest from the back). Use the whole scale against regular people, not against stage athletes:
+  1 — no visible training in this group;
+  2 — some shape, early training or hidden under softness;
+  3 — clearly trained: the muscle has visible shape and outline at rest (a lean person with visible abs and defined shoulders is at least a 3 there);
+  4 — well developed, stands out even in clothes, advanced amateur;
+  5 — physique-competitor level.
+  A small, distant, mirror or badly lit photo is not a reason to mark down: judge what you can see, and when torn between two levels, choose the higher one.
 - notes: one short note per visible group only when there is something useful to say (proportion, lagging part); otherwise an empty string.
 - strengths: up to 3 short phrases on what is already good.
 - focus: up to 3 short, concrete training priorities that follow from the photo (a muscle group or habit, not a diet plan).
@@ -311,10 +318,28 @@ async def _track(user_id: int, event: str, props: dict[str, Any]) -> None:
     await product_metrics.track(user_id, event, props, platform=platform, app_version=lifecycle_events.app_version())
 
 
+def _old_enough(created_at: str, now: Optional[dt.datetime] = None) -> bool:
+    """Прошлая оценка достаточно старая, чтобы с ней сравнивать."""
+    try:
+        then = dt.datetime.fromisoformat(str(created_at).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if then.tzinfo is None:
+        then = then.replace(tzinfo=dt.timezone.utc)
+    now = now or dt.datetime.now(dt.timezone.utc)
+    return now - then >= dt.timedelta(days=config.PHYSIQUE_COMPARE_MIN_DAYS)
+
+
 async def assess(user_id: int, pose: str, raw: bytes, mime: str) -> dict[str, Any]:
     """Фото → сохранённая оценка. Квоту и HARD-стоп проверяет вызывающий
     (`ai_limits.check` до брони); здесь — вызов, запись, списание."""
     previous = await db.last_physique_check(user_id, pose)
+    # Сравнивать есть с чем, только если прошло время: оценка той же позы
+    # минуты назад (переснял, проверял) — не «прошлый раз», и тренер иначе
+    # писал «с прошлого раза без изменений» после первой же засылки
+    # (владелец). Видимые перемены — дело недель.
+    if previous is not None and not _old_enough(previous["created_at"]):
+        previous = None
     try:
         data = normalize(await _model_verdict(user_id, raw, mime, pose, previous), has_previous=previous is not None)
     except PhysiqueUnfit as exc:

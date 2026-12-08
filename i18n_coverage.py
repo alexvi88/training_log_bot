@@ -206,6 +206,7 @@ LOCALIZED: list[str] = [
     "exercise_duplicates.py",
     "api_v1_identify.py",
     "future_you.py",
+    "future_history.py",
     "api_v1_future.py",
     "future_heroes.py",
     "future_cache.py",

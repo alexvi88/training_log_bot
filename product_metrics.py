@@ -205,7 +205,7 @@ CLIENT_EVENTS: dict[str, frozenset[str]] = {
     "identify_open": frozenset({"source"}),
     "identify_result": frozenset({"result"}),
     "identify_add": frozenset({"result"}),
-    # «Ты через 2 года» (iOS FutureYouView, «Инструменты»): открыл анкету и
+    # «Ты через год» (iOS FutureYouView, «Инструменты»): открыл анкету и
     # поделился кадром (months 0|6|12|24). Генерацию сервер пишет сам —
     # future_generated / future_failed (future_you.py).
     "future_open": frozenset(),
