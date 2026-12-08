@@ -1,0 +1,110 @@
+{
+  "blank_ru": {"lang": "ru", "gender": null, "unit": "kg"},
+  "blank_en": {"lang": "en", "gender": null, "unit": "kg"},
+  "blank_tr": {"lang": "tr", "gender": null, "unit": "kg"},
+  "blank_es": {"lang": "es", "gender": null, "unit": "kg"},
+  "blank_pt": {"lang": "pt", "gender": null, "unit": "kg"},
+  "blank_fr": {"lang": "fr", "gender": null, "unit": "kg"},
+
+  "woman_beginner_ru": {"lang": "ru", "gender": "female", "unit": "kg",
+    "bodyweight": [{"days_ago": 3, "kg": 62}]},
+
+  "intermediate_ru": {
+    "lang": "ru", "gender": "male", "unit": "kg",
+    "profile": {"goal": "сила", "experience": "2 года в зале", "equipment": ["зал со штангой и стойкой"]},
+    "bodyweight": [{"days_ago": 84, "kg": 84.0}, {"days_ago": 42, "kg": 85.2}, {"days_ago": 4, "kg": 86.0}],
+    "history": [{
+      "weeks": 12, "weekdays": [0, 2, 4], "end_days_ago": 2,
+      "rotation": [
+        [{"name": "Присед со штангой", "start": 110, "end": 130, "sets": 3, "reps": 5},
+         {"name": "Жим штанги лёжа", "start": 85, "end": 100, "sets": 3, "reps": 5},
+         {"name": "Тяга штанги в наклоне", "start": 70, "end": 80, "sets": 3, "reps": 8}],
+        [{"name": "Становая тяга", "start": 140, "end": 160, "sets": 2, "reps": 5},
+         {"name": "Жим штанги стоя", "start": 50, "end": 57.5, "sets": 3, "reps": 5},
+         {"name": "Подтягивания", "sets": 3, "reps_start": 8, "reps_end": 11}]
+      ]
+    }]
+  },
+
+  "plateau_ru": {
+    "lang": "ru", "gender": "male", "unit": "kg",
+    "profile": {"goal": "сила", "experience": "3 года"},
+    "history": [
+      {"weeks": 10, "weekdays": [0, 3], "end_days_ago": 60,
+       "rotation": [[{"name": "Жим штанги лёжа", "start": 85, "end": 100, "sets": 3, "reps": 5},
+                     {"name": "Присед со штангой", "start": 110, "end": 125, "sets": 3, "reps": 5}]]},
+      {"weeks": 8, "weekdays": [0, 3], "end_days_ago": 1,
+       "rotation": [[{"name": "Жим штанги лёжа", "start": 100, "end": 100, "sets": 3, "reps": 5},
+                     {"name": "Присед со штангой", "start": 125, "end": 135, "sets": 3, "reps": 5}]]}
+    ]
+  },
+
+  "profile_full_ru": {
+    "lang": "ru", "gender": "male", "unit": "kg",
+    "profile": {"goal": "набрать массу", "experience": "3 года в зале", "equipment": ["зал с полным набором"],
+                "limitations": "нет", "days_per_week": 4},
+    "history": [{
+      "weeks": 6, "weekdays": [0, 1, 3, 4], "end_days_ago": 1,
+      "rotation": [
+        [{"name": "Жим штанги лёжа", "start": 90, "end": 95, "sets": 4, "reps": 8},
+         {"name": "Тяга верхнего блока", "start": 70, "end": 75, "sets": 4, "reps": 10}],
+        [{"name": "Присед со штангой", "start": 110, "end": 120, "sets": 4, "reps": 8},
+         {"name": "Румынская тяга", "start": 100, "end": 110, "sets": 3, "reps": 10}]
+      ]
+    }]
+  },
+
+  "age30_ru": {
+    "lang": "ru", "gender": "male", "unit": "kg",
+    "profile": {"goal": "похудеть и подтянуться", "experience": "30"},
+    "workouts": [{"days_ago": 5, "exercises": [{"name": "Жим гантелей лёжа", "sets": [[20, 10], [20, 10]]}]}]
+  },
+
+  "imported_en": {
+    "lang": "en", "gender": "male", "unit": "kg",
+    "imported": {"source": "hevy", "history": [{
+      "weeks": 24, "weekdays": [1, 4], "end_days_ago": 20,
+      "rotation": [[{"name": "Жим штанги лёжа", "start": 70, "end": 82.5, "sets": 3, "reps": 6},
+                    {"name": "Присед со штангой", "start": 90, "end": 110, "sets": 3, "reps": 6},
+                    {"name": "Тяга верхнего блока", "start": 55, "end": 65, "sets": 3, "reps": 10}]]
+    }]},
+    "workouts": [{"days_ago": 2, "exercises": [
+      {"name": "Жим штанги лёжа", "sets": [[85, 5], [85, 5], [85, 4]]},
+      {"name": "Присед со штангой", "sets": [[112.5, 5], [112.5, 5]]}]}]
+  },
+
+  "cut_100kg_ru": {
+    "lang": "ru", "gender": "male", "unit": "kg",
+    "profile": {"goal": "сушка, похудеть до 88", "experience": "1 год"},
+    "bodyweight": [{"days_ago": 28, "kg": 101.8}, {"days_ago": 14, "kg": 100.9}, {"days_ago": 1, "kg": 100.0}],
+    "workouts": [{"days_ago": 2, "exercises": [{"name": "Жим штанги лёжа", "sets": [[80, 8], [80, 8]]}]}]
+  },
+
+  "active_workout_ru": {
+    "lang": "ru", "gender": "male", "unit": "kg",
+    "workouts": [{"days_ago": 3, "exercises": [{"name": "Присед со штангой", "sets": [[100, 5], [100, 5]]}]}],
+    "active_workout": {"started_minutes_ago": 30, "exercises": [
+      {"name": "Жим штанги лёжа", "sets": [[80, 8], [80, 8], [80, 7]]},
+      {"name": "Тяга верхнего блока", "sets": [[60, 10]]}]}
+  },
+
+  "program_saved_ru": {
+    "lang": "ru", "gender": "male", "unit": "kg",
+    "profile": {"goal": "общая форма", "experience": "полгода"},
+    "programs": [{"name": "Фулбади 3 дня", "description": "Три тренировки на всё тело",
+      "days": [
+        {"name": "День A", "exercises": [{"name": "Присед со штангой", "target": "3×5"}, {"name": "Жим штанги лёжа", "target": "3×5"}, {"name": "Тяга штанги в наклоне", "target": "3×8"}]},
+        {"name": "День B", "exercises": [{"name": "Становая тяга", "target": "1×5"}, {"name": "Жим штанги стоя", "target": "3×5"}, {"name": "Подтягивания", "target": "3×6–10"}]}
+      ]}],
+    "workouts": [{"days_ago": 2, "exercises": [{"name": "Присед со штангой", "sets": [[80, 5], [80, 5], [80, 5]]},
+                                               {"name": "Жим штанги лёжа", "sets": [[60, 5], [60, 5], [60, 5]]}]}]
+  },
+
+  "lb_en": {
+    "lang": "en", "gender": "female", "unit": "lb",
+    "profile": {"goal": "build glutes", "experience": "1 year"},
+    "history": [{"weeks": 8, "weekdays": [1, 4], "end_days_ago": 3,
+      "rotation": [[{"name": "Хип-траст со штангой", "start": 135, "end": 185, "step": 5, "sets": 3, "reps": 10},
+                    {"name": "Румынская тяга", "start": 95, "end": 115, "step": 5, "sets": 3, "reps": 10}]]}]
+  }
+}

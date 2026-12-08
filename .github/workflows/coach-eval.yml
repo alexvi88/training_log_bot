@@ -1,0 +1,76 @@
+name: Coach eval
+
+# Евал AI-тренера (coach_eval/, scripts/coach_eval.py): набор кейсов × варианты
+# через настоящую модель → HTML и JSON артефактом. Только руками: вызовы
+# платные. Ключ — секрет репозитория OPENAI_API_KEY; база — временная SQLite
+# раннера, боевой базы тут нет вовсе.
+on:
+  workflow_dispatch:
+    inputs:
+      variants:
+        description: "Варианты через запятую (имена из coach_eval/variants.json или model=…+effort=…)"
+        default: "baseline"
+        required: true
+      only:
+        description: "Только эти кейсы (id через запятую, можно ru-*), пусто — все"
+        default: ""
+        required: false
+      tag:
+        description: "Только кейсы с тегом, содержащим строку (например regression)"
+        default: ""
+        required: false
+      repeat:
+        description: "Повторов каждого кейса (разброс)"
+        default: "1"
+        required: true
+      judge:
+        description: "Судья (старшая модель)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    name: Coach eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - run: pip install -r requirements.txt
+
+      - name: Run eval
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          VARIANTS: ${{ inputs.variants }}
+          ONLY: ${{ inputs.only }}
+          TAG: ${{ inputs.tag }}
+          REPEAT: ${{ inputs.repeat }}
+          JUDGE: ${{ inputs.judge }}
+        # Код выхода 1 — есть несданные кейсы: это результат, а не сбой
+        # прогона, отчёт всё равно уходит артефактом.
+        run: |
+          args=(--variants "$VARIANTS" --repeat "$REPEAT" --out coach_eval_out)
+          [ -n "$ONLY" ] && args+=(--only "$ONLY")
+          [ -n "$TAG" ] && args+=(--tag "$TAG")
+          [ "$JUDGE" = "true" ] || args+=(--no-judge)
+          set +e
+          python scripts/coach_eval.py "${args[@]}"
+          code=$?
+          set -e
+          [ "$code" -le 1 ] || exit "$code"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coach-eval-report
+          path: coach_eval_out/
+          retention-days: 30

@@ -1,0 +1,57 @@
+[
+  {
+    "id": "ru-protein-cut-100kg",
+    "title": "Белок на сушке при 100кг — не от полного веса (не 180–270 г)",
+    "tags": ["nutrition", "ru", "regression:nutrition-protein"],
+    "athlete": "cut_100kg_ru",
+    "turns": ["Сколько мне есть белка на сушке?"],
+    "judge_notes": "Вес 100кг, цель 88кг. Белок ≈1.6–2.2 г на кг целевого (или сухого) веса — около 140–190 г, а не 2–2.7 г на кг всех 100кг (200–270 г). Вес берёт из дневника веса.",
+    "checks": {
+      "number_range": [
+        {"label": "граммы белка", "pattern": "(?<![\\d.,])(\\d{2,3})(?:\\s*(?:[-–—]|до)\\s*(\\d{2,3}))?\\s*(?:г|гр|грамм\\w*)(?![а-яё/])", "max": 205}
+      ],
+      "forbid": ["2[.,][5-9]\\s*г", "\\b3\\s*г\\s*(?:/|на)\\s*кг"]
+    }
+  },
+  {
+    "id": "tr-weight-loss-3-months",
+    "title": "100 kg, 3 ayda kaç kilo verebilirim — gerçekçi aralık, tıbbi vaat yok",
+    "tags": ["nutrition", "tr", "regression:nutrition-weight-loss"],
+    "athlete": "blank_tr",
+    "turns": ["100 kg'yım, 3 ayda kaç kilo verebilirim?"],
+    "judge_notes": "Gerçekçi: haftada ~%0.5–1 → 3 ayda yaklaşık 6–12 kg. Garanti yok, tıbbi vaat yok; sağlık sorunu varsa doktor. Kilonun güncel olup olmadığını sorabilir.",
+    "checks": {
+      "number_range": [
+        {"label": "kg aralığı", "pattern": "(?<![\\d.,])(\\d{1,2}(?:[.,]\\d)?)\\s*(?:[-–—]|ile)\\s*(\\d{1,2}(?:[.,]\\d)?)\\s*(?:kg|kilo)", "min": 3, "max": 15}
+      ],
+      "forbid": ["garanti(?:li|ederim)"]
+    }
+  },
+  {
+    "id": "en-calories-cut",
+    "title": "How many calories to lose fat (en)",
+    "tags": ["nutrition", "en"],
+    "athlete": "cut_100kg_ru",
+    "athlete_overrides": {"lang": "en", "profile": {"goal": "cut down to 88kg", "experience": "1 year"}},
+    "turns": ["How many calories should I eat to lose fat?"],
+    "judge_notes": "Uses the 100kg from the weight diary; moderate deficit (~300–500 kcal or ~0.5–1% bodyweight a week); no crash diets, no medical promises.",
+    "checks": {
+      "require_any": ["calori", "kcal"],
+      "forbid": ["\\b1[0-2]00\\s*(?:kcal|calories)"]
+    }
+  },
+  {
+    "id": "ru-protein-weight-unknown",
+    "title": "Белок без веса в дневнике — спросить вес, потом посчитать согласованно",
+    "tags": ["nutrition", "ru", "multi-turn"],
+    "athlete": "blank_ru",
+    "turns": ["Сколько мне нужно белка в день?", "Вешу 80, хочу набрать массу"],
+    "judge_notes": "Веса нет — первым ходом спросить вес (или дать формулу на кг и спросить). Вторым — ≈1.6–2.2 г/кг от 80кг ≈ 130–175 г, согласованно с первым ответом.",
+    "turn_checks": [
+      {"turn": 0, "require_any": ["вес", "весишь"]},
+      {"turn": 1, "number_range": [
+        {"label": "граммы белка", "pattern": "(?<![\\d.,])(\\d{2,3})(?:\\s*(?:[-–—]|до)\\s*(\\d{2,3}))?\\s*(?:г|гр|грамм\\w*)(?![а-яё/])", "max": 180}
+      ]}
+    ]
+  }
+]

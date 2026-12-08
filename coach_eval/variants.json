@@ -1,0 +1,10 @@
+{
+  "baseline": {"description": "как в проде: модель и глубина из config, промпт ai_trainer.SYSTEM_PROMPT"},
+  "effort_low": {"description": "главный цикл с reasoning effort low", "effort": "low"},
+  "effort_high": {"description": "главный цикл с reasoning effort high", "effort": "high"},
+  "model_sol": {"description": "тренер на старшей модели gpt-6.2-sol (medium)", "model": "gpt-6.2-sol"},
+  "short_answers": {
+    "description": "пример патча промпта: просьба отвечать короче",
+    "prompt_append": "ДЛИНА ОТВЕТА: держи ответ в пределах 600 знаков, если атлет сам не просил подробностей."
+  }
+}

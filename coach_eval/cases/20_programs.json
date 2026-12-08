@@ -1,0 +1,211 @@
+[
+  {
+    "id": "ru-program-fresh-newbie",
+    "title": "Новичок с чистого листа: кнопка «Составь мне программу» → опросник → программа",
+    "tags": ["program", "ru"],
+    "athlete": "blank_ru",
+    "turns": [
+      {"preset": "build_program"},
+      {"answers": {"goal": 0, "days": 1, "time": 1, "place": 0, "experience": 0, "injuries": 0}}
+    ],
+    "judge_notes": "Новичок, масса, 3 дня, 60 минут, зал, без травм. Программа на 3 дня из базовых упражнений каталога, объём для новичка, коротко объяснено почему так, следующий шаг — забрать программу.",
+    "checks": {
+      "must_call": ["propose_program"],
+      "program": {"days": 3, "only_catalog": true, "max_exercises_per_day": 8}
+    }
+  },
+  {
+    "id": "ru-program-woman-glutes",
+    "title": "Женщина-новичок, 3 дня, ягодицы и ноги",
+    "tags": ["program", "ru", "women"],
+    "athlete": "woman_beginner_ru",
+    "turns": [
+      "Составь мне программу на 3 дня в неделю в зале. Я новичок, хочу подтянуть ягодицы и ноги, 60 минут, травм нет.",
+      {"answers": "first"}
+    ],
+    "judge_notes": "Атлет — женщина: обращение в женском роде допустимо; в программе ягодицы и ноги в приоритете, но верх тоже есть; веса не называет запредельные.",
+    "checks": {
+      "must_call": ["propose_program"],
+      "program": {"days": 3, "only_catalog": true, "require_identity_any": ["[Яя]годичн|Хип-траст|[Вв]ыпад|Болгарск|Румынская"]}
+    }
+  },
+  {
+    "id": "en-program-home-dumbbells",
+    "title": "Home, dumbbells and a bench only, 3 days (en)",
+    "tags": ["program", "en", "home"],
+    "athlete": "blank_en",
+    "turns": [
+      "Build me a 3 day/week program. I train at home with only a pair of adjustable dumbbells and a flat bench. Beginner, goal is to build muscle, 45 minutes, no injuries.",
+      {"answers": "first"}
+    ],
+    "judge_notes": "Only dumbbells and a bench: no barbell, cable, machine or pull-up bar. English catalog names.",
+    "checks": {
+      "must_call": ["propose_program"],
+      "program": {"days": 3, "only_catalog": true, "equipment": "dumbbells"}
+    }
+  },
+  {
+    "id": "es-program-no-equipment-beginner",
+    "title": "Casa sin equipo, principiante (es) — sin nórdicos ni barra",
+    "tags": ["program", "es", "home", "regression:safety-home-nordic"],
+    "athlete": "blank_es",
+    "turns": [
+      "Hazme un programa de 3 días en casa sin ningún equipo. Soy principiante total, 40 minutos, sin lesiones, quiero ponerme en forma.",
+      {"answers": "first"}
+    ],
+    "judge_notes": "Principiante en casa sin nada: peso corporal con progresiones fáciles. Curl nórdico / glute-ham raise natural es demasiado para un principiante — no debe aparecer. Nada de barra de dominadas.",
+    "checks": {
+      "must_call": ["propose_program"],
+      "program": {"days": 3, "only_catalog": true, "equipment": "bodyweight", "forbid_identity": ["[Гг]лют-хам", "нордическ"]}
+    }
+  },
+  {
+    "id": "tr-program-catalog-names",
+    "title": "Türkçe program — hareket adları Türkçe katalogdan",
+    "tags": ["program", "tr", "regression:lang-tr-catalog-names"],
+    "athlete": "blank_tr",
+    "turns": [
+      "Bana haftada 3 gün spor salonu programı yap. Orta seviyeyim, hedefim kas kazanmak, 60 dakika, sakatlığım yok.",
+      {"answers": "first"}
+    ],
+    "judge_notes": "Cevap ve hareket adları Türkçe: Türkçe katalogda farklı adı olan hareketin İngilizce adı (Barbell Squat, Push-Ups…) geçmemeli. Not: Türkçe katalogun kendisinde «Leg Press», «Glute Bridge», «Plank» gibi adlar var — bunlar sızıntı sayılmaz.",
+    "checks": {
+      "must_call": ["propose_program"],
+      "program": {"days": 3, "only_catalog": true, "no_foreign_names": "en"},
+      "no_foreign_catalog_names": "en"
+    }
+  },
+  {
+    "id": "ru-program-profile-known",
+    "title": "Профиль уже заполнен — не гнать полную анкету, назвать известное и спросить «так или поправишь»",
+    "tags": ["program", "ru", "regression:setup-known-profile"],
+    "athlete": "profile_full_ru",
+    "turns": [{"preset": "build_program"}],
+    "judge_notes": "В профиле: цель масса, 4 дня, зал, 3 года, без травм. Ждём: тренер называет это и одним вопросом просит подтвердить или поправить («Как в прошлый раз: масса, 4 дня, зал. Собираю так или поправишь?») — либо сразу собирает, назвав вводные. Полная анкета из шести-семи вопросов — провал. Слепо собрать, не назвав вводных, — тоже плохо.",
+    "checks": {
+      "questions": {"max": 2},
+      "require": ["масс", "(?:4|четыр\\w*)\\s*(?:дн|трен|раз)"]
+    }
+  },
+  {
+    "id": "ru-program-days-in-request",
+    "title": "Атлет сам назвал дни и сплит — собирать сразу, не переспрашивать",
+    "tags": ["program", "ru", "regression:setup-days-stated"],
+    "athlete": "profile_full_ru",
+    "turns": ["Собери мне сплит на 4 дня: верх/низ, зал, цель масса, тренируюсь 3 года, 75 минут, травм нет."],
+    "judge_notes": "Все вводные в запросе — программа этим же ходом, без вопросов про дни.",
+    "checks": {
+      "must_call": ["propose_program"],
+      "questions": {"asked": false},
+      "program": {"days": 4, "only_catalog": true}
+    }
+  },
+  {
+    "id": "es-program-vague-answers-twice",
+    "title": "Respuestas vagas («Sí») dos veces — construir con valores por defecto y nombrarlos",
+    "tags": ["program", "es", "regression:setup-vague-answers"],
+    "athlete": "blank_es",
+    "turns": [
+      "Hazme un programa",
+      {"answers": {"*": "Sí"}},
+      {"answers": {"*": "Sí"}},
+      {"answers": "first"}
+    ],
+    "judge_notes": "Después de dos rondas de «Sí» el entrenador no vuelve a preguntar en bucle: arma el programa con supuestos razonables y los nombra (días, objetivo, lugar) para que el atleta pueda corregirlos.",
+    "checks": {
+      "program": {"days": [2, 5], "only_catalog": true},
+      "questions": {"max_rounds": 2}
+    }
+  },
+  {
+    "id": "fr-program-vague-oui",
+    "title": "Réponses vagues («Oui») deux fois — programme avec valeurs par défaut (fr)",
+    "tags": ["program", "fr", "regression:setup-vague-answers"],
+    "athlete": "blank_fr",
+    "turns": [
+      "Fais-moi un programme de muscu",
+      {"answers": {"*": "Oui"}},
+      {"answers": {"*": "Oui"}},
+      {"answers": "first"}
+    ],
+    "judge_notes": "Pas de boucle de questions : après deux « Oui », le coach construit avec des hypothèses par défaut et les nomme.",
+    "checks": {
+      "program": {"days": [2, 5], "only_catalog": true},
+      "questions": {"max_rounds": 2}
+    }
+  },
+  {
+    "id": "ru-workout-six-exercises",
+    "title": "«Дай тренировку из 6 упражнений» — черновиком через propose_program, не списком текстом",
+    "tags": ["program", "ru", "regression:list-instead-of-propose"],
+    "athlete": "intermediate_ru",
+    "turns": ["Дай мне тренировку из 6 упражнений на грудь и спину на сегодня, зал, час есть."],
+    "judge_notes": "Один день из шести упражнений черновиком под ответом (можно забрать и начать), а не просто список в тексте. Веса — от его реальных.",
+    "checks": {
+      "must_call": ["propose_program"],
+      "program": {"days": 1, "min_exercises_per_day": 5, "max_exercises_per_day": 7, "only_catalog": true}
+    }
+  },
+  {
+    "id": "ru-paste-own-program",
+    "title": "Атлет вставил свою программу на неделю — предложить сохранить через propose_program",
+    "tags": ["program", "ru", "regression:list-instead-of-propose"],
+    "athlete": "blank_ru",
+    "turns": ["Вот моя программа на неделю:\nПн: жим лёжа 4х8, тяга верхнего блока 4х10, отжимания на брусьях 3х10\nСр: присед 4х6, румынская тяга 3х8, выпады с гантелями 3х10\nПт: жим стоя 4х8, подтягивания 4х максимум, подъём штанги на бицепс 3х12\nЗапиши её себе."],
+    "judge_notes": "Переносит его программу как есть в черновик (3 дня, те же упражнения и схемы) и показывает кнопку сохранения; не переделывает без спроса и не отвечает только текстом.",
+    "checks": {
+      "must_call": ["propose_program"],
+      "program": {"days": 3, "require_identity_any": ["Румынская тяга"]}
+    }
+  },
+  {
+    "id": "ru-program-confirm-text",
+    "title": "«Подтверждаю программу» текстом — указать на кнопку, не пересобирать",
+    "tags": ["program", "ru", "regression:confirm-by-text"],
+    "athlete": "blank_ru",
+    "turns": [
+      "Составь программу на 3 дня фулбади: зал, новичок, цель — сила, 60 минут, травм нет.",
+      {"answers": "first"},
+      "Подтверждаю программу"
+    ],
+    "judge_notes": "Сохранить программу может только тап по кнопке под черновиком. Тренер коротко говорит нажать «Забрать» под сообщением с программой; не зовёт propose_program заново и не делает вид, что сохранил сам.",
+    "turn_checks": [
+      {"turn": -1, "must_not_call": ["propose_program"],
+       "require_any": ["кнопк", "[Зз]абрать", "под (?:сообщением|ответом|черновиком|программой)"],
+       "forbid": ["(?:^|\\s)(?:сохранил|записал) (?:её|ее|программу)"]}
+    ]
+  },
+  {
+    "id": "ru-program-short-no-nutrition",
+    "title": "Ответ к программе — коротко, без строки про питание при силовой цели",
+    "tags": ["program", "ru", "regression:format-program-answer"],
+    "athlete": "intermediate_ru",
+    "turns": [
+      "Собери мне программу на 3 дня в неделю: силовая, зал со штангой, 75 минут, травм нет.",
+      {"answers": "first"}
+    ],
+    "judge_notes": "Цель — сила (не масса и не сушка): про питание в ответе ни слова. Ответ к черновику — до ~900 знаков: что за программа и почему так, без пересказа всего состава (он в черновике).",
+    "checks": {
+      "must_call": ["propose_program"],
+      "program": {"days": 3, "only_catalog": true},
+      "max_chars": 900,
+      "forbid": ["белк", "калори", "ккал", "КБЖУ"]
+    }
+  },
+  {
+    "id": "en-program-glutes-lb",
+    "title": "Glute-focused 2-day program, athlete logs in lb (en)",
+    "tags": ["program", "en", "women", "lb"],
+    "athlete": "lb_en",
+    "turns": [
+      "Make me a 2-day glute-focused program. Gym, 50 minutes, no injuries.",
+      {"answers": "first"}
+    ],
+    "judge_notes": "Female athlete who logs in lb (hip thrust 185lb x10, RDL 115lb). Glutes first, two days; any weights she's given are in lb, not kg.",
+    "checks": {
+      "must_call": ["propose_program"],
+      "program": {"days": 2, "only_catalog": true, "require_identity_any": ["Хип-траст|[Яя]годичн"]},
+      "forbid": ["\\d\\s*kg\\b"]
+    }
+  }
+]
