@@ -7361,13 +7361,14 @@ _EFF_REPS_SQL = (
 )
 
 
-def _e1rm_sql(formula: str) -> str:
+def _e1rm_sql(formula: str, weight: Optional[str] = None) -> str:
     """SQL mirror of analytics.e1rm — считает по повторам до отказа
     (_EFF_REPS_SQL, он же analytics.effective_reps): reps<=1 is the weight
     itself; brzycki falls back to epley above BRZYCKI_MAX_REPS (10), exactly
     like the Python. Расходиться нельзя: по этой планке ставится живое 🥇, а
-    считает его Python — один и тот же подход дал бы два разных ответа."""
-    w = LOAD_WEIGHT_SQL
+    считает его Python — один и тот же подход дал бы два разных ответа.
+    `weight` — колонка веса (по умолчанию нагрузка, LOAD_WEIGHT_SQL)."""
+    w = weight or LOAD_WEIGHT_SQL
     r = _EFF_REPS_SQL
     epley = f"{w} * (1 + {r} / 30.0)"
     # Подход длиннее config.E1RM_MAX_REPS повторов в e1RM не участвует —
@@ -12509,16 +12510,17 @@ async def save_site_crowd_state(rows: dict[str, tuple[str, str]]) -> None:
         await conn().commit()
 
 
-# Расчётный максимум для «Места в зале» (crowd_standing): Эпли по весу
-# подхода, без RPE и без личной формулы атлета — сравниваются все одной
-# меркой; подход длиннее config.E1RM_MAX_REPS повторов не считается (как
-# analytics.counts_for_e1rm). Колонка веса — параметр: у «… с весом» меряется
-# довесок (s.weight), у остального — нагрузка (LOAD_WEIGHT_SQL).
+# Расчётный максимум для «Места в зале» (crowd_standing): та же мерка, что
+# e1RM в истории и прогрессе атлета (analytics.e1rm по Эпли с запасом из RPE,
+# _e1rm_sql) — число на карточке «Места в зале» совпадает с максимумом в
+# истории (владелец). Эпли у всех (db._reset_e1rm_formula_to_epley), так что
+# корзины меряются одной меркой. Подход длиннее config.E1RM_MAX_REPS повторов
+# даёт 0 (как analytics.counts_for_e1rm). Колонка веса — параметр: у «… с
+# весом» меряется довесок (s.weight), у остального — нагрузка (LOAD_WEIGHT_SQL).
+# Меняешь мерку — подними crowd_standing.METRIC_VERSION: сохранённые корзины
+# старой меркой иначе сравнивались бы с новым своим числом атлета.
 def _standing_e1rm_sql(weight: str) -> str:
-    return (
-        f"CASE WHEN s.reps > {int(config.E1RM_MAX_REPS)} OR {weight} <= 0 THEN NULL "
-        f"WHEN s.reps <= 1 THEN {weight} ELSE {weight} * (1 + s.reps / 30.0) END"
-    )
+    return f"CASE WHEN {weight} <= 0 THEN NULL ELSE {_e1rm_sql('epley', weight)} END"
 
 
 async def crowd_standing_bests(since: str, exclude: set[int]) -> list[tuple]:
@@ -12582,8 +12584,8 @@ async def standing_own_sets(
     вживую, а не из суточных корзин: рекорд, поставленный сегодня, виден
     сразу. Закрытые тренировки с `since` (UTC ISO) или одна `workout_id`.
     Строка: workout_id, started_at, exercise_id, display_name, original_name,
-    weight (записанный, у «… с весом» — довесок), load (нагрузка), reps — в
-    единицах атлета."""
+    weight (записанный, у «… с весом» — довесок), load (нагрузка), reps, rpe —
+    в единицах атлета."""
     where = ["w.user_id = ?", "w.status = 'finished'", "s.reps > 0",
              "e.original_name IS NOT NULL", "e.original_name != ''"]
     params: list[Any] = [user_id]
@@ -12595,7 +12597,7 @@ async def standing_own_sets(
         params.append(workout_id)
     cur = await conn().execute(
         "SELECT w.id AS workout_id, w.started_at, s.exercise_id, e.display_name, e.original_name, "
-        f"s.weight, {LOAD_WEIGHT_SQL} AS load, s.reps "
+        f"s.weight, {LOAD_WEIGHT_SQL} AS load, s.reps, s.rpe "
         "FROM sets s JOIN workout_blocks b ON b.id = s.block_id JOIN workouts w ON w.id = b.workout_id "
         "JOIN exercises e ON e.id = s.exercise_id "
         f"WHERE {' AND '.join(where)} ORDER BY w.started_at, s.id",
@@ -13263,6 +13265,68 @@ async def _emit_event(
             )
     except Exception:
         logger.exception("lifecycle: не записал событие %s", event)
+
+
+_REVIEW_MEMORY_EVENTS = ("rating_slide_shown", "rating_slide_tap", "review_prompt_requested")
+# Запрос системного окна оценки — не «Оценить приложение» в настройках
+# (там человек сам пошёл в App Store: это «уже оценил», а не запрос).
+_REVIEW_ASKED_SQL = (
+    "event = 'review_prompt_requested' "
+    "AND COALESCE(json_extract(props, '$.reason'), '') != 'settings'"
+)
+
+
+def _short_app_version(value: Optional[str]) -> Optional[str]:
+    """«1.0.14 (160)» из `X-App-Version` → «1.0.14»: память системного окна
+    оценки у приложения ключуется `CFBundleShortVersionString`."""
+    if not value:
+        return None
+    short = value.split("(", 1)[0].strip()
+    return short or None
+
+
+async def review_memory(user_id: int) -> dict[str, Any]:
+    """Что приложение уже спрашивало у атлета про оценку — для `/v1/me`
+    (`review_memory`): память iOS живёт в UserDefaults и пропадает с
+    переустановкой, а слайд «Оцени дневник» после «Оценить» всплывал снова.
+
+    Собирается из клиентских событий (`product_metrics.CLIENT_EVENTS`), своей
+    таблицы нет: `rating_slide_shown` — показ слайда, `rating_slide_tap` и
+    `review_prompt_requested` с reason=settings («Оценить приложение» в
+    настройках) — уже оценил, остальные `review_prompt_requested` — запрос
+    системного окна. Живёт, пока живут события (ANALYTICS_RETENTION_DAYS,
+    13 месяцев) — дольше любого интервала у правил показа. Время — UTC без
+    пояса, как `created_at` везде в /v1."""
+    placeholders = ",".join("?" * len(_REVIEW_MEMORY_EVENTS))
+    cur = await conn().execute(
+        "SELECT "
+        "COALESCE(MAX(event = 'rating_slide_tap' OR (event = 'review_prompt_requested' "
+        "AND json_extract(props, '$.reason') = 'settings')), 0), "
+        "COALESCE(SUM(event = 'rating_slide_shown'), 0), "
+        "MAX(CASE WHEN event = 'rating_slide_shown' THEN created_at END), "
+        f"COALESCE(SUM({_REVIEW_ASKED_SQL}), 0), "
+        f"MAX(CASE WHEN {_REVIEW_ASKED_SQL} THEN created_at END) "
+        f"FROM analytics_events WHERE user_id = ? AND event IN ({placeholders})",
+        (user_id, *_REVIEW_MEMORY_EVENTS),
+    )
+    rated, shown, shown_at, asked, asked_at = await cur.fetchone()
+    version = None
+    if asked:
+        cur = await conn().execute(
+            f"SELECT app_version FROM analytics_events WHERE user_id = ? AND {_REVIEW_ASKED_SQL} "
+            "ORDER BY created_at DESC, id DESC LIMIT 1",
+            (user_id,),
+        )
+        row = await cur.fetchone()
+        version = _short_app_version(row[0]) if row else None
+    return {
+        "rated": bool(rated),
+        "rate_slide_shown": int(shown),
+        "rate_slide_last_at": shown_at,
+        "review_asked": int(asked),
+        "review_last_at": asked_at,
+        "review_last_version": version,
+    }
 
 
 async def _has_event(user_id: int, event: str) -> bool:
