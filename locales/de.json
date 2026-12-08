@@ -6428,6 +6428,7 @@
   "future.note": "Das kannst du mit dem richtigen Training schaffen, kein Versprechen: Essen und Schlaf zählen genauso viel wie das Gym.",
   "future.error.form": "Das Formular hab ich nicht verstanden. Wähl Ziel, Erfahrung, Alter und Trainings pro Woche – dann tipp nochmal.",
   "future.error.minor": "Mit Foto zeichne ich erst ab 18. Wähl „Ohne Foto“ – dann zeichne ich dich.",
+  "future.error.minor_hero": "Fertige Helden gibt’s erst ab 18. Wähl „Ohne Foto — Zeichnung“, dann zeichne ich es so.",
   "future.error.minor_photo": "Auf dem Foto bin ich nicht sicher, dass du 18 bist. Wähl „Ohne Foto“ – dann zeichne ich dich.",
   "future.error.photo_required": "Häng ein Foto an – oder wähl „Ohne Foto“.",
   "future.error.unfit.no_person": "Ich sehe keine Person auf dem Foto. Mach eins von dir, ganzer Körper oder ab der Taille.",

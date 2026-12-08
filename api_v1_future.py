@@ -67,7 +67,7 @@ async def setup(request: Request) -> JSONResponse:
         # Готовые герои: пол — чтобы приложение показало своих, телосложение —
         # для подписи. Пусто, пока кадров нет: тогда рисунок по выбору.
         "heroes": [
-            {"id": h.id, "gender": h.gender, "build": h.build,
+            {"id": h.id, "gender": h.gender, "build": h.build, "muscle": h.muscle,
              "thumb": future_heroes.thumb_url(h.id), "image": future_heroes.image_url(h.id)}
             for h in future_heroes.heroes()
         ],
@@ -119,6 +119,9 @@ def parse(body: dict[str, Any]) -> future_you.Request:
         )
         req.image = (raw, "image/jpeg" if mime == "image/jpg" else mime)
     elif mode == future_you.MODE_HERO:
+        # Взрослый герой с прогнозом взрослого — не для подростка: ему рисунок.
+        if req.age == ff.AGE_UNDER_18:
+            raise ApiError(422, "future_minor", "hero mode is 18+", key="future.error.minor_hero")
         hero = future_heroes.hero(body.get("hero_id"))
         if hero is None:
             raise ApiError(400, "bad_request", "unknown hero_id", key="future.error.form")

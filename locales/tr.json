@@ -6428,6 +6428,7 @@
   "future.note": "Doğru antrenmanla ulaşabileceğin sonuç bu, söz değil: yemek ve uyku da salon kadar önemli.",
   "future.error.form": "Formu anlayamadım. Hedef, tecrübe, yaş ve haftalık antrenman sayısını seç, sonra tekrar dokun.",
   "future.error.minor": "Fotoğraftan sadece 18 yaş üstü için çiziyorum. “Fotoğrafsız”ı seç, sana bir çizim yapayım.",
+  "future.error.minor_hero": "Hazır kahramanlar sadece 18 yaş ve üstü için. «Fotoğrafsız — çizim» seç, öyle çizerim.",
   "future.error.minor_photo": "Fotoğrafa bakınca 18 yaşında olduğundan emin olamadım. “Fotoğrafsız”ı seç, sana bir çizim yapayım.",
   "future.error.photo_required": "Bir fotoğraf ekle ya da “Fotoğrafsız”ı seç.",
   "future.error.unfit.no_person": "Fotoğrafta kimseyi göremiyorum. Kendini boydan ya da belden yukarı çek.",

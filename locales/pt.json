@@ -6428,6 +6428,7 @@
   "future.note": "Isso é o que dá para conseguir treinando do jeito certo, não uma promessa: comida e sono contam tanto quanto a academia.",
   "future.error.form": "Não entendi o formulário. Escolha objetivo, experiência, idade e treinos por semana e toque de novo.",
   "future.error.minor": "Com foto só desenho pra maiores de 18. Escolha “Sem foto” que eu faço um desenho.",
+  "future.error.minor_hero": "Os heróis prontos são só para maiores de 18. Escolha “Sem foto — desenho” que eu desenho assim.",
   "future.error.minor_photo": "Pela foto não tenho certeza de que você tem 18. Escolha “Sem foto” que eu faço um desenho.",
   "future.error.photo_required": "Anexe uma foto ou escolha “Sem foto”.",
   "future.error.unfit.no_person": "Não vejo ninguém na foto. Tire uma de corpo inteiro ou da cintura pra cima.",

@@ -6428,6 +6428,7 @@
   "future.note": "Voilà ce que tu peux obtenir avec le bon entraînement, pas une promesse : la bouffe et le sommeil comptent autant que la salle.",
   "future.error.form": "Je n’ai pas compris le formulaire. Choisis objectif, expérience, âge et séances par semaine, puis appuie encore.",
   "future.error.minor": "Avec photo, je dessine seulement à partir de 18 ans. Choisis « Sans photo » et je fais un dessin.",
+  "future.error.minor_hero": "Les héros tout prêts, c’est à partir de 18 ans. Choisis « Sans photo — dessin » et je dessine comme ça.",
   "future.error.minor_photo": "Sur la photo, je ne suis pas sûr que tu aies 18 ans. Choisis « Sans photo » et je fais un dessin.",
   "future.error.photo_required": "Ajoute une photo, ou choisis « Sans photo ».",
   "future.error.unfit.no_person": "Je ne vois personne sur la photo. Prends-toi en pied ou à partir de la taille.",

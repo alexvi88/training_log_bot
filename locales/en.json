@@ -6428,6 +6428,7 @@
   "future.note": "This is what you can get with the right training, not a promise: food and sleep matter as much as the gym.",
   "future.error.form": "Couldn’t read the form. Pick a goal, training age, age and sessions a week — then tap again.",
   "future.error.minor": "I only draw from photos for 18+. Pick “No photo” — I’ll draw a picture instead.",
+  "future.error.minor_hero": "Ready-made heroes are 18+ only. Pick “No photo — drawing” and I’ll draw it that way.",
   "future.error.minor_photo": "From the photo I can’t be sure you’re 18+. Pick “No photo” — I’ll draw a picture instead.",
   "future.error.photo_required": "Attach a photo — or pick “No photo”.",
   "future.error.unfit.no_person": "I don’t see a person in the photo. Take one of yourself, full body or waist up.",

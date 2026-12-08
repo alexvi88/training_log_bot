@@ -33,6 +33,7 @@ logger = logging.getLogger(__name__)
 HEROES_DIR = Path(__file__).resolve().parent / "media" / "future" / "heroes"
 _ID = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 _AGES = set(ff.AGES)
+MUSCLES = ("low", "some", "trained")
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,8 @@ class Hero:
     build: str
     skin: Optional[str]
     age: str
+    # Мышцы фигуры (low|some|trained) — для сетки «жир × мышцы» в приложении.
+    muscle: Optional[str] = None
 
     @property
     def image_path(self) -> Path:
@@ -66,7 +69,8 @@ def _parse(items: object) -> tuple[Hero, ...]:
             continue
         age = item.get("age") if item.get("age") in _AGES else ff.AGES[0]
         skin = item.get("skin") if isinstance(item.get("skin"), str) else None
-        hero = Hero(id=hero_id, gender=gender, build=build, skin=skin, age=age)
+        muscle = item.get("muscle") if item.get("muscle") in MUSCLES else None
+        hero = Hero(id=hero_id, gender=gender, build=build, skin=skin, age=age, muscle=muscle)
         if not hero.image_path.is_file():
             logger.warning("future hero %s: no image, skipped", hero_id)
             continue
@@ -99,8 +103,8 @@ def image(hero_id: str) -> tuple[bytes, str]:
 
 
 def thumb_url(hero_id: str) -> str:
-    return f"/v1/media/future/heroes/thumbs/{hero_id}.jpg"
+    return f"/media/future/heroes/thumbs/{hero_id}.jpg"
 
 
 def image_url(hero_id: str) -> str:
-    return f"/v1/media/future/heroes/{hero_id}.jpg"
+    return f"/media/future/heroes/{hero_id}.jpg"

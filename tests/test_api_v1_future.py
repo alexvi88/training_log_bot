@@ -384,7 +384,7 @@ def heroes(tmp_path, monkeypatch):
         (folder / "thumbs" / f"{hero_id}.jpg").write_bytes(out.getvalue())
     (folder / "heroes.json").write_text(json.dumps([
         {"id": "m1", "gender": "male", "build": "soft", "skin": "light", "age": "30_39"},
-        {"id": "f1", "gender": "female", "build": "lean", "skin": "dark", "age": "18_29"},
+        {"id": "f1", "gender": "female", "build": "lean", "muscle": "trained", "age": "18_29"},
         {"id": "x9", "gender": "male", "build": "average"},  # без кадра — пропускается
     ]))
     monkeypatch.setattr(future_heroes, "HEROES_DIR", folder)
@@ -405,10 +405,11 @@ async def test_setup_lists_heroes_with_pictures(fresh_db, heroes):
     client = await _client(fresh_db)
     listed = (await client.get("/future/setup")).json()["heroes"]
     assert [h["id"] for h in listed] == ["m1", "f1"]
-    assert listed[0] == {"id": "m1", "gender": "male", "build": "soft",
-                         "thumb": "/v1/media/future/heroes/thumbs/m1.jpg",
-                         "image": "/v1/media/future/heroes/m1.jpg"}
-    picture = await client.get(listed[0]["thumb"].removeprefix("/v1"))
+    # Пути — без /v1, как у остальных медиа: приложение добавляет его само.
+    assert listed[0] == {"id": "m1", "gender": "male", "build": "soft", "muscle": None,
+                         "thumb": "/media/future/heroes/thumbs/m1.jpg",
+                         "image": "/media/future/heroes/m1.jpg"}
+    picture = await client.get(listed[0]["thumb"])
     assert picture.status_code == 200 and picture.headers["content-type"] == "image/jpeg"
     assert (await client.get("/media/future/heroes/../heroes.json")).status_code == 404
 
@@ -463,6 +464,17 @@ async def test_unknown_hero_is_a_form_error(fresh_db, heroes, monkeypatch):
     resp = await client.post("/future", json=_hero_body(hero_id="zz"))
     assert resp.status_code == 400
     assert resp.json()["message"].startswith("Couldn’t read the form")
+
+
+async def test_hero_is_not_for_minors(fresh_db, heroes, monkeypatch):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db)
+    resp = await client.post("/future", json=_hero_body(age="under_18"))
+    assert resp.status_code == 422 and resp.json()["error"] == "future_minor"
+    assert resp.json()["message"].startswith("Ready-made heroes are 18+")
+    fakes.edit.assert_not_awaited()
+    listed = (await client.get("/future/setup")).json()["heroes"]
+    assert listed[1]["muscle"] == "trained"
 
 
 async def test_athlete_photo_is_never_cached(fresh_db, monkeypatch, tmp_path):
