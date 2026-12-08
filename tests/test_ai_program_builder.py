@@ -1233,6 +1233,46 @@ async def test_never_trained_groups_are_not_passed_off_as_fully_rested(fresh_db,
     assert all(row["group"] != "Спина" for row in payload["groups"])
 
 
+async def test_recovery_without_history_is_not_zero_percent(fresh_db, user_id):
+    """Живой разбор: атлету без единой тренировки (была только пустая
+    открытая) тренер сказал «Peito… 0% de recuperação» — голый список
+    never_trained рядом с процентами модель прочла нулём."""
+    await fresh_db.set_user_lang(user_id, "pt")
+    await fresh_db.create_workout(user_id)  # открытая, без подходов
+
+    with i18n.use_lang("pt"):
+        payload = json.loads(await ai_trainer.execute_tool(user_id, "get_muscle_recovery", {}))
+
+    assert payload["no_history"] is True
+    assert payload["groups"] == []
+    assert "Peito" in payload["never_trained"]
+    assert "не называй" in payload["note"]
+
+
+async def test_never_trained_groups_are_named_as_untrained_not_zero(fresh_db, user_id):
+    """Есть история, но не по всем группам: про остальные заметка прямо
+    говорит, что процента у них нет."""
+    import datetime as dt
+
+    import timeutil
+
+    group_id = await fresh_db.create_muscle_group(user_id, "Ноги")
+    await fresh_db.create_muscle_group(user_id, "Спина")
+    ex_id = await fresh_db.create_exercise(user_id, "Присед", group_id)
+    day = timeutil.user_today(await fresh_db.get_user(user_id)) - dt.timedelta(days=2)
+    workout_id = await fresh_db.create_workout(user_id, started_at=f"{day.isoformat()}T10:00:00")
+    block_id = await fresh_db.create_block(workout_id, "single")
+    await fresh_db.add_block_exercise(block_id, ex_id, 0)
+    await fresh_db.append_set(block_id, ex_id, 0, 100, 5)
+    await fresh_db.finish_workout(workout_id, finished_at=f"{day.isoformat()}T11:00:00")
+
+    payload = json.loads(await ai_trainer.execute_tool(user_id, "get_muscle_recovery", {}))
+
+    assert "no_history" not in payload
+    assert "Спина" in payload["never_trained"]
+    assert "не пиши «0%»" in payload["note"]
+
+
 def test_single_day_draft_can_be_trained_without_saving():
     """Разовую тренировку не надо заводить программой: сессия попадёт в
     историю, а «🔁 Повторить тренировку» перезапустит любую прошлую."""
