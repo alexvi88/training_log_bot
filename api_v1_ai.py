@@ -811,10 +811,15 @@ async def _next_setup_step(
 async def _turn_response(
     user_id: int, turn: dict[str, Any], goal: str,
     subject: Optional[coach_program_ai.ClientChat] = None,
+    *, shown_goal: Optional[str] = None,
 ) -> dict[str, Any]:
     """Форма ответа /ai/ask и финала /ai/questions/answer: текст плюс всё, чем
     в боте под ним становится клавиатура. `goal` — исходная просьба
     пользователя (для опросника, см. ai_setup_flow.questions_with_core).
+    `shown_goal` — она же, как её видит человек (`shown_question` из /ai/ask):
+    в «Исходную задачу» опросника идёт она, а не служебный seed кнопки —
+    иначе атлет, попросивший «Составь мне программу», получал в ответах
+    модели чужой длинный текст-инструкцию, и не то, что просил.
     `subject` — программа атлету: опросник про атлета, без упоминаний (свои
     упражнения и программы тренера в ответе про атлета — не те ссылки)."""
     user = await db.get_user(user_id)
@@ -845,7 +850,7 @@ async def _turn_response(
         elif turn["questions"]:
             previous = await db.get_ai_setup_state(user_id) or {}
             kind, payload = await _next_setup_step(
-                user_id, turn["questions"], goal, previous, for_client=subject is not None,
+                user_id, turn["questions"], shown_goal or goal, previous, for_client=subject is not None,
             )
             if kind == "drop":
                 await db.clear_ai_setup_state(user_id)
@@ -972,7 +977,9 @@ async def _fresh_start_response(
         reply = ai_setup_flow.fresh_start_reply(for_client=for_client)
         state = {
             "questions": ai_setup_flow.fresh_start_questions(for_client=for_client), "answers": [], "idx": 0,
-            "goal_asked": True, "goal": seed, "rounds": 1,
+            # Исходная задача — как её видит человек, а не seed кнопки (см.
+            # _turn_response, shown_goal).
+            "goal_asked": True, "goal": shown_question or seed, "rounds": 1,
         }
         questions_json = _question_json(state)
     wire = [*history, {"role": "user", "content": seed}, {"role": "assistant", "content": reply}]
@@ -1252,7 +1259,9 @@ async def _ask_turn(
             image_data_url=_one_or_many(image_data_urls), saved_image_path=_one_or_many(saved_image_paths),
             shown_question=shown_question, on_chunk=on_chunk, on_status=on_status, subject=subject,
         )
-        return await _turn_response(user_id, turn, goal=question, subject=subject)
+        return await _turn_response(
+            user_id, turn, goal=question, subject=subject, shown_goal=shown_question,
+        )
     except BaseException:
         # Ход не состоялся (лимит, таймаут, сбой модели, обрыв стрима) — до
         # db.add_ai_conversation_turn дело не дошло, и файл на диске никто

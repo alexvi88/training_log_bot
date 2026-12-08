@@ -1064,6 +1064,46 @@ async def test_questions_answer_advances_and_then_finishes(fresh_db, client_fact
 
 
 @pytest.mark.asyncio
+async def test_setup_answers_carry_the_request_the_athlete_saw(fresh_db, client_factory, monkeypatch):
+    """Живой разбор: атлет попросил «Составь мне программу» (чип приложения:
+    модели уходит seed, в ленте — shown_question), а в ответах на опросник
+    «Исходной задачей» стояла длинная служебная инструкция seed."""
+    monkeypatch.setattr(ai_trainer, "is_configured", lambda: True)
+    monkeypatch.setattr(ai_trainer, "ask", _fake_ask_with_questions("Есть травмы?"))
+    client = await _linked_client(fresh_db, client_factory)
+    await fresh_db.update_user(111, goal="набор массы")  # не чистый лист — путь через модель
+    seed = i18n.t_in("ru", "ai.screen.build_program_seed")
+
+    resp = await client.post("/ai/ask", json={"question": seed, "shown_question": "Составь мне программу"})
+    assert resp.status_code == 200, resp.text
+    assert (await fresh_db.get_ai_setup_state(111))["goal"] == "Составь мне программу"
+
+    asked: list[str] = []
+
+    async def record(user_id, question, history, **kwargs):
+        asked.append(question)
+        return "Собрал."
+
+    monkeypatch.setattr(ai_trainer, "ask", record)
+    resp = await client.post("/ai/questions/answer", json={"question_index": 0, "answer": "нет"})
+    assert resp.status_code == 200, resp.text
+    assert "Исходная задача: Составь мне программу" in asked[0]
+    assert seed not in asked[0]
+
+
+@pytest.mark.asyncio
+async def test_fresh_start_setup_goal_is_the_shown_request(fresh_db, client_factory, monkeypatch):
+    monkeypatch.setattr(ai_trainer, "is_configured", lambda: True)
+    monkeypatch.setattr(ai_trainer, "ask", _forbidden_ask([]))
+    client = await _linked_client(fresh_db, client_factory)
+    seed = i18n.t_in("ru", "ai.screen.build_program_seed")
+
+    resp = await client.post("/ai/ask", json={"question": seed, "shown_question": "Составь мне программу"})
+    assert resp.status_code == 200, resp.text
+    assert (await fresh_db.get_ai_setup_state(111))["goal"] == "Составь мне программу"
+
+
+@pytest.mark.asyncio
 async def test_questions_answer_rejects_wrong_index(fresh_db, client_factory, monkeypatch):
     monkeypatch.setattr(ai_trainer, "is_configured", lambda: True)
     monkeypatch.setattr(ai_trainer, "ask", _fake_ask_with_questions("Сколько дней в неделю?"))

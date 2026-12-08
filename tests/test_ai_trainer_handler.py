@@ -1408,6 +1408,33 @@ async def test_ai_build_program_seeds_the_conversation_and_enters_chatting(
     assert callback.message.answer.await_args.kwargs["reply_markup"] is not None
 
 
+async def test_ai_build_program_setup_goal_is_the_button_not_the_seed(fresh_db, user_id, monkeypatch):
+    """«Исходной задачей» в ответах на опросник шёл служебный seed — длинная
+    инструкция модели, которую атлет не говорил. Теперь — подпись кнопки,
+    как и в приложении (shown_question)."""
+    import i18n
+    import ui
+
+    monkeypatch.setattr(ai_trainer.ai_trainer, "is_configured", lambda: True)
+    monkeypatch.setattr(ui.chat_bottom, "is_at_bottom", lambda *a, **k: False)
+
+    async def fake_ask(uid, question, history, on_questions=None, **kwargs):
+        await on_questions([{"question": "Есть травмы?", "choices": [], "slot": None}])
+        return "Уточню."
+
+    monkeypatch.setattr(ai_trainer.ai_trainer, "ask", fake_ask)
+    state = await _make_state(user_id)
+
+    await ai_trainer.ai_build_program(_make_buildprog_callback(user_id), state)
+
+    setup = (await state.get_data())["ai_setup"]
+    assert setup["goal"] == i18n.t("ai.screen.preset.build_program.label")
+    with i18n.use_lang("ru"):
+        text = ai_trainer._setup_answers_text({**setup, "answers": ["нет"]})
+    assert ai_trainer.BUILD_PROGRAM_SEED not in text
+    assert "Исходная задача: " + i18n.t("ai.screen.preset.build_program.label") in text
+
+
 async def test_ai_build_program_releases_busy_on_a_stale_callback(fresh_db, user_id, monkeypatch):
     """A5: callback.answer() used to sit outside the try/finally that releases
     `_busy` — a stale-button tap ("query is too old", a real TelegramBadRequest)
