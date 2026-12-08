@@ -304,6 +304,66 @@ async def test_no_string_names_the_bucket_size(fresh_db):
     assert "athletes" not in standing
 
 
+# ---------- мерка: e1RM как в истории (с RPE) ----------
+
+
+async def test_own_value_is_the_history_e1rm_with_rpe(fresh_db):
+    """Баг владельца: «№1 в дневнике e1RM ≈ 148кг» (Эпли 120×7 без RPE), а в
+    истории максимум 153 (127.5×3 @7). Число карточки — тот же e1RM, что в истории."""
+    import analytics
+
+    k = config.STANDING_MIN_ATHLETES
+    await crowd(fresh_db, BENCH, _spread(k))
+    client = await _me(fresh_db)
+    ex = await athlete(fresh_db, ME, BENCH, 127.5, 3, rpe=7, days_ago=6)
+    await athlete(fresh_db, ME, BENCH, 120, 7, days_ago=10, exercise_id=ex)
+    history_best = max(analytics.e1rm(127.5, 3, "epley", 7), analytics.e1rm(120, 7, "epley"))
+    assert history_best == pytest.approx(153.0)
+    # Та же планка, что у истории/рекордов в SQL (db._e1rm_sql).
+    assert await fresh_db.max_e1rm_before_workout(ME, ex, -1) == pytest.approx(history_best)
+    best = crowd_standing.own_bests(await fresh_db.standing_own_sets(ME, since=crowd_standing._since()))[BENCH]
+    assert best.value == pytest.approx(history_best) and (best.weight, best.reps, best.rpe) == (127.5, 3, 7)
+    assert crowd_standing.set_text(best, "kg") == "127.5кг × 3 @7"
+    body = (await client.get(f"/exercises/{ex}/standing")).json()
+    assert body["value_text"] == "e1RM ≈ 153кг"
+
+
+async def test_buckets_use_the_same_rpe_aware_metric(fresh_db):
+    k = config.STANDING_MIN_ATHLETES
+    # Вся корзина — 127.5×3 @7: e1RM 153 с RPE (без RPE было бы 140.25).
+    await crowd(fresh_db, BENCH, [127.5] * k, reps=3, rpe=7)
+    rows = await fresh_db.crowd_standing_bests("2000-01-01T00:00:00", set())
+    assert {round(r[2], 2) for r in rows} == {153.0}
+    await crowd_standing.refresh(force=True)
+    q = crowd_standing.cached()[BENCH]["cohorts"]["all"]["abs"]["q"]
+    assert q[0] == pytest.approx(153.0) and q[100] == pytest.approx(153.0)
+    # «… с весом»: довесок той же меркой; подход длиннее E1RM_MAX_REPS — не в счёт.
+    by_workout = await fresh_db.standing_bests_by_workout(50000)
+    assert by_workout[0]["load_e1rm"] == pytest.approx(153.0)
+    assert crowd_standing.epley(100, config.E1RM_MAX_REPS + 1) == 0.0
+    assert crowd_standing.epley(0, 5) == 0.0
+
+
+async def test_buckets_of_old_metric_are_recomputed_not_reused(fresh_db):
+    import json
+
+    k = config.STANDING_MIN_ATHLETES
+    await crowd(fresh_db, BENCH, [127.5] * k, reps=3, rpe=7)
+    # Сегодняшние корзины, сохранённые прежней меркой (без версии): 140.25.
+    stale = crowd_standing.aggregate([(i, BENCH, 140.25, None, 3, None, None) for i in range(k)])
+    await fresh_db.save_crowd_standing_state(
+        {identity: json.dumps(payload) for identity, payload in stale.items()}, crowd_standing._today())
+    crowd_standing.reset()
+    data = await crowd_standing.refresh()
+    assert data[BENCH]["cohorts"]["all"]["abs"]["q"][50] == pytest.approx(153.0)
+    saved = await fresh_db.crowd_standing_state()
+    assert json.loads(saved[BENCH][0])["v"] == crowd_standing.METRIC_VERSION
+    # Корзины текущей версии после рестарта читаются из базы, не пересчитываются.
+    crowd_standing.reset()
+    await crowd_standing._load_saved()
+    assert crowd_standing.cached()[BENCH]["cohorts"]["all"]["abs"]["q"][50] == pytest.approx(153.0)
+
+
 # ---------- итог тренировки ----------
 
 

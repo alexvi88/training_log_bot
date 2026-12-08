@@ -7339,13 +7339,14 @@ _EFF_REPS_SQL = (
 )
 
 
-def _e1rm_sql(formula: str) -> str:
+def _e1rm_sql(formula: str, weight: Optional[str] = None) -> str:
     """SQL mirror of analytics.e1rm — считает по повторам до отказа
     (_EFF_REPS_SQL, он же analytics.effective_reps): reps<=1 is the weight
     itself; brzycki falls back to epley above BRZYCKI_MAX_REPS (10), exactly
     like the Python. Расходиться нельзя: по этой планке ставится живое 🥇, а
-    считает его Python — один и тот же подход дал бы два разных ответа."""
-    w = LOAD_WEIGHT_SQL
+    считает его Python — один и тот же подход дал бы два разных ответа.
+    `weight` — колонка веса (по умолчанию нагрузка, LOAD_WEIGHT_SQL)."""
+    w = weight or LOAD_WEIGHT_SQL
     r = _EFF_REPS_SQL
     epley = f"{w} * (1 + {r} / 30.0)"
     # Подход длиннее config.E1RM_MAX_REPS повторов в e1RM не участвует —
@@ -12486,16 +12487,17 @@ async def save_site_crowd_state(rows: dict[str, tuple[str, str]]) -> None:
         await conn().commit()
 
 
-# Расчётный максимум для «Места в зале» (crowd_standing): Эпли по весу
-# подхода, без RPE и без личной формулы атлета — сравниваются все одной
-# меркой; подход длиннее config.E1RM_MAX_REPS повторов не считается (как
-# analytics.counts_for_e1rm). Колонка веса — параметр: у «… с весом» меряется
-# довесок (s.weight), у остального — нагрузка (LOAD_WEIGHT_SQL).
+# Расчётный максимум для «Места в зале» (crowd_standing): та же мерка, что
+# e1RM в истории и прогрессе атлета (analytics.e1rm по Эпли с запасом из RPE,
+# _e1rm_sql) — число на карточке «Места в зале» совпадает с максимумом в
+# истории (владелец). Эпли у всех (db._reset_e1rm_formula_to_epley), так что
+# корзины меряются одной меркой. Подход длиннее config.E1RM_MAX_REPS повторов
+# даёт 0 (как analytics.counts_for_e1rm). Колонка веса — параметр: у «… с
+# весом» меряется довесок (s.weight), у остального — нагрузка (LOAD_WEIGHT_SQL).
+# Меняешь мерку — подними crowd_standing.METRIC_VERSION: сохранённые корзины
+# старой меркой иначе сравнивались бы с новым своим числом атлета.
 def _standing_e1rm_sql(weight: str) -> str:
-    return (
-        f"CASE WHEN s.reps > {int(config.E1RM_MAX_REPS)} OR {weight} <= 0 THEN NULL "
-        f"WHEN s.reps <= 1 THEN {weight} ELSE {weight} * (1 + s.reps / 30.0) END"
-    )
+    return f"CASE WHEN {weight} <= 0 THEN NULL ELSE {_e1rm_sql('epley', weight)} END"
 
 
 async def crowd_standing_bests(since: str, exclude: set[int]) -> list[tuple]:
@@ -12559,8 +12561,8 @@ async def standing_own_sets(
     вживую, а не из суточных корзин: рекорд, поставленный сегодня, виден
     сразу. Закрытые тренировки с `since` (UTC ISO) или одна `workout_id`.
     Строка: workout_id, started_at, exercise_id, display_name, original_name,
-    weight (записанный, у «… с весом» — довесок), load (нагрузка), reps — в
-    единицах атлета."""
+    weight (записанный, у «… с весом» — довесок), load (нагрузка), reps, rpe —
+    в единицах атлета."""
     where = ["w.user_id = ?", "w.status = 'finished'", "s.reps > 0",
              "e.original_name IS NOT NULL", "e.original_name != ''"]
     params: list[Any] = [user_id]
@@ -12572,7 +12574,7 @@ async def standing_own_sets(
         params.append(workout_id)
     cur = await conn().execute(
         "SELECT w.id AS workout_id, w.started_at, s.exercise_id, e.display_name, e.original_name, "
-        f"s.weight, {LOAD_WEIGHT_SQL} AS load, s.reps "
+        f"s.weight, {LOAD_WEIGHT_SQL} AS load, s.reps, s.rpe "
         "FROM sets s JOIN workout_blocks b ON b.id = s.block_id JOIN workouts w ON w.id = b.workout_id "
         "JOIN exercises e ON e.id = s.exercise_id "
         f"WHERE {' AND '.join(where)} ORDER BY w.started_at, s.id",
