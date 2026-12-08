@@ -90,7 +90,6 @@ class Request:
     mode: str
     goal: str
     experience: str
-    sessions_per_week: int
     age: str
     gender: Optional[str]
     weight_kg: Optional[float]
@@ -159,7 +158,8 @@ async def diary(user_id: int) -> dict[str, Any]:
     return {
         "experience": experience_from_first(first),
         "diary_sessions_per_week": per_week,
-        "sessions_per_week": ff.sessions(round(per_week)) if per_week else None,
+        # Только для сборки 182 (там ещё есть ряд «раз в неделю»).
+        "sessions_per_week": max(1, min(7, round(per_week))) if per_week else None,
         "gender": gender,
         "weight_kg": round(float(latest["weight"]), 1) if latest is not None else None,
     }
@@ -396,19 +396,9 @@ def steps_json(result: ff.Plan, unit: str) -> list[dict[str, Any]]:
     return out
 
 
-def summary(result: ff.Plan, *, diary_per_week: Optional[float]) -> str:
-    """Текст тренера: на чём держится прогноз и, если дневник есть, — правда о
-    том, как атлет ходит сейчас."""
-    parts = [i18n.t(f"future.summary.{result.goal}")]
-    if diary_per_week:
-        shown = formatting.format_weight(diary_per_week)
-        if i18n.get_lang() != "en":
-            shown = shown.replace(".", ",")
-        if diary_per_week + 0.5 < result.sessions_per_week:
-            parts.append(i18n.t("future.summary.diary_below", have=shown, need=result.sessions_per_week))
-        else:
-            parts.append(i18n.t("future.summary.diary_ok", have=shown))
-    return " ".join(parts)
+def summary(result: ff.Plan) -> str:
+    """Текст тренера: на чём держится прогноз."""
+    return i18n.t(f"future.summary.{result.goal}")
 
 
 # ---------- всё вместе ----------
@@ -434,7 +424,7 @@ async def generate(user_id: int, req: Request) -> dict[str, Any]:
             assert req.image is not None
             build = await check_photo(user_id, *req.image)
         result = ff.plan(
-            goal=req.goal, experience=req.experience, sessions_per_week=req.sessions_per_week,
+            goal=req.goal, experience=req.experience,
             age=req.age if req.age in ff.AGES else ff.AGES[0], gender=req.gender, weight_kg=weight, build=build,
         )
         panels = split_grid(await _draw(user_id, req, result))
@@ -458,7 +448,7 @@ async def generate(user_id: int, req: Request) -> dict[str, Any]:
             for months, panel in zip(_PANEL_MONTHS, panels, strict=True)
         ],
         "steps": steps_json(result, unit),
-        "summary": summary(result, diary_per_week=known["diary_sessions_per_week"]),
-        "note": i18n.t("future.note", n=result.sessions_per_week),
+        "summary": summary(result),
+        "note": i18n.t("future.note"),
         "left_today": await left_today(user_id),
     }

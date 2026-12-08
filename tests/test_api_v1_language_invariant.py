@@ -838,7 +838,7 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("POST", "/exercises/identify/accept", json={"catalog_name": "?"}, expect=400)
     # «Ты через 2 года»: анкета, рисунок, фото, кривая форма и младше 18 с фото.
     await w.call("GET", "/future/setup", expect=200)
-    future_form = {"goal": "muscle", "experience": "new", "sessions_per_week": 3,
+    future_form = {"goal": "muscle", "experience": "new",
                    "age": "18_29", "gender": "male", "weight_kg": 80}
     await w.call("POST", "/future", json={**future_form, "mode": "avatar", "build": "average"}, expect=200)
     await w.call("POST", "/future", json={**future_form, "mode": "photo",

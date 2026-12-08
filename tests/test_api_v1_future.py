@@ -78,7 +78,7 @@ async def _client(fresh_db, lang="en", telegram_id=111):
 
 def _photo_body(**overrides):
     body = {
-        "mode": "photo", "goal": "recomp", "experience": "new", "sessions_per_week": 3,
+        "mode": "photo", "goal": "recomp", "experience": "new",
         "age": "30_39", "gender": "male", "image_data_url": PHOTO,
     }
     body.update(overrides)
@@ -87,7 +87,7 @@ def _photo_body(**overrides):
 
 def _avatar_body(**overrides):
     body = {
-        "mode": "avatar", "goal": "muscle", "experience": "lt1", "sessions_per_week": 4,
+        "mode": "avatar", "goal": "muscle", "experience": "lt1",
         "age": "18_29", "gender": "female", "build": "average", "skin": "medium", "hair": "long_dark",
     }
     body.update(overrides)
@@ -164,7 +164,7 @@ async def test_photo_mode_draws_four_panels_and_stores_nothing(fresh_db, monkeyp
     assert body["steps"][1]["muscle"].startswith("+") and body["steps"][1]["muscle"].endswith("kg muscle")
     # Телосложение из проверки фото («soft») даёт жир, который есть что сбрасывать.
     assert body["steps"][2]["fat"] and body["steps"][2]["fat"].startswith("−")
-    assert "3 sessions a week" in body["note"]
+    assert body["note"].startswith("This is what you can get with the right training")
     assert body["left_today"] == config.AI_FUTURE_DAILY_LIMIT - 1
     # Фото ушло модели как файл, а промпт — сеткой и без килограммов.
     kwargs = fakes.edit.await_args.kwargs
@@ -206,18 +206,15 @@ async def test_lb_athlete_sees_pounds(fresh_db, monkeypatch):
     assert body["steps"][3]["muscle"].endswith("lb muscle")
 
 
-async def test_summary_tells_the_truth_about_the_diary(fresh_db, monkeypatch):
+async def test_frequency_is_not_asked_and_old_builds_still_pass(fresh_db, monkeypatch):
+    # Прогноз — для правильных тренировок: частоты в нём нет. Сборка 182 ещё
+    # шлёт `sessions_per_week` — его молча пропускаем, ответ тот же.
     _install(monkeypatch)
     client = await _client(fresh_db)
-    for _ in range(8):  # одна тренировка в неделю за 8 недель
-        await fresh_db.conn().execute(
-            "INSERT INTO workouts (user_id, status, started_at, finished_at) "
-            "VALUES (111, 'finished', datetime('now', '-3 days'), datetime('now', '-3 days'))"
-        )
-    await fresh_db.conn().commit()
-    body = (await client.post("/future", json=_avatar_body(sessions_per_week=4))).json()
-    assert "Your diary average right now: 1 a week" in body["summary"]
-    assert "4 sessions a week" in body["summary"]
+    plain = (await client.post("/future", json=_avatar_body())).json()
+    old = (await client.post("/future", json=_avatar_body(sessions_per_week=1))).json()
+    assert plain["steps"] == old["steps"] and plain["summary"] == old["summary"]
+    assert "session" not in plain["summary"] and "session" not in plain["note"]
 
 
 @pytest.mark.parametrize(
@@ -320,8 +317,6 @@ async def test_form_validation_speaks_coach(fresh_db, monkeypatch):
     client = await _client(fresh_db)
     for bad in (
         _photo_body(goal="bulk"),
-        _photo_body(sessions_per_week=0),
-        _photo_body(sessions_per_week=True),
         _avatar_body(build=None),
         _avatar_body(skin="green"),
     ):

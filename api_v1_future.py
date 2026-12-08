@@ -3,7 +3,7 @@
 - `GET /future/setup` → `{ai_consent, left_today, daily_limit, horizons, unit,
   prefill, options}`: варианты анкеты с подписями на языке атлета и
   предзаполнение по дневнику (стаж, частота за 8 недель, пол, вес).
-- `POST /future` `{mode, goal, experience, sessions_per_week, age, gender,
+- `POST /future` `{mode, goal, experience, age, gender,
   weight_kg?, image_data_url? (photo) | build, skin, hair (avatar)}` →
   `{mode, panels: [{months, image}], steps: [{months, label, muscle, fat,
   line}], summary, note, left_today}`. Четыре кадра (0, 6, 12, 24 месяца) —
@@ -81,17 +81,13 @@ def _weight(value: Any) -> Optional[float]:
 def parse(body: dict[str, Any]) -> future_you.Request:
     """Тело `POST /future` → запрос ядра; негодное — 400 с текстом тренера."""
     mode = _choice(body, "mode", future_you.MODES)
-    sessions = body.get("sessions_per_week")
-    if isinstance(sessions, bool) or not isinstance(sessions, int) or not (
-        ff.MIN_SESSIONS <= sessions <= ff.MAX_SESSIONS
-    ):
-        raise ApiError(400, "bad_request", "sessions_per_week must be 1..7", key="future.error.form")
+    # `sessions_per_week` больше не спрашиваем: прогноз — для правильных
+    # тренировок. Сборка 182 его ещё шлёт — поле молча пропускается.
     gender = body.get("gender")
     req = future_you.Request(
         mode=mode,
         goal=_choice(body, "goal", ff.GOALS),
         experience=_choice(body, "experience", ff.EXPERIENCES),
-        sessions_per_week=sessions,
         age=_choice(body, "age", (*ff.AGES, ff.AGE_UNDER_18)),
         gender=gender if gender in ff.GENDERS else None,
         weight_kg=_weight(body.get("weight_kg")),
