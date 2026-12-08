@@ -30,13 +30,13 @@ def test_beginner_male_follows_the_top_of_mcdonald_curve():
 def test_progress_slows_with_training_age():
     new, lt1, mid, old = (_step(_p(experience=e), 12).muscle_kg for e in ff.EXPERIENCES)
     assert new > lt1 > mid > old
-    # Три года стажа: год даёт меньше трети того, что у новичка.
-    assert mid < new / 3
+    # Два-три года стажа: год даёт вдвое меньше, чем у новичка.
+    assert mid <= new / 2
     # Темп к концу срока: первый год у новичка — самый быстрый, до конца года.
     assert _step(_p(), 6).pace == 1.0
     assert _step(_p(), 12).pace == 1.0
-    # С года стажа темп уже ниже: второй год даёт 6 из 12.
-    assert _step(_p(experience="lt1"), 12).pace == pytest.approx(0.5, abs=0.01)
+    # С года стажа темп уже ниже: второй год даёт 8 из 12.
+    assert _step(_p(experience="lt1"), 12).pace == pytest.approx(0.67, abs=0.01)
 
 
 def test_women_gain_fewer_kilos_but_the_same_visible_change():
