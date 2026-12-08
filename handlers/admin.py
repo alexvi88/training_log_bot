@@ -1693,6 +1693,79 @@ async def cmd_events_csv(message: Message, state: FSMContext, command: CommandOb
             )
 
 
+# --- /aichats_csv: все ходы тренера одним файлом — для разбора качества ---------
+
+AICHATS_CSV_DEFAULT_DAYS = 30
+# Ход — пара текстов, в среднем пара килобайт: 20 тысяч — ~40 МБ, под потолок
+# документа Telegram (50 МБ). Больше — выгрузка обрезается, подпись это говорит.
+AICHATS_CSV_MAX_ROWS = 20_000
+AICHATS_CSV_COLUMNS = (
+    "ts", "user_id", "lang", "source", "model", "tools", "cost_usd", "own", "question", "answer",
+)
+
+
+def parse_aichats_csv_days(args: Optional[str]) -> Optional[int]:
+    """`/aichats_csv [дней]`: без числа — 30, не дольше срока хранения журнала.
+    None — не число."""
+    raw = (args or "").strip()
+    if not raw:
+        return AICHATS_CSV_DEFAULT_DAYS
+    if not raw.isdigit():
+        return None
+    return max(1, min(int(raw), config.AI_CONVERSATION_RETENTION_DAYS))
+
+
+async def write_aichats_csv(path: str, since: str, limit: int, own: set[int]) -> int:
+    """Ходы тренера (db.ai_turn_log) с `since` в CSV — построчно. Свои
+    аккаунты не выкидываются, а помечаются `own`. Вернёт число строк."""
+    import csv
+
+    count = 0
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh)
+        writer.writerow(AICHATS_CSV_COLUMNS)
+        async for created_at, user_id, lang, source, model, tools, cost, question, answer in (
+            db.iter_ai_turn_log(since, limit)
+        ):
+            writer.writerow([
+                created_at, user_id, lang or "", source, model or "", tools or "[]",
+                "" if cost is None else f"{cost:.5f}", 1 if user_id in own else 0,
+                question, answer,
+            ])
+            count += 1
+    return count
+
+
+@router.message(Command("aichats_csv"))
+async def cmd_aichats_csv(message: Message, state: FSMContext, command: CommandObject | None = None):
+    """Все ходы тренера за N дней одним CSV — вопрос, ответ, модель,
+    инструменты, цена, язык. Для разбора качества ответов целиком; /aichats —
+    тот же журнал глазами, по одному атлету."""
+    if not _is_admin(message.from_user.id):
+        return
+    days = parse_aichats_csv_days(command.args if command else None)
+    if days is None:
+        await message.answer("Дней — числом: /aichats_csv 30")
+        return
+    import os
+    import tempfile
+
+    since = (timeutil.utc_now() - dt.timedelta(days=days)).isoformat(timespec="seconds")
+    total = await db.count_ai_turn_log_since(since)
+    if not total:
+        await message.answer(f"За {days} дн. ходов тренера нет.")
+        return
+    own = await db.own_account_ids()
+    stamp = dt.date.today().isoformat()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, f"aichats_{days}d_{stamp}.csv")
+        written = await write_aichats_csv(path, since, AICHATS_CSV_MAX_ROWS, own)
+        caption = f"Ходы тренера за {days} дн.: {written}."
+        if written < total:
+            caption += f" Обрезано: всего {total}, выгружены первые {written} — возьми меньше дней."
+        await message.answer_document(FSInputFile(path), caption=caption)
+
+
 def _activity_pick_label(row) -> str:
     label = keyboards.admin_user_label(row["username"], row["email"], row["telegram_id"])
     if row["first_name"]:

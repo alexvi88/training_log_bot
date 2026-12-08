@@ -442,3 +442,47 @@ async def test_policy_describes_both_logs_with_one_retention():
     en = (_ROOT / "legal" / "privacy.en.html").read_text(encoding="utf-8")
     assert f"вместе с лентой переписки бота) — {days} дней" in ru
     assert f"including the bot’s chat transcript) — {days} days" in en
+
+
+async def test_aichats_csv_exports_every_turn_of_the_window(fresh_db, monkeypatch):
+    """/aichats_csv — весь журнал за окно одним CSV: вопрос и ответ целиком,
+    модель, инструменты, язык атлета, свои аккаунты помечены, старее окна нет."""
+    import csv
+
+    monkeypatch.setattr(config, "ADMIN_ID", ADMIN)
+    await db.get_or_create_user(ATHLETE, "athlete", "en")
+    await db.add_ai_turn_log(ATHLETE, "app", "how many sets?", "Three, 8 to 10 reps.",
+                             model="luna", tools=["get_history"], cost_usd=0.0021)
+    await db.add_ai_turn_log(ADMIN, "bot", "проверка", "Записал.", model="luna")
+    old = await db.add_ai_turn_log(ATHLETE, "bot", "старое", "старое", model="luna")
+    await db.conn().execute("UPDATE ai_turn_log SET created_at = '2020-01-01T00:00:00' WHERE id = ?", (old,))
+    await db.conn().commit()
+
+    sent = []
+
+    async def answer_document(document, caption=None, **_):
+        with open(document.path, encoding="utf-8") as fh:
+            sent.append((list(csv.reader(fh)), caption))
+
+    message = SimpleNamespace(from_user=SimpleNamespace(id=ADMIN), answer=AsyncMock(),
+                              answer_document=answer_document)
+    await admin.cmd_aichats_csv(message, None, SimpleNamespace(args="7"))
+
+    (rows, caption), = sent
+    assert rows[0] == list(admin.AICHATS_CSV_COLUMNS)
+    by_q = {r[8]: dict(zip(admin.AICHATS_CSV_COLUMNS, r, strict=True)) for r in rows[1:]}
+    assert set(by_q) == {"how many sets?", "проверка"}
+    turn = by_q["how many sets?"]
+    assert turn["answer"] == "Three, 8 to 10 reps." and turn["lang"] == "en"
+    assert json.loads(turn["tools"]) == ["get_history"] and turn["own"] == "0"
+    assert by_q["проверка"]["own"] == "1"
+    assert "2" in caption
+
+
+async def test_aichats_csv_is_admin_only(fresh_db, monkeypatch):
+    monkeypatch.setattr(config, "ADMIN_ID", ADMIN)
+    message = SimpleNamespace(from_user=SimpleNamespace(id=ATHLETE), answer=AsyncMock(),
+                              answer_document=AsyncMock())
+    await admin.cmd_aichats_csv(message, None, SimpleNamespace(args=""))
+    message.answer_document.assert_not_awaited()
+    message.answer.assert_not_awaited()

@@ -15107,6 +15107,31 @@ async def get_ai_turn_log(telegram_id: int, limit: int = 5, offset: int = 0) -> 
     return list(await cur.fetchall())
 
 
+async def iter_ai_turn_log(since: str, limit: int, chunk: int = 2000):
+    """Все ходы тренера с `since` по порядку — для выгрузки /aichats_csv
+    (разбор качества ответов целиком, а не по одному атлету). Кусками, а не
+    fetchall. Строки — (created_at, telegram_id, lang, source, model, tools,
+    cost_usd, question, answer)."""
+    cur = await conn().execute(
+        "SELECT l.created_at, l.telegram_id, u.lang, l.source, l.model, l.tools, "
+        "l.cost_usd, l.question, l.answer FROM ai_turn_log l "
+        "LEFT JOIN users u ON u.telegram_id = l.telegram_id "
+        "WHERE l.created_at >= ? ORDER BY l.id LIMIT ?",
+        (since, limit),
+    )
+    while True:
+        rows = await cur.fetchmany(chunk)
+        if not rows:
+            break
+        for row in rows:
+            yield tuple(row)
+
+
+async def count_ai_turn_log_since(since: str) -> int:
+    cur = await conn().execute("SELECT COUNT(*) FROM ai_turn_log WHERE created_at >= ?", (since,))
+    return (await cur.fetchone())[0]
+
+
 async def prune_old_ai_turn_log(retention_days: int) -> int:
     """Снести ходы журнала старше retention_days (config.AI_CONVERSATION_RETENTION_DAYS —
     тот же срок, что у архива разговоров приложения)."""
