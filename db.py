@@ -13242,6 +13242,68 @@ async def _emit_event(
         logger.exception("lifecycle: не записал событие %s", event)
 
 
+_REVIEW_MEMORY_EVENTS = ("rating_slide_shown", "rating_slide_tap", "review_prompt_requested")
+# Запрос системного окна оценки — не «Оценить приложение» в настройках
+# (там человек сам пошёл в App Store: это «уже оценил», а не запрос).
+_REVIEW_ASKED_SQL = (
+    "event = 'review_prompt_requested' "
+    "AND COALESCE(json_extract(props, '$.reason'), '') != 'settings'"
+)
+
+
+def _short_app_version(value: Optional[str]) -> Optional[str]:
+    """«1.0.14 (160)» из `X-App-Version` → «1.0.14»: память системного окна
+    оценки у приложения ключуется `CFBundleShortVersionString`."""
+    if not value:
+        return None
+    short = value.split("(", 1)[0].strip()
+    return short or None
+
+
+async def review_memory(user_id: int) -> dict[str, Any]:
+    """Что приложение уже спрашивало у атлета про оценку — для `/v1/me`
+    (`review_memory`): память iOS живёт в UserDefaults и пропадает с
+    переустановкой, а слайд «Оцени дневник» после «Оценить» всплывал снова.
+
+    Собирается из клиентских событий (`product_metrics.CLIENT_EVENTS`), своей
+    таблицы нет: `rating_slide_shown` — показ слайда, `rating_slide_tap` и
+    `review_prompt_requested` с reason=settings («Оценить приложение» в
+    настройках) — уже оценил, остальные `review_prompt_requested` — запрос
+    системного окна. Живёт, пока живут события (ANALYTICS_RETENTION_DAYS,
+    13 месяцев) — дольше любого интервала у правил показа. Время — UTC без
+    пояса, как `created_at` везде в /v1."""
+    placeholders = ",".join("?" * len(_REVIEW_MEMORY_EVENTS))
+    cur = await conn().execute(
+        "SELECT "
+        "COALESCE(MAX(event = 'rating_slide_tap' OR (event = 'review_prompt_requested' "
+        "AND json_extract(props, '$.reason') = 'settings')), 0), "
+        "COALESCE(SUM(event = 'rating_slide_shown'), 0), "
+        "MAX(CASE WHEN event = 'rating_slide_shown' THEN created_at END), "
+        f"COALESCE(SUM({_REVIEW_ASKED_SQL}), 0), "
+        f"MAX(CASE WHEN {_REVIEW_ASKED_SQL} THEN created_at END) "
+        f"FROM analytics_events WHERE user_id = ? AND event IN ({placeholders})",
+        (user_id, *_REVIEW_MEMORY_EVENTS),
+    )
+    rated, shown, shown_at, asked, asked_at = await cur.fetchone()
+    version = None
+    if asked:
+        cur = await conn().execute(
+            f"SELECT app_version FROM analytics_events WHERE user_id = ? AND {_REVIEW_ASKED_SQL} "
+            "ORDER BY created_at DESC, id DESC LIMIT 1",
+            (user_id,),
+        )
+        row = await cur.fetchone()
+        version = _short_app_version(row[0]) if row else None
+    return {
+        "rated": bool(rated),
+        "rate_slide_shown": int(shown),
+        "rate_slide_last_at": shown_at,
+        "review_asked": int(asked),
+        "review_last_at": asked_at,
+        "review_last_version": version,
+    }
+
+
 async def _has_event(user_id: int, event: str) -> bool:
     cur = await conn().execute(
         "SELECT 1 FROM analytics_events WHERE user_id = ? AND event = ? LIMIT 1", (user_id, event)
