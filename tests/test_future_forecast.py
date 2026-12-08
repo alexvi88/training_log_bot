@@ -21,10 +21,10 @@ def _step(result, months):
 def test_beginner_male_follows_the_top_of_mcdonald_curve():
     result = _p()
     # Верх вилки Макдональда — 12 кг за первый год, поровну по месяцам
-    # (высокий перцентиль, решение владельца).
-    assert _step(result, 3).muscle_kg == 3.0
+    # (высокий перцентиль, решение владельца), второй год — 8.
     assert _step(result, 6).muscle_kg == 6.0
     assert _step(result, 12).muscle_kg == 12.0
+    assert _step(result, 24).muscle_kg == 20.0
 
 
 def test_progress_slows_with_training_age():
@@ -65,18 +65,18 @@ def test_no_promise_beyond_the_ceiling():
     best = _p()
     # Потолок — верх кривой Макдональда: больше 12 кг за год не обещаем.
     assert _step(best, 12).muscle_kg <= 12
-    assert _step(best, 3).muscle_kg <= 3
-    # Опытному за три месяца мышцы на картинке не меняются.
-    assert _step(_p(experience="3plus"), 3).muscle_tier == 0
+    assert _step(best, 24).muscle_kg <= 20
+    # Опытному за полгода мышцы на картинке меняются на одну ступень, не больше.
+    assert _step(_p(experience="3plus"), 6).muscle_tier == 1
 
 
 def test_fat_is_capped_by_what_the_body_has():
     lean = _p(goal=ff.GOAL_FAT_LOSS, build="lean", weight_kg=70)
     assert all(s.fat_kg == 0 and s.fat_tier == 0 for s in lean.steps)
     average = _p(goal=ff.GOAL_FAT_LOSS, build="average", weight_kg=80)
-    # Запас — 80 × (18% − 12%) = 4,8 кг; к полугоду упирается в него.
-    assert _step(average, 3).fat_kg < 4.8
-    assert all(s.fat_kg == 4.8 and s.fat_capped for s in average.steps if s.months >= 6)
+    # Запас — 80 × (18% − 12%) = 4,8 кг; к полугоду упирается в него, и
+    # живот на картинке плоский (ступень 3), хоть это и «всего» 4,8 кг.
+    assert all(s.fat_kg == 4.8 and s.fat_capped and s.fat_tier == 3 for s in average.steps)
     soft = _p(goal=ff.GOAL_FAT_LOSS, build="soft", weight_kg=80)
     # Запас — 80 × (25% − 12%) = 10,4 кг; полгода до него не дотягивают.
     assert _step(soft, 6).fat_kg < 10.4 and not _step(soft, 6).fat_capped
@@ -125,3 +125,38 @@ def test_prompts_pin_the_grid_and_carry_no_kilos():
     assert "well-planned strength training" in ff.photo_prompt(_p())
     assert "session" not in ff.photo_prompt(_p())
     assert "bold black outline" in ff.avatar_prompt(_p(), age="18_29", skin="dark", hair="bald")
+
+
+def test_fat_loss_draws_fat_not_muscle():
+    # Владелец: на «сбросить жир» картинка добавляла мышц, а живот оставляла.
+    for build in ("average", "soft", "heavy"):
+        result = _p(goal=ff.GOAL_FAT_LOSS, build=build, weight_kg=85)
+        assert all(s.muscle_tier <= 1 for s in result.steps)
+        assert _step(result, 12).fat_tier > _step(result, 12).muscle_tier
+    # На наборе мышцы растут по полной.
+    assert _step(_p(), 12).muscle_tier == 3
+
+
+def test_fat_percent_before_and_after():
+    soft = _p(goal=ff.GOAL_FAT_LOSS, build="soft", weight_kg=80)
+    before, after = ff.fat_percent(soft, _step(soft, 12))
+    assert before == 25 and 12 <= after < before
+    # Дальше — не выше: жир только уходит.
+    assert ff.fat_percent(soft, _step(soft, 24))[1] <= after
+    # На наборе жир не уходит — процента нет.
+    assert ff.fat_percent(_p(), _step(_p(), 12)) is None
+    # Худому сбрасывать нечего.
+    lean = _p(goal=ff.GOAL_FAT_LOSS, build="lean")
+    assert all(ff.fat_percent(lean, s) is None for s in lean.steps)
+
+
+def test_low_body_fat_draws_real_abs():
+    # Владелец: «если прям низкий процент — прессы, сечки, как у людей ирл».
+    average = _p(goal=ff.GOAL_FAT_LOSS, build="average", weight_kg=85)  # 18% → 12%
+    assert "six-pack" in ff.photo_prompt(average)
+    soft = _p(goal=ff.GOAL_FAT_LOSS, build="soft", weight_kg=85)  # 25% → 18 / 15 / 12%
+    prompt = ff.photo_prompt(soft)
+    assert prompt.count("six-pack") == 1 and "upper abs clearly outlined" in prompt
+    # Полному за полгода и на наборе — без пресса.
+    assert "six-pack" not in ff.photo_prompt(_p(goal=ff.GOAL_FAT_LOSS, build="heavy", weight_kg=85))
+    assert "six-pack" not in ff.photo_prompt(_p())

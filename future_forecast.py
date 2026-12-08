@@ -1,4 +1,4 @@
-"""Прогноз «ты через 3, 6 и 12 месяцев» и задание картиночной модели.
+"""Прогноз «ты через 6, 12 и 24 месяца» и задание картиночной модели.
 
 Умная часть фичи — здесь, а не в картинке: сколько мышц придёт и жира уйдёт,
 считает модель ниже, а картиночная модель только рисует итог. Модуль чистый:
@@ -62,7 +62,7 @@ Nuckols и др. (PeerJ, 2025; 29 исследований, 18–45 лет) — 
 считает и рисует пресс человеку с животом, а словесное описание того, что
 ОСТАНЕТСЯ, слушает. Поэтому прогноз сворачивается в ступень 0…3 по мышцам и
 по жиру, а в модель уходит текст ступени. Все сроки рисуются одной
-генерацией сеткой 2×2 (сейчас, 3, 6, 12): так дешевле и тон кожи у кадров
+генерацией сеткой 2×2 (сейчас, 6, 12, 24): так дешевле и тон кожи у кадров
 общий (сравнение двух половин в одной картинке проверено руками, сетка 2×2 —
 ещё нет).
 """
@@ -89,9 +89,9 @@ GENDERS = ("male", "female")
 BUILDS = ("lean", "average", "soft", "heavy")
 DEFAULT_BUILD = "average"
 
-# Год, а не два (владелец: «через 2 года» звучит далеко и страшно); первый
-# год новичку и так даёт больше всего.
-HORIZONS = (3, 6, 12)
+# Полгода, год и два (владелец: «не надо было дропать 2 года и добавлять
+# 3 мес»); экран открыт на годе.
+HORIZONS = (6, 12, 24)
 
 # Мужчина, верх вилок (Макдональд — первый год, Арагон — дальше), кг мышц
 # за год стажа: 1-й, 2-й, 3-й, дальше.
@@ -104,6 +104,10 @@ _AGE_FACTOR = {"18_29": 1.0, "30_39": 0.95, "40_49": 0.9, "50_plus": 0.8}
 
 
 _GOAL_MUSCLE_FACTOR = {GOAL_MUSCLE: 1.0, GOAL_RECOMP: 0.8, GOAL_FAT_LOSS: 0.5}
+# Выше какой ступени мышцы на картинке не растут. На сушке главное — жир:
+# с полной ступенью мышц модель рисовала атлета крупнее, а живот почти тем же
+# (владелец: «мышц добавил, а не убрал жир»).
+_GOAL_MUSCLE_TIER_MAX = {GOAL_MUSCLE: 3, GOAL_RECOMP: 3, GOAL_FAT_LOSS: 1}
 
 # % веса тела в неделю: месяцы 1–6, 7–12, 13–24.
 _FAT_RATE_PCT_WEEK = {
@@ -198,9 +202,7 @@ def plan(
         * _AGE_FACTOR[age]
         * _GOAL_MUSCLE_FACTOR[goal]
     )
-    fat_pct = _BUILD_FAT_PCT[sex or "male"][body] if sex else (
-        (_BUILD_FAT_PCT["male"][body] + _BUILD_FAT_PCT["female"][body]) / 2
-    )
+    fat_pct = _start_fat_pct(sex, body)
     floor_pct = _FAT_FLOOR_PCT[sex] if sex else (_FAT_FLOOR_PCT["male"] + _FAT_FLOOR_PCT["female"]) / 2
     fat_available = max(0.0, weight * (fat_pct - floor_pct) / 100)
 
@@ -220,13 +222,41 @@ def plan(
                 months=months,
                 muscle_kg=muscle,
                 fat_kg=fat,
-                muscle_tier=_tier(muscle / gender_factor, _MUSCLE_TIER_FROM),
-                fat_tier=_tier(fat / weight * 100, _FAT_TIER_FROM),
+                muscle_tier=min(
+                    _tier(muscle / gender_factor, _MUSCLE_TIER_FROM), _GOAL_MUSCLE_TIER_MAX[goal]
+                ),
+                # Дошёл до спортивной нижней границы — живот плоский, сколько бы
+                # килограммов это ни было: у среднего телосложения 18% → 12% —
+                # «−5 кг», но на картинке это уже другой живот.
+                fat_tier=3 if fat_raw >= fat_available > 0 else _tier(fat / weight * 100, _FAT_TIER_FROM),
                 pace=round(_monthly_potential(start + months - 1) / first_month, 2),
                 fat_capped=fat_raw > fat_available and _FAT_RATE_PCT_WEEK[goal][0] > 0,
             )
         )
     return Plan(goal=goal, gender=sex, build=body, weight_kg=weight, steps=tuple(steps))
+
+
+def _start_fat_pct(sex: Optional[str], body: str) -> float:
+    if sex:
+        return float(_BUILD_FAT_PCT[sex][body])
+    return (_BUILD_FAT_PCT["male"][body] + _BUILD_FAT_PCT["female"][body]) / 2
+
+
+def fat_percent(result: Plan, step: Step) -> Optional[tuple[int, int]]:
+    """Процент жира «было → станет» на шаге: исходный — по телосложению,
+    конечный — оставшийся жир к новому весу (минус жир, плюс мышцы). `None`,
+    когда жир не уходит или разница меньше процента. Это оценка по
+    телосложению, а не замер — экран показывает её как ориентир."""
+    if step.fat_kg < 0.1:
+        return None
+    start = _start_fat_pct(result.gender, result.build)
+    fat_mass = result.weight_kg * start / 100
+    weight = result.weight_kg - step.fat_kg + step.muscle_kg
+    end = max(0.0, fat_mass - step.fat_kg) / weight * 100
+    before, after = round(start), round(end)
+    if before - after < 1:
+        return None
+    return before, after
 
 
 # ---------- задание картиночной модели ----------
@@ -287,10 +317,37 @@ _GRID = (
 )
 
 
-def _change(step: Step) -> str:
+# Живот по итоговому проценту жира, а не по ступени: у сухого человека вживую
+# пресс виден кубиками, косые и «сечки» читаются (владелец: «если прям низкий
+# процент — прессы, сечки, как у людей ирл»). Ступень ниже говорила модели
+# «пресс еле намечен» даже на 12%. Пороги — над нижней границей пола
+# (`_FAT_FLOOR_PCT`): мужчина ≤ 13% — кубики, ≤ 16% — верх пресса.
+_ABS_TEXT = (
+    "the stomach is flat and lean like a real person at low body fat: a clearly "
+    "visible six-pack, oblique lines and a visible V-line at the lower belly, "
+    "natural gym lighting, not stage-dry, no extreme vascularity",
+    "the waist is slim and the stomach flat, with the upper abs clearly "
+    "outlined and the lower abs softer, like a real fit person; not shredded",
+)
+_ABS_FROM_FLOOR_PCT = (1.5, 4.5)
+
+
+def _fat_text(result: Plan, step: Step) -> str:
+    percent = fat_percent(result, step)
+    if percent is not None:
+        floor = _FAT_FLOOR_PCT[result.gender] if result.gender else (
+            (_FAT_FLOOR_PCT["male"] + _FAT_FLOOR_PCT["female"]) / 2
+        )
+        for text, above in zip(_ABS_TEXT, _ABS_FROM_FLOOR_PCT, strict=True):
+            if percent[1] <= floor + above:
+                return text
+    return _FAT_TEXT[step.fat_tier]
+
+
+def _change(result: Plan, step: Step) -> str:
     return (
         f"after {step.months} months of consistent, well-planned strength training: "
-        f"{_MUSCLE_TEXT[step.muscle_tier]}; {_FAT_TEXT[step.fat_tier]}."
+        f"{_MUSCLE_TEXT[step.muscle_tier]}; {_fat_text(result, step)}."
     )
 
 
@@ -298,16 +355,16 @@ def _panels(result: Plan, first: str) -> str:
     by_months = {s.months: s for s in result.steps}
     return (
         f"Top-left: {first}\n"
-        f"Top-right: {_change(by_months[3])}\n"
-        f"Bottom-left: {_change(by_months[6])}\n"
-        f"Bottom-right: {_change(by_months[12])}\n"
+        f"Top-right: {_change(result, by_months[6])}\n"
+        f"Bottom-left: {_change(result, by_months[12])}\n"
+        f"Bottom-right: {_change(result, by_months[24])}\n"
         "The change grows gradually from panel to panel: a regular person who "
         "trains, never a fitness model."
     )
 
 
 def photo_prompt(result: Plan) -> str:
-    """Правка фото: сетка 2×2 из того же кадра — сейчас, 3, 6 и 12 месяцев."""
+    """Правка фото: сетка 2×2 из того же кадра — сейчас, 6, 12 и 24 месяца."""
     return (
         f"{_GRID} Every panel shows the same person from the attached photo, in "
         "the same pose, clothing, background, camera angle and framing.\n\n"
