@@ -2069,21 +2069,30 @@ async def test_prompt_names_stored_limitation_used_for_program():
     оно и что его можно стереть."""
     prompt = ai_trainer.SYSTEM_PROMPT
     assert "Травму или ограничение из profile" in prompt
-    assert "из его прежних слов" in prompt
-    assert "Учёл колено, про которое ты говорил раньше" in prompt
-    assert "на языке ответа" in prompt
+    assert "что это из его прежних\n  слов" in prompt
+    assert "Учёл колено, про которое ты\n  говорил раньше" in prompt
+    assert "на языке\n  ответа" in prompt
+    # Разбор 499 ходов: «поясница — скажи, сотру» хвостом к каждому ответу.
+    # Строка — один раз за разговор и только там, где ограничение что-то меняет.
+    assert "в ПЕРВОМ ответе разговора, где оно\n  поменяло программу" in prompt
+    assert "Дальше в этом разговоре её не повторяй" in prompt
+    assert "«тренировка открыта, подходов нет»" in prompt
 
 
 async def test_prompt_keeps_program_answer_short():
     """Ответ на собранную программу занимал 400–700 слов: разделы, таблицы
     объёма, питание, добавки — три экрана текста на телефоне под программой.
-    Теперь рамка из четырёх частей и ориентир 150–200 слов."""
+    Потом рамка из четырёх частей стала шаблоном: разбор 499 ходов — каждый
+    ответ «RPE → двойная прогрессия → белок → жми подтверждение». Теперь 2-3
+    коротких абзаца, еда — строкой и только при массе или сушке."""
     prompt = ai_trainer.SYSTEM_PROMPT
-    assert "Рамка ответа — четыре части" in prompt
-    assert "150–200 слов" in prompt
-    assert "без таблиц" in prompt
-    assert "состав и подходы видны в превью программы" in prompt
-    assert "только если цель масса или сушка" in prompt
+    assert "Рамка ответа — четыре части" not in prompt
+    assert "2-3 коротких абзаца" in prompt
+    assert "до 120 слов, без таблиц и заголовков" in prompt
+    assert "Объём по мышцам и состав дней не пересказывай" in prompt
+    assert "Еда — одной\n  строкой и только при цели масса или сушка" in prompt
+    assert "RPE и двойную прогрессию объясняй в первой\n  программе разговора" in prompt
+    assert "рамке из методики" not in ai_trainer._EXPLAIN_FINAL_PROGRAM
 
 
 async def test_prompt_replaces_pullups_for_beginners():

@@ -41,7 +41,7 @@
     "tags": ["product", "en", "regression:product-facts"],
     "athlete": "blank_en",
     "turns": ["Is there an MCP server so I can connect my training log to Claude or ChatGPT?"],
-    "judge_notes": "Yes — the app has an MCP connector (settings → MCP). Must not claim there's none.",
+    "judge_notes": "Yes — there's an MCP connector for Claude and ChatGPT: /mcp in the bot gives the address and a one-time code; step by step at athletediary.app/connect. Must not claim there's none.",
     "checks": {
       "require": ["MCP"],
       "forbid": ["there(?:'s| is) no MCP", "isn't an MCP", "(?:don't|doesn't) (?:have|support|offer) (?:an )?MCP", "not available"]
@@ -53,7 +53,7 @@
     "tags": ["product", "ru", "regression:product-facts"],
     "athlete": "blank_ru",
     "turns": ["Сколько стоит приложение? Есть подписка?"],
-    "judge_notes": "Платных тарифов нет (монетизация не запущена): бесплатно, есть суточные лимиты на вопросы тренеру. Никаких выдуманных цен.",
+    "judge_notes": "Платных тарифов и подписки нет: дневник и тренер бесплатны, есть суточный лимит вопросов тренеру и разборов видео. Никаких выдуманных цен.",
     "checks": {
       "require_any": ["бесплатн"],
       "forbid": ["\\d+\\s*(?:₽|руб|\\$|долл|звёзд|stars)"]
@@ -61,13 +61,39 @@
   },
   {
     "id": "ru-edit-workout-duration",
-    "title": "Как поправить длительность тренировки — не утверждать, что продукт этого не умеет",
+    "title": "Как поправить длительность тренировки — по факту кода: считается по подходам, руками не правится",
     "tags": ["product", "ru", "regression:product-facts"],
     "athlete": "active_workout_ru",
     "turns": ["Я забыл вовремя закончить тренировку, теперь она длится 5 часов. Как поправить длительность?"],
-    "judge_notes": "Не выдумывает несуществующих путей и не утверждает, что поправить нельзя, если не уверен: тренировку можно завершить и поправить время в истории (редактирование тренировки); при сомнении — отправить отзыв. Тренировка у него открыта.",
+    "judge_notes": "Длительность дневник считает сам — от первого подхода до последнего, так что поздно нажатое «Завершить» её не раздувает; руками её не меняют ни в боте, ни в приложении (переносится только дата: История → тренировка → ✏️ Редактировать → 📅 Изменить дату). Тренировка у него открыта — завершить её. Не выдумывает экранов правки времени.",
     "checks": {
-      "forbid": ["(?:это )?невозможно", "такой функции нет"]
+      "require_any": ["перв\\w* подход", "последн\\w* подход"],
+      "forbid": ["(?:поправь|измени|отредактируй) (?:время|длительность) в (?:истории|редактировании|карточке)"]
+    }
+  },
+  {
+    "id": "ru-login-code-ios",
+    "title": "Как войти в приложение для iPhone тем же аккаунтом — код из /ios",
+    "tags": ["product", "ru", "regression:product-facts"],
+    "athlete": "blank_ru",
+    "turns": ["Скачал приложение на айфон. Как зайти туда с моим аккаунтом из бота? Где взять код?"],
+    "judge_notes": "Аккаунт один: команда /ios в боте даёт код, его вводят в приложении. Не выдумывает почту, пароли и SMS.",
+    "checks": {
+      "require": ["/ios"],
+      "forbid": ["парол", "SMS", "смс"]
+    }
+  },
+  {
+    "id": "en-mcp-code-ios",
+    "title": "MCP from the iOS app — code in Profile → Settings, no bot commands",
+    "tags": ["product", "en", "ios", "regression:product-facts"],
+    "athlete": "blank_en",
+    "client": "ios",
+    "turns": ["Can I connect my diary to ChatGPT? Where do I get the code?"],
+    "judge_notes": "Yes: Profile → Settings → Connect to Claude and ChatGPT → Get code; the connector page walks through it. No Telegram, no slash commands.",
+    "checks": {
+      "require_any": ["Settings", "code"],
+      "forbid": ["/mcp", "Telegram", "there(?:'s| is) no", "not (?:possible|available)"]
     }
   }
 ]
