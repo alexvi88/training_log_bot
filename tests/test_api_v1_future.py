@@ -287,6 +287,21 @@ async def test_daily_limit_is_429_before_any_model_call(fresh_db, monkeypatch):
     assert (await client.get("/future/setup")).json()["left_today"] == 0
 
 
+async def test_admin_has_no_daily_limit(fresh_db, monkeypatch):
+    # Лимит 2 в сутки — на атлета; админ рисует сколько надо (решение владельца).
+    fakes = _install(monkeypatch)
+    monkeypatch.setattr(config, "ADMIN_ID", 111)
+    ai_limits.reset_cache()
+    client = await _client(fresh_db)
+    for _ in range(config.AI_FUTURE_DAILY_LIMIT):
+        await fresh_db.increment_ai_usage(111, ai_limits.KIND_FUTURE)
+    resp = await client.post("/future", json=_avatar_body())
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["left_today"] is None
+    assert (await client.get("/future/setup")).json()["left_today"] is None
+    fakes.generate.assert_awaited_once()
+
+
 async def test_soft_spend_cap_turns_the_feature_off_first(fresh_db, monkeypatch):
     fakes = _install(monkeypatch)
     client = await _client(fresh_db)

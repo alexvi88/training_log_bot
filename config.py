@@ -731,13 +731,13 @@ def video_analysis_available() -> bool:
 # деньгам за те дни должен считать их по своей ставке, а не по дефолтной.
 # Удалять строки нельзя, пока в cost_events есть такие записи (90 дней).
 LLM_PRICES_USD_PER_1K: dict[str, tuple[float, float]] = {
-    # Картиночная модель «Ты через 2 года» (future_you.py). Прайс этой модели
-    # не сверен: ставки — как у gpt-image-1 ($10 за 1M входа картинкой, $40 за
-    # 1M выхода картинкой), честный потолок. Сверить с Logs OpenAI после
-    # первых генераций и поправить переменными FUTURE_PRICE_IN/OUT_PER_1K.
+    # Картиночная модель «Ты через 2 года» (future_you.py). Владелец сверил в
+    # Playground: одна генерация (quality medium, 1024×1536, фото на входе) —
+    # ~$0.02. Ставки подобраны под это: ~1.8к входа × $2.5/1M + ~1.6к выхода ×
+    # $10/1M ≈ $0.02. Поправить без кода — FUTURE_PRICE_IN/OUT_PER_1K.
     OPENAI_IMAGE_MODEL: (
-        float(os.getenv("FUTURE_PRICE_IN_PER_1K", "0.01")),
-        float(os.getenv("FUTURE_PRICE_OUT_PER_1K", "0.04")),
+        float(os.getenv("FUTURE_PRICE_IN_PER_1K", "0.0025")),
+        float(os.getenv("FUTURE_PRICE_OUT_PER_1K", "0.01")),
     ),
     # xAI — историческая: в коде не вызывается, строки только для старых
     # записей cost_events (см. выше). Ставки — прайс xAI на момент вызовов.
