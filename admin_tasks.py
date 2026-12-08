@@ -22,6 +22,7 @@ import announcements
 import config
 import db
 import formatting
+import future_cache
 import ops_alerts
 import product_metrics
 import timeutil
@@ -871,6 +872,8 @@ async def _run_retention_cleanup() -> bool:
             keep_categories=tuple(ann.key for ann in announcements.ANNOUNCEMENTS),
         )),
         ("shared_items", lambda: db.delete_shared_items_older_than(cutoff)),
+        # Кэш картинок «Ты через 2 года» — файлы на томе, не база.
+        ("future_cache", lambda: asyncio.to_thread(future_cache.prune, config.FUTURE_CACHE_RETENTION_DAYS)),
     ]
     all_ok = True
     for name, step in steps:

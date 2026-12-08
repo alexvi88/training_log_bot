@@ -26,7 +26,8 @@
   фото тренажёра (exercise_identify.py, бот и `POST /v1/exercises/identify`),
   `exercise_identify_accept` (`result` catalog|mine|new) — «Записать сюда»
   по итогу: копия каталога, своё уже было или завелось новое;
-  `future_generated` (`mode` photo|avatar, `goal`) — нарисован прогноз «ты
+  `future_generated` (`mode` photo|avatar|hero, `goal`, `cached` yes|no —
+  картинка из кэша героя или рисунка) — нарисован прогноз «ты
   через 2 года» (future_you.py, `POST /v1/future`), `future_failed` (`mode`,
   `reason` unfit|minor|refused|failed|timeout) — не вышло; фото и текст в
   события не кладутся;

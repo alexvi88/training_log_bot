@@ -364,3 +364,136 @@ def test_experience_from_the_first_workout():
     assert future_you.experience_from_first("2026-03-01 10:00:00", now) == "lt1"
     assert future_you.experience_from_first("2025-01-01T10:00:00+00:00", now) == "1to3"
     assert future_you.experience_from_first("2020-01-01 10:00:00", now) == "3plus"
+
+
+# ---------- готовые герои и кэш ----------
+
+
+@pytest.fixture
+def heroes(tmp_path, monkeypatch):
+    """Два героя во временной папке: кадр «сейчас» и heroes.json."""
+    import future_heroes
+
+    folder = tmp_path / "heroes"
+    (folder / "thumbs").mkdir(parents=True)
+    for hero_id, color in (("m1", (90, 60, 40)), ("f1", (60, 40, 90))):
+        out = io.BytesIO()
+        Image.new("RGB", (1024, 1536), color).save(out, format="JPEG")
+        (folder / f"{hero_id}.jpg").write_bytes(out.getvalue())
+        (folder / "thumbs" / f"{hero_id}.jpg").write_bytes(out.getvalue())
+    (folder / "heroes.json").write_text(json.dumps([
+        {"id": "m1", "gender": "male", "build": "soft", "skin": "light", "age": "30_39"},
+        {"id": "f1", "gender": "female", "build": "lean", "skin": "dark", "age": "18_29"},
+        {"id": "x9", "gender": "male", "build": "average"},  # без кадра — пропускается
+    ]))
+    monkeypatch.setattr(future_heroes, "HEROES_DIR", folder)
+    future_heroes.heroes.cache_clear()
+    future_heroes.image.cache_clear()
+    yield folder
+    future_heroes.heroes.cache_clear()
+    future_heroes.image.cache_clear()
+
+
+def _hero_body(**overrides):
+    body = {"mode": "hero", "hero_id": "m1", "goal": "muscle", "experience": "new", "age": "18_29", "gender": "male"}
+    body.update(overrides)
+    return body
+
+
+async def test_setup_lists_heroes_with_pictures(fresh_db, heroes):
+    client = await _client(fresh_db)
+    listed = (await client.get("/future/setup")).json()["heroes"]
+    assert [h["id"] for h in listed] == ["m1", "f1"]
+    assert listed[0] == {"id": "m1", "gender": "male", "build": "soft",
+                         "thumb": "/v1/media/future/heroes/thumbs/m1.jpg",
+                         "image": "/v1/media/future/heroes/m1.jpg"}
+    picture = await client.get(listed[0]["thumb"].removeprefix("/v1"))
+    assert picture.status_code == 200 and picture.headers["content-type"] == "image/jpeg"
+    assert (await client.get("/media/future/heroes/../heroes.json")).status_code == 404
+
+
+async def test_no_heroes_yet_means_empty_list(fresh_db, tmp_path, monkeypatch):
+    import future_heroes
+
+    monkeypatch.setattr(future_heroes, "HEROES_DIR", tmp_path / "nothing")
+    future_heroes.heroes.cache_clear()
+    client = await _client(fresh_db)
+    assert (await client.get("/future/setup")).json()["heroes"] == []
+    future_heroes.heroes.cache_clear()
+
+
+async def test_hero_is_drawn_once_then_served_from_cache_for_free(fresh_db, heroes, monkeypatch):
+    fakes = _install(monkeypatch)
+    first = await _client(fresh_db)
+    resp = await first.post("/future", json=_hero_body())
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["left_today"] == config.AI_FUTURE_DAILY_LIMIT - 1
+    # Правится кадр героя, а не рисуется с нуля; проверки фото нет.
+    assert fakes.edit.await_count == 1 and fakes.generate.await_count == 0
+    fakes.vision.assert_not_awaited()
+    sent = fakes.edit.await_args.kwargs["image"][1]
+    assert sent == (heroes / "m1.jpg").read_bytes()
+    # Другой атлет с тем же героем и целью — из кэша: ни вызова, ни квоты,
+    # даже когда квота кончилась.
+    second = await _client(fresh_db, telegram_id=222)
+    for _ in range(config.AI_FUTURE_DAILY_LIMIT):
+        await fresh_db.increment_ai_usage(222, ai_limits.KIND_FUTURE)
+    again = await second.post("/future", json=_hero_body())
+    assert again.status_code == 200, again.text
+    assert fakes.edit.await_count == 1
+    assert again.json()["panels"] == resp.json()["panels"]
+    # Другая цель — другая картинка, снова платная.
+    other = await first.post("/future", json=_hero_body(goal="fat_loss"))
+    assert other.status_code == 200 and fakes.edit.await_count == 2
+
+
+async def test_hero_sets_gender_and_build(fresh_db, heroes, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db)
+    body = (await client.post("/future", json=_hero_body(hero_id="f1", gender="male", goal="fat_loss"))).json()
+    # f1 — худая: сбрасывать почти нечего, у женщины мышц в кг меньше.
+    female = (await client.post("/future", json=_hero_body(hero_id="m1", goal="fat_loss"))).json()
+    assert body["steps"][3]["fat"] != female["steps"][3]["fat"]
+
+
+async def test_unknown_hero_is_a_form_error(fresh_db, heroes, monkeypatch):
+    _install(monkeypatch)
+    client = await _client(fresh_db)
+    resp = await client.post("/future", json=_hero_body(hero_id="zz"))
+    assert resp.status_code == 400
+    assert resp.json()["message"].startswith("Couldn’t read the form")
+
+
+async def test_athlete_photo_is_never_cached(fresh_db, monkeypatch, tmp_path):
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db)
+    for _ in range(2):
+        assert (await client.post("/future", json=_photo_body())).status_code == 200
+    assert fakes.edit.await_count == 2
+    cache = tmp_path / "future_cache"
+    assert not cache.exists() or not any(cache.iterdir())
+
+
+def test_cache_key_follows_prompt_model_and_picture(monkeypatch):
+    import future_cache
+
+    base = future_cache.key(prompt="p", image_sha="a")
+    assert base == future_cache.key(prompt="p", image_sha="a")
+    assert base != future_cache.key(prompt="p2", image_sha="a")
+    assert base != future_cache.key(prompt="p", image_sha="b")
+    monkeypatch.setattr(config, "OPENAI_IMAGE_MODEL", "another")
+    assert base != future_cache.key(prompt="p", image_sha="a")
+
+
+def test_cache_prune_drops_only_stale(tmp_path):
+    import os
+    import time
+
+    import future_cache
+
+    future_cache.put("old", b"x")
+    future_cache.put("fresh", b"y")
+    stale = time.time() - 61 * 86400
+    os.utime(tmp_path / "future_cache" / "old.img", (stale, stale))
+    assert future_cache.prune(60) == 1
+    assert future_cache.get("old") is None and future_cache.get("fresh") == b"y"

@@ -406,6 +406,10 @@ OPENAI_IMAGE_MODEL = os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.5-sunburst")
 OPENAI_IMAGE_QUALITY = os.getenv("OPENAI_IMAGE_QUALITY", "medium")
 OPENAI_IMAGE_SIZE = os.getenv("OPENAI_IMAGE_SIZE", "1024x1536")
 OPENAI_IMAGE_INPUT_FIDELITY = os.getenv("OPENAI_IMAGE_INPUT_FIDELITY", "high")
+# Кэш картинок «Ты через 2 года» для готовых героев и рисунка (`future_cache`):
+# фото атлета туда не попадает. Уборка — то, что не читали столько дней.
+FUTURE_CACHE_DIR = os.getenv("FUTURE_CACHE_DIR", "/data/media/future_cache")
+FUTURE_CACHE_RETENTION_DAYS = int(os.getenv("FUTURE_CACHE_RETENTION_DAYS", "60"))
 # Главный ответ с инструментами — medium (см. ниже). Быстрые шаги (гейт,
 # комментарий, дайджест, разбор поста, сводка тренера, импорт) — none:
 # размышления у OpenAI съедают тот же max_completion_tokens, что и ответ, — на

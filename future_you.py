@@ -13,8 +13,10 @@
    Негодное фото — отказ без генерации и без списания квоты.
 4. Одна генерация картиночной модели (`config.OPENAI_IMAGE_MODEL`) рисует
    сетку 2×2: сейчас, 6, 12, 24 месяца. Сервер режет её на четыре кадра.
-5. Фото атлета и картинки нигде не хранятся: ни на диске, ни в базе, ни в
-   логах — только в ответе. В событиях — режим, цель и причина отказа.
+5. Фото атлета и картинка по нему нигде не хранятся: ни на диске, ни в базе,
+   ни в логах — только в ответе. Картинка готового героя (`future_heroes`) или
+   рисунка без фото — в общем кэше (`future_cache`): такие же ответы получают
+   её сразу, без квоты. В событиях — режим, цель, кэш и причина отказа.
 
 Квота — `ai_limits.KIND_FUTURE` (`config.AI_FUTURE_DAILY_LIMIT` в сутки),
 списывается за готовую картинку. Проверка фото и генерация — платные вызовы
@@ -38,7 +40,9 @@ import ai_trainer
 import config
 import db
 import formatting
+import future_cache
 import future_forecast as ff
+import future_heroes
 import i18n
 import lifecycle_events
 import product_metrics
@@ -47,7 +51,10 @@ logger = logging.getLogger(__name__)
 
 MODE_PHOTO = "photo"
 MODE_AVATAR = "avatar"
-MODES = (MODE_PHOTO, MODE_AVATAR)
+# Готовый реалистичный герой (`future_heroes`): правка его фото тем же путём,
+# что и по фото атлета, а картинка — из кэша, если такую уже рисовали.
+MODE_HERO = "hero"
+MODES = (MODE_PHOTO, MODE_AVATAR, MODE_HERO)
 
 EVENT_GENERATED = "future_generated"
 EVENT_FAILED = "future_failed"
@@ -97,6 +104,7 @@ class Request:
     build: Optional[str] = None
     skin: Optional[str] = None
     hair: Optional[str] = None
+    hero_id: Optional[str] = None
 
 
 # ---------- анкета ----------
@@ -279,11 +287,32 @@ def _image_extra() -> dict[str, Any]:
     return extra
 
 
+def _source_image(req: Request) -> Optional[tuple[bytes, str]]:
+    """Что правит модель: фото атлета или кадр героя; у рисунка — ничего."""
+    if req.mode == MODE_PHOTO:
+        return req.image
+    if req.mode == MODE_HERO and req.hero_id:
+        return future_heroes.image(req.hero_id)[0], "image/jpeg"
+    return None
+
+
+def task(req: Request, result: ff.Plan) -> tuple[str, Optional[str]]:
+    """Промпт и ключ кэша. Ключа нет у фото атлета: его картинку не храним."""
+    if req.mode in (MODE_PHOTO, MODE_HERO):
+        prompt = ff.photo_prompt(result)
+    else:
+        prompt = ff.avatar_prompt(result, age=req.age, skin=req.skin or "", hair=req.hair or "")
+    if req.mode == MODE_PHOTO:
+        return prompt, None
+    image_sha = future_heroes.image(req.hero_id)[1] if req.mode == MODE_HERO and req.hero_id else None
+    return prompt, future_cache.key(prompt=prompt, image_sha=image_sha)
+
+
 async def _draw(user_id: int, req: Request, result: ff.Plan) -> bytes:
     client = ai_trainer._get_client()
-    if req.mode == MODE_PHOTO:
-        assert req.image is not None
-        raw, mime = req.image
+    source = _source_image(req)
+    if source is not None:
+        raw, mime = source
         prompt = ff.photo_prompt(result)
         extension = "png" if mime == "image/png" else "webp" if mime == "image/webp" else "jpg"
 
@@ -411,23 +440,50 @@ async def _track(user_id: int, event: str, props: dict[str, Any]) -> None:
     await product_metrics.track(user_id, event, props, platform=platform, app_version=lifecycle_events.app_version())
 
 
+def plan_for(req: Request, known: dict[str, Any]) -> ff.Plan:
+    """Прогноз запроса. У героя пол и телосложение — его; вес — атлета (ступени
+    картинки от веса не зависят, а килограммы в подписи — про него)."""
+    gender, build = req.gender, req.build
+    if req.mode == MODE_HERO:
+        found = future_heroes.hero(req.hero_id)
+        if found is not None:
+            gender, build = found.gender, found.build
+    return ff.plan(
+        goal=req.goal, experience=req.experience,
+        age=req.age if req.age in ff.AGES else ff.AGES[0], gender=gender,
+        weight_kg=req.weight_kg or known["weight_kg"], build=build,
+    )
+
+
+async def cached(user_id: int, req: Request) -> bool:
+    """Есть ли уже такая картинка — тогда ни квоты, ни брони хода не нужно."""
+    if req.mode == MODE_PHOTO:
+        return False
+    _prompt, cache_key = task(req, plan_for(req, await diary(user_id)))
+    return cache_key is not None and future_cache.get(cache_key) is not None
+
+
 async def generate(user_id: int, req: Request) -> dict[str, Any]:
     """Анкета → четыре кадра и прогноз. Квоту и HARD-стоп проверяет вызывающий
-    (`ai_limits.check` до брони); здесь — проверка фото, генерация, списание."""
+    (`ai_limits.check` до брони, кроме картинки из кэша); здесь — проверка
+    фото, генерация или кэш, списание только за новую картинку."""
     known = await diary(user_id)
-    weight = req.weight_kg or known["weight_kg"]
-    build = req.build
+    from_cache = False
     try:
         if req.mode == MODE_PHOTO:
             if req.age == ff.AGE_UNDER_18:
                 raise FutureUnfit(UNFIT_MINOR)
             assert req.image is not None
-            build = await check_photo(user_id, *req.image)
-        result = ff.plan(
-            goal=req.goal, experience=req.experience,
-            age=req.age if req.age in ff.AGES else ff.AGES[0], gender=req.gender, weight_kg=weight, build=build,
-        )
-        panels = split_grid(await _draw(user_id, req, result))
+            req.build = await check_photo(user_id, *req.image)
+        result = plan_for(req, known)
+        _prompt, cache_key = task(req, result)
+        grid = future_cache.get(cache_key) if cache_key else None
+        from_cache = grid is not None
+        if grid is None:
+            grid = await _draw(user_id, req, result)
+        panels = split_grid(grid)
+        if cache_key and not from_cache:
+            future_cache.put(cache_key, grid)
     except FutureUnfit as exc:
         await _track(user_id, EVENT_FAILED, {"mode": req.mode, "reason": "minor" if exc.reason == UNFIT_MINOR else "unfit"})
         raise
@@ -437,8 +493,12 @@ async def generate(user_id: int, req: Request) -> dict[str, Any]:
     except FutureFailed:
         await _track(user_id, EVENT_FAILED, {"mode": req.mode, "reason": "failed"})
         raise
-    await db.increment_ai_usage(user_id, ai_limits.KIND_FUTURE)
-    await _track(user_id, EVENT_GENERATED, {"mode": req.mode, "goal": req.goal})
+    if not from_cache:
+        await db.increment_ai_usage(user_id, ai_limits.KIND_FUTURE)
+    props = {"mode": req.mode, "goal": req.goal}
+    if req.mode != MODE_PHOTO:
+        props["cached"] = "yes" if from_cache else "no"
+    await _track(user_id, EVENT_GENERATED, props)
     user = await db.get_user(user_id)
     unit = "lb" if user is not None and user["unit"] == "lb" else "kg"
     return {
