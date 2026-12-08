@@ -203,3 +203,25 @@ async def test_stale_memory_is_pruned(fresh_db, monkeypatch):
 
     rows = await db.list_behaviour_digests_before("9999-01-01", 10)
     assert [row["day"] for row in rows] == [fresh]
+
+
+async def test_memory_keeps_hypotheses_of_a_long_digest(fresh_db, monkeypatch):
+    """Гипотезы «что проверить» у разбора в конце: обрезка головы срезала
+    ровно их, и утро писало «блок гипотез обрезан» вместо проверки."""
+    monkeypatch.setattr(config, "ADMIN_TZ_OFFSET", MSK)
+    body = "## Итог\n" + "наблюдение про новичков. " * 200
+    hypotheses = "## Что проверить\n- Дать выбрать день до пустой тренировки.\n- Показать итог проверки CSV."
+    await db.save_behaviour_digest("2026-08-16", body + "\n\n" + hypotheses)
+
+    memory = await admin_tasks.build_behaviour_memory(dt.date(2026, 8, 17))
+
+    assert hypotheses in memory
+    assert "## Итог" in memory
+    assert len(memory) < admin_tasks.BEHAVIOUR_MEMORY_CHARS + 200
+
+
+def test_memory_excerpt_without_headings_keeps_both_ends():
+    text = "А" * 1000 + "середина" + "Я" * 3000
+    out = admin_tasks._memory_excerpt(text, 1200)
+    assert out.startswith("А") and out.endswith("Я") and "…" in out
+    assert len(out) <= 1200
