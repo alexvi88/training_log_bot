@@ -519,3 +519,18 @@ async def test_input_fidelity_goes_only_when_configured(monkeypatch):
     monkeypatch.setattr(config, "OPENAI_IMAGE_INPUT_FIDELITY", "high")
     assert future_you._image_extra(edit=True)["input_fidelity"] == "high"
     assert "input_fidelity" not in future_you._image_extra()
+
+
+def test_forecast_is_a_range_not_a_promise():
+    """«+5–8 кг», а не «+6,1 кг»: точная цифра читалась обещанием."""
+    import future_you
+    import i18n
+
+    with i18n.use_lang("ru"):
+        assert future_you._span(6.1, "kg") == "5–8"
+        assert future_you._span(1.6, "kg") == "1–2"
+        assert future_you._span(0.9, "kg") == "0,5–1"
+        assert future_you._span(0.3, "kg") == "0,3"  # вилки уже нет — одно число
+    with i18n.use_lang("en"):
+        assert future_you._span(6.1, "lb") == "10–17"
+        assert future_you._span(1.5, "lb") == "2.5–4"

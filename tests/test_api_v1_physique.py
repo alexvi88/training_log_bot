@@ -15,6 +15,7 @@ import ai_limits
 import ai_trainer
 import api_v1
 import config
+import db
 import physique_check
 
 PHOTO = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0fake-jpeg").decode()
@@ -118,6 +119,7 @@ async def test_second_check_of_the_same_pose_compares_with_the_first(fresh_db, m
     )
     client = await _client(fresh_db)
     first = (await client.post("/physique", json={"pose": "front", "image_data_url": PHOTO})).json()
+    await _age_checks(days=10)
     second = (await client.post("/physique", json={"pose": "front", "image_data_url": PHOTO})).json()
     assert second["previous_id"] == first["id"]
     assert second["changes"] == "Waist is tighter, shoulders look fuller."
@@ -136,6 +138,35 @@ async def test_second_check_of_the_same_pose_compares_with_the_first(fresh_db, m
         "body_fat_low": 16, "body_fat_high": 20, "muscle": 2.5,
     }
     assert overview["left_today"] is None
+
+
+async def _age_checks(*, days: int) -> None:
+    """Сдвинуть все оценки в прошлое — сравнивать можно только с давней."""
+    import datetime as dt
+
+    then = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).isoformat()
+    await db.conn().execute("UPDATE physique_checks SET created_at = ?", (then,))
+    await db.conn().commit()
+
+
+async def test_fresh_check_of_the_same_pose_is_not_compared(fresh_db, monkeypatch):
+    """Переснял ту же позу через минуту — это не «прошлый раз»: без
+    сравнения, и прошлая оценка не уходит модели (владелец: тренер говорил
+    о прогрессе после первой же засылки)."""
+    create = _install(monkeypatch, _verdict(), _verdict(changes="Nothing changed since then."))
+    client = await _client(fresh_db)
+    await client.post("/physique", json={"pose": "front", "image_data_url": PHOTO})
+    again = (await client.post("/physique", json={"pose": "front", "image_data_url": PHOTO})).json()
+    assert again["previous_id"] is None and again["changes"] is None
+    intro = create.calls[1]["messages"][1]["content"][0]["text"]
+    assert "No previous assessment" in intro
+
+
+def test_muscle_scale_is_anchored_to_regular_people():
+    """Шкала мышц — против обычных людей: видимый пресс и плечи — не меньше 3."""
+    prompt = physique_check.SYSTEM_PROMPT
+    assert "at least a 3" in prompt and "choose the higher one" in prompt
+    assert "most people who train a year or two sit at 2-3" not in prompt
 
 
 @pytest.mark.parametrize("overrides, status, error", [

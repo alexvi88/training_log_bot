@@ -401,6 +401,29 @@ def _amount(kg: float, unit: str) -> str:
     return text
 
 
+# Разброс прогноза вокруг расчёта: один и тот же план у разных людей даёт
+# разное — генетика, сон, еда, пропуски. Точное «+6,1 кг» читалось обещанием,
+# диапазон «+5–8 кг» честнее (владелец, идея из разбора). Доля — с обеих
+# сторон от расчёта; вилка округляется до целых (меньше 2 кг / 4 lb — до
+# половинок), чтобы не было «+4,6–7,6».
+_SPREAD = 0.25
+
+
+def _span(kg: float, unit: str) -> str:
+    value = kg * config.LB_PER_KG if unit == "lb" else kg
+    step = 1.0 if value >= (4 if unit == "lb" else 2) else 0.5
+    low = max(step, round(value * (1 - _SPREAD) / step) * step)
+    high = max(low, round(value * (1 + _SPREAD) / step) * step)
+    if high - low < step:
+        return _amount(kg, unit)
+
+    def text(v: float) -> str:
+        out = formatting.format_weight(v)
+        return out.replace(".", ",") if i18n.get_lang() != "en" else out
+
+    return f"{text(low)}–{text(high)}"
+
+
 def _pace_line(step: ff.Step, goal: str) -> str:
     if step.fat_capped and goal == ff.GOAL_FAT_LOSS:
         return i18n.t("future.line.fat_floor")
@@ -420,9 +443,9 @@ def steps_json(result: ff.Plan, unit: str) -> list[dict[str, Any]]:
         out.append({
             "months": step.months,
             "label": i18n.t(f"future.step.{step.months}"),
-            "muscle": i18n.t("future.muscle", w=_amount(step.muscle_kg, unit), unit=unit_word)
+            "muscle": i18n.t("future.muscle", w=_span(step.muscle_kg, unit), unit=unit_word)
             if step.muscle_kg >= 0.1 else None,
-            "fat": i18n.t("future.fat", w=_amount(step.fat_kg, unit), unit=unit_word) if step.fat_kg >= 0.1 else None,
+            "fat": i18n.t("future.fat", w=_span(step.fat_kg, unit), unit=unit_word) if step.fat_kg >= 0.1 else None,
             "line": _pace_line(step, result.goal),
         })
     return out

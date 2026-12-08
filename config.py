@@ -977,6 +977,9 @@ AI_PHYSIQUE_DAILY_LIMIT = int(os.getenv("AI_PHYSIQUE_DAILY_LIMIT", "2"))
 PHYSIQUE_TIMEOUT_SECONDS = float(os.getenv("PHYSIQUE_TIMEOUT_SECONDS", "75"))
 # Сколько оценок отдаёт история `GET /v1/physique` (старые в базе остаются).
 PHYSIQUE_HISTORY_LIMIT = 50
+# С какой давности прошлая оценка той же позы идёт в сравнение («что
+# изменилось»): свежее — переснял тот же день, менять там нечего.
+PHYSIQUE_COMPARE_MIN_DAYS = int(os.getenv("PHYSIQUE_COMPARE_MIN_DAYS", "7"))
 
 # Сколько в сутки на человека нажатий «Спросить тренера, что это» с вызовом
 # модели (search_ask.py). Ответ из общего кэша квоту не тратит; двадцать —
