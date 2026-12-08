@@ -1262,6 +1262,11 @@ def canonical_exercise_name(shown_name: str) -> Optional[str]:
                 continue
             if localized_exercise_name(canonical, lang).casefold() == needle:
                 return canonical
+    # Прежнее имя каталога (LEGACY_EXERCISE_NAMES) — то же упражнение: оно
+    # ещё живёт в истории разговора с тренером и в старых выгрузках.
+    for _group, canonical in EXERCISE_TEMPLATES:
+        if any(name.casefold() == needle for name in legacy_exercise_names(canonical)):
+            return canonical
     return None
 
 
@@ -1288,6 +1293,208 @@ def localized_exercise_name(canonical_name: str, lang: str) -> str:
     if slug is None:
         return canonical_name
     return i18n.t_in(lang, f"exercise.{slug}.name")
+
+
+# Прежние каталожные имена упражнений — те, что уже лежат в базе у копий,
+# снятых до правки каталога: копия шаблона — снимок имени на языке аккаунта
+# в момент форка (fork_exercise_from_template). Без этой таблицы такая копия
+# перестала бы считаться «нетронутой» и навсегда осталась бы под старым именем.
+# По ней db._relocalize_legacy_exercise_names (one-shot) и смена языка
+# (db.relocalize_catalog_copies) переводят нетронутые копии на текущее имя,
+# а canonical_exercise_name узнаёт старое имя как то же упражнение.
+# Ключ — язык, затем slug шаблона (exercise.<slug>.name). Правишь имя в
+# каталоге — допиши сюда прежнее И подними db._SCHEMA_VERSION.
+# Турецкий (решение владельца, 2026-12): английский зальный жаргон
+# («Leg Press», «Lat Pulldown», «Glute Bridge») — на турецкие названия, как
+# говорят в турецких залах; Squat, Deadlift, Bench Press, Lunge, Plank, Curl и
+# именные движения остались заимствованиями.
+LEGACY_EXERCISE_NAMES: dict[str, dict[str, tuple[str, ...]]] = {
+    "tr": {
+        "ab_roller": ("Ab Roller (Karın Tekerleği)",),
+        "barbell_glute_bridge": ("Halter ile Glute Bridge",),
+        "barbell_incline_bench_press_medium_grip": ("Halter ile Incline Bench Press",),
+        "barbell_shrug": ("Halter ile Shrug",),
+        "bench_dips": ("Bench Dips",),
+        "bent_over_barbell_row": ("Halter ile Eğilerek Row",),
+        "bent_over_two_dumbbell_row": ("Eğilerek Dambıl Row",),
+        "butt_lift_bridge": ("Glute Bridge",),
+        "cable_crossover": ("Kablo Crossover",),
+        "cable_one_arm_tricep_extension": ("Tek Kol Kablo Triceps Extension",),
+        "cable_rope_overhead_triceps_extension": ("Baş Üstü Kablo Triceps Extension",),
+        "calf_press_on_the_leg_press_machine": ("Leg Press’te Baldır İtme",),
+        "close_grip_front_lat_pulldown": ("Dar Tutuş Lat Pulldown",),
+        "dead_bug": ("Dead Bug",),
+        "decline_barbell_bench_press": ("Halter ile Decline Bench Press",),
+        "decline_crunch": ("Decline Mekik",),
+        "decline_dumbbell_bench_press": ("Dambıl ile Decline Press",),
+        "dumbbell_flyes": ("Dambıl Fly",),
+        "dumbbell_incline_row": ("Incline Dambıl Row",),
+        "dumbbell_shrug": ("Dambıl Shrug",),
+        "dumbbell_step_ups": ("Dambıl ile Step-Up",),
+        "front_barbell_squat": ("Front Squat",),
+        "glute_kickback": ("Kablo Glute Kickback",),
+        "incline_dumbbell_curl": ("Incline Dambıl Curl",),
+        "incline_dumbbell_flyes": ("Incline Dambıl Fly",),
+        "incline_dumbbell_press": ("Incline Dambıl Press",),
+        "leg_extensions": ("Leg Extension",),
+        "leg_press": ("Leg Press",),
+        "leverage_chest_press": ("Hammer Strength Chest Press",),
+        "leverage_high_row": ("Hammer Strength Row",),
+        "lying_dumbbell_tricep_extension": ("Yatarak Dambıl Triceps Extension",),
+        "lying_leg_curls": ("Yatarak Leg Curl",),
+        "machine_bench_press": ("Makinede Chest Press",),
+        "machine_shoulder_military_press": ("Makinede Omuz Press",),
+        "one_arm_dumbbell_row": ("Tek Kol Dambıl Row",),
+        "one_arm_kettlebell_swings": ("Tek Kol Kettlebell Swing",),
+        "preacher_curl": ("Preacher Curl",),
+        "reverse_flyes": ("Eğilerek Dambıl Arka Omuz Fly",),
+        "reverse_grip_bent_over_rows": ("Halter ile Ters Tutuş Eğilerek Row",),
+        "reverse_machine_flyes": ("Ters Pec Deck",),
+        "seated_cable_rows": ("Oturarak Kablo Row",),
+        "seated_dumbbell_press": ("Oturarak Dambıl Omuz Press",),
+        "seated_leg_curl": ("Oturarak Leg Curl",),
+        "seated_palm_up_barbell_wrist_curl": ("Halter ile Bilek Curl",),
+        "seated_palms_down_barbell_wrist_curl": ("Halter ile Ters Bilek Curl",),
+        "standing_cable_wood_chop": ("Kablo Wood Chop",),
+        "standing_dumbbell_press": ("Ayakta Dambıl Omuz Press",),
+        "standing_dumbbell_triceps_extension": ("Ayakta Baş Üstü Dambıl Extension",),
+        "standing_leg_curl": ("Ayakta Leg Curl",),
+        "standing_military_press": ("Ayakta Halter Military Press",),
+        "stiff_legged_barbell_deadlift": ("Stiff-Leg Deadlift",),
+        "straight_arm_pulldown": ("Düz Kol Pulldown",),
+        "t_bar_row_with_handle": ("T-Bar Row",),
+        "thigh_abductor": ("Abductor Makinesi",),
+        "thigh_adductor": ("Adductor Makinesi",),
+        "underhand_cable_pulldowns": ("Ters Tutuş Lat Pulldown",),
+        "wide_grip_lat_pulldown": ("Lat Pulldown",),
+        "cable_chest_press": ("Kablo Chest Press",),
+        "incline_cable_chest_press": ("Incline Kablo Chest Press",),
+        "smith_machine_incline_bench_press": ("Smith Makinesinde Incline Bench Press",),
+        "hammer_grip_incline_db_bench_press": ("Nötr Tutuş Incline Dambıl Press",),
+        "leverage_incline_chest_press": ("Makinede Incline Chest Press",),
+        "leverage_decline_chest_press": ("Makinede Decline Chest Press",),
+        "flat_bench_cable_flyes": ("Düz Sehpada Kablo Fly",),
+        "low_cable_crossover": ("Alt Makara Crossover",),
+        "incline_cable_flye": ("Incline Kablo Fly",),
+        "close_grip_dumbbell_press": ("Dar Tutuş Dambıl Press",),
+        "decline_ez_bar_triceps_extension": ("Decline EZ Bar Triceps Extension",),
+        "incline_barbell_triceps_extension": ("Incline Halter Triceps Extension",),
+        "standing_overhead_barbell_triceps_extension": ("Ayakta Baş Üstü Halter Triceps Extension",),
+        "cable_lying_triceps_extension": ("Yatarak Kablo Triceps Extension",),
+        "machine_triceps_extension": ("Makinede Triceps Extension",),
+        "cable_preacher_curl": ("Kablo Preacher Curl",),
+        "dumbbell_alternate_bicep_curl": ("Dönüşümlü dambıl biseps curl",),
+        "middle_back_shrug": ("Eğimli bankta yüzüstü shrug",),
+        "push_press": ("Push press",),
+        "power_clean": ("Power clean",),
+        "zercher_squats": ("Zercher squat",),
+        "seated_triceps_press": ("Oturarak baş üstü dambıl triceps uzatma",),
+        "incline_hammer_curls": ("Incline Hammer Curl",),
+        "machine_preacher_curls": ("Makinede Preacher Curl",),
+        "one_arm_dumbbell_preacher_curl": ("Tek Kol Dambıl Preacher Curl",),
+        "seated_barbell_military_press": ("Oturarak Halter Military Press",),
+        "dumbbell_one_arm_shoulder_press": ("Tek Kol Dambıl Omuz Press",),
+        "smith_machine_overhead_shoulder_press": ("Smith Makinesinde Omuz Press",),
+        "standing_alternating_dumbbell_press": ("Ayakta Dönüşümlü Dambıl Press",),
+        "standing_palms_in_dumbbell_press": ("Ayakta Nötr Tutuş Dambıl Press",),
+        "seated_cable_shoulder_press": ("Oturarak Kablo Omuz Press",),
+        "cable_rear_delt_fly": ("Kablo Arka Omuz Fly",),
+        "standing_barbell_press_behind_neck": ("Ayakta Enseden Halter Press",),
+        "v_bar_pulldown": ("V-Bar Pulldown",),
+        "one_arm_lat_pulldown": ("Tek Kol Lat Pulldown",),
+        "smith_machine_bent_over_row": ("Smith Makinesinde Eğilerek Row",),
+        "lying_t_bar_row": ("Yatarak T-Bar Row",),
+        "seated_one_arm_cable_pulley_rows": ("Oturarak Tek Kol Kablo Row",),
+        "leverage_iso_row": ("Iso-Lateral Makine Row",),
+        "kneeling_high_pulley_row": ("Diz Çökerek Üst Makara Row",),
+        "bent_over_two_dumbbell_row_with_palms_in": ("Nötr Tutuş Eğilerek Dambıl Row",),
+        "incline_bench_pull": ("Incline Sehpada Halter Row",),
+        "straight_bar_bench_mid_rows": ("Göğüs Destekli Halter Row",),
+        "deficit_deadlift": ("Deficit Deadlift",),
+        "box_squat": ("Box Squat",),
+        "narrow_stance_leg_press": ("Dar Duruş Leg Press",),
+        "barbell_step_ups": ("Halter ile Step-Up",),
+        "stiff_legged_dumbbell_deadlift": ("Dambıl ile Stiff-Leg Deadlift",),
+        "smith_machine_stiff_legged_deadlift": ("Smith Makinesinde Stiff-Leg Deadlift",),
+        "glute_ham_raise": ("Glute-Ham Raise",),
+        "single_leg_glute_bridge": ("Tek Bacak Glute Bridge",),
+        "pull_through": ("Kablo Pull-Through",),
+        "single_leg_leg_extension": ("Tek Bacak Leg Extension",),
+        "decline_oblique_crunch": ("Decline Yan Mekik",),
+        "cable_shrugs": ("Kablo Shrug",),
+        "barbell_shrug_behind_the_back": ("Halter ile Arkadan Shrug",),
+        "leverage_shrug": ("Makinede Shrug",),
+        "seated_dumbbell_palms_up_wrist_curl": ("Oturarak Dambıl Bilek Curl",),
+        "seated_dumbbell_palms_down_wrist_curl": ("Oturarak Dambıl Ters Bilek Curl",),
+        "cable_wrist_curl": ("Kablo Bilek Curl",),
+        "floor_press": ("Halter ile Floor Press",),
+        "decline_smith_press": ("Smith Makinesinde Decline Press",),
+        "decline_dumbbell_flyes": ("Decline Dambıl Fly",),
+        "one_arm_flat_bench_dumbbell_flye": ("Tek Kol Dambıl Fly",),
+        "single_arm_cable_crossover": ("Tek Kol Kablo Crossover",),
+        "standing_cable_chest_press": ("Ayakta Kablo Chest Press",),
+        "wide_grip_decline_barbell_bench_press": ("Geniş Tutuş Decline Halter Bench Press",),
+        "pin_presses": ("Pin Press",),
+        "around_the_worlds": ("Around the World",),
+        "cable_incline_triceps_extension": ("Incline Kablo Triceps Extension",),
+        "decline_dumbbell_triceps_extension": ("Decline Dambıl Triceps Extension",),
+        "dumbbell_one_arm_triceps_extension": ("Tek Kol Baş Üstü Dambıl Extension",),
+        "kneeling_cable_triceps_extension": ("Diz Çökerek Kablo Triceps Extension",),
+        "low_cable_triceps_extension": ("Alt Makara Triceps Extension",),
+        "standing_low_pulley_one_arm_triceps_extension": ("Alt Makara Tek Kol Triceps Extension",),
+        "close_grip_ez_bar_press": ("Dar Tutuş EZ Bar Press",),
+        "body_tricep_press": ("Vücut Ağırlığıyla Triceps Press",),
+        "alternate_incline_dumbbell_curl": ("Dönüşümlü Incline Dambıl Curl",),
+        "reverse_barbell_preacher_curls": ("Ters Tutuş EZ Bar Preacher Curl",),
+        "preacher_hammer_dumbbell_curl": ("Preacher Hammer Dambıl Curl",),
+        "two_arm_dumbbell_preacher_curl": ("Çift Kol Dambıl Preacher Curl",),
+        "dumbbell_prone_incline_curl": ("Yüzüstü Incline Dambıl Curl",),
+        "cable_shoulder_press": ("Ayakta Kablo Omuz Press",),
+        "barbell_rear_delt_row": ("Halter ile Arka Omuz Row",),
+        "cable_rope_rear_delt_rows": ("Halatla Kablo Arka Omuz Row",),
+        "dumbbell_scaption": ("Dambıl Scaption",),
+        "elevated_cable_rows": ("Platformda Oturarak Kablo Row",),
+        "kneeling_single_arm_high_pulley_row": ("Diz Çökerek Tek Kol Üst Makara Row",),
+        "shotgun_row": ("Shotgun Row",),
+        "full_range_of_motion_lat_pulldown": ("Tam Açıklıkta Lat Pulldown",),
+        "wide_grip_pulldown_behind_the_neck": ("Geniş Tutuş Enseden Pulldown",),
+        "inverted_row": ("Inverted Row",),
+        "suspended_row": ("Askılı Row (TRX)",),
+        "step_up_with_knee_raise": ("Diz Kaldırmalı Step-Up",),
+        "donkey_calf_raises": ("Donkey Calf Raise",),
+        "natural_glute_ham_raise": ("Natural Glute-Ham Raise",),
+        "cable_hip_adduction": ("Kablo ile Kalça Addüksiyonu",),
+        "barbell_ab_rollout": ("Halter ile Ab Rollout",),
+        "decline_reverse_crunch": ("Decline Ters Mekik",),
+        "seated_barbell_twist": ("Oturarak Halter Twist",),
+        "plate_twist": ("Plaka Twist",),
+        "smith_machine_behind_the_back_shrug": ("Smith Makinesinde Arkadan Shrug",),
+        "calf_machine_shoulder_shrug": ("Baldır Makinesinde Shrug",),
+        "finger_curls": ("Parmak Curl",),
+        "palms_up_dumbbell_wrist_curl_over_a_bench": ("Sehpada Dambıl Bilek Curl",),
+        "palms_down_dumbbell_wrist_curl_over_a_bench": ("Sehpada Dambıl Ters Bilek Curl",),
+        "standing_palms_up_barbell_behind_the_back_wrist_curl": ("Arkadan Halter Bilek Curl",),
+        "wrist_roller": ("Bilek Roller",),
+        "plate_pinch": ("Plaka Pinch",),
+        "dumbbell_floor_press": ("Dambıl ile Floor Press",),
+        "treadmill_running": ("Koşu bandında koşu",),
+        "outdoor_running": ("Açık havada koşu",),
+        "stationary_bike": ("Kondisyon bisikleti",),
+        "elliptical_trainer": ("Eliptik bisiklet",),
+        "rowing_machine": ("Kürek makinesi",),
+        "jump_rope": ("İp atlama",),
+        "incline_treadmill_walk": ("Eğimli koşu bandında yürüyüş",),
+    },
+}
+
+
+def legacy_exercise_names(canonical_name: str) -> set[str]:
+    """Все прежние каталожные имена шаблона `canonical_name` на любом языке —
+    см. LEGACY_EXERCISE_NAMES."""
+    slug = template_name_slug(canonical_name)
+    if slug is None:
+        return set()
+    return {name for by_slug in LEGACY_EXERCISE_NAMES.values() for name in by_slug.get(slug, ())}
 
 
 # ---------- ready-made workout programs ----------

@@ -261,6 +261,17 @@ found» без подсказки. Как и в русском, ошибка б�
 | звание | rango | patente | Rang | rang | rütbe |
 | рекорд | récord | recorde | Rekord | record | rekor |
 
+Имена упражнений в турецком каталоге — турецкими словами зала (решение
+владельца): Row → Kürek, Fly → Açış, Shrug → Omuz Silkme, Lat Pulldown → Lat
+Çekiş, Leg Press → Bacak Presi, Leg Curl → Bacak Bükme, Leg Extension →
+Bacak Uzatma, Glute Bridge → Kalça Köprüsü, Triceps Extension → Triceps
+Uzatma, Wrist Curl → Bilek Bükme, Incline/Decline → Eğimli/Ters Eğimli,
+Preacher → Scott. Заимствованиями остаются Squat, Deadlift, Bench Press,
+Lunge, Plank, Dips, Curl у бицепса, Hip Thrust, Pullover, Kickback, Pushdown
+и именные движения (Arnold, Pallof, Zottman…). Список совпадений с английским
+держит `tests/test_tr_catalog_names.py`; переименовал имя — старое в
+`seed_data.LEGACY_EXERCISE_NAMES`.
+
 Запятая в формуле запрещена так же, как в «ПРИВЕТ АТЛЕТ». Во французском,
 немецком и турецком апостроф — типографский ’: ASCII-апостроф перед `{` ICU
 читает как кавычку.
