@@ -204,7 +204,7 @@ class ClientChat:
                 _source, shown, identity = await db.resolve_exercise_identity(self.coach_id, item["name"])
                 if identity is not None and shown in {
                     seed_data.localized_exercise_name(identity, lang) for lang in i18n.SUPPORTED
-                }:
+                } | seed_data.legacy_exercise_names(identity):
                     item["name"] = seed_data.localized_exercise_name(identity, self.lang)
                 item["target"] = seed_data.relocalized_target(item.get("target"), self.lang)
 
