@@ -426,8 +426,11 @@ def _span(kg: float, unit: str) -> str:
 
 
 def _pace_line(step: ff.Step, goal: str) -> str:
-    if step.fat_capped and goal == ff.GOAL_FAT_LOSS:
-        return i18n.t("future.line.fat_floor")
+    if goal == ff.GOAL_FAT_LOSS:
+        # На сушке строка — про жир, а не про темп мышц.
+        if step.fat_capped:
+            return i18n.t("future.line.fat_floor")
+        return i18n.t("future.line.cut_fast" if step.months <= 6 else "future.line.cut_slow")
     if step.pace >= 0.99:
         return i18n.t("future.line.pace_fast")
     if step.pace >= 0.45:
@@ -456,8 +459,10 @@ def steps_json(result: ff.Plan, unit: str) -> list[dict[str, Any]]:
         out.append({
             "months": step.months,
             "label": i18n.t(f"future.step.{step.months}"),
+            # На сушке цифра мышц не пишется: смотрят на жир и его процент
+            # (владелец: «почему для сушки пишем число мышц»).
             "muscle": i18n.t("future.muscle", w=_span(step.muscle_kg, unit), unit=unit_word)
-            if step.muscle_kg >= 0.1 else None,
+            if step.muscle_kg >= 0.1 and result.goal != ff.GOAL_FAT_LOSS else None,
             "fat": _fat_text(result, step, unit, unit_word),
             "line": _pace_line(step, result.goal),
         })

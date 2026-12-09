@@ -103,11 +103,16 @@ _UNKNOWN_GENDER_MUSCLE_FACTOR = 0.8
 _AGE_FACTOR = {"18_29": 1.0, "30_39": 0.95, "40_49": 0.9, "50_plus": 0.8}
 
 
-_GOAL_MUSCLE_FACTOR = {GOAL_MUSCLE: 1.0, GOAL_RECOMP: 0.8, GOAL_FAT_LOSS: 0.5}
-# Выше какой ступени мышцы на картинке не растут. На сушке главное — жир:
-# с полной ступенью мышц модель рисовала атлета крупнее, а живот почти тем же
-# (владелец: «мышц добавил, а не убрал жир»).
-_GOAL_MUSCLE_TIER_MAX = {GOAL_MUSCLE: 3, GOAL_RECOMP: 3, GOAL_FAT_LOSS: 1}
+_GOAL_MUSCLE_FACTOR = {GOAL_MUSCLE: 1.0, GOAL_RECOMP: 0.8, GOAL_FAT_LOSS: 0.0}
+# На сушке в дефиците мышцы растут только у новичка, и то чуть-чуть
+# («новичковая рекомпозиция»); у тренированного зал их держит, а не растит
+# (владелец: «на сушке вообще мышц не должно набираться, не у новичка, а жир
+# падать»).
+_FAT_LOSS_NEWBIE_MUSCLE_FACTOR = 0.3
+# Выше какой ступени мышцы на картинке не растут. На сушке — нулевая: даже
+# первая ступень («плечи и руки полнее») модель рисовала атлета крупнее, а
+# живот почти тем же (владелец: «он не сушит, а мышцы накидывает»).
+_GOAL_MUSCLE_TIER_MAX = {GOAL_MUSCLE: 3, GOAL_RECOMP: 3, GOAL_FAT_LOSS: 0}
 
 # % веса тела в неделю: месяцы 1–6, 7–12, 13–24.
 _FAT_RATE_PCT_WEEK = {
@@ -200,7 +205,11 @@ def plan(
     muscle_factor = (
         gender_factor
         * _AGE_FACTOR[age]
-        * _GOAL_MUSCLE_FACTOR[goal]
+        * (
+            _FAT_LOSS_NEWBIE_MUSCLE_FACTOR
+            if goal == GOAL_FAT_LOSS and experience == "new"
+            else _GOAL_MUSCLE_FACTOR[goal]
+        )
     )
     fat_pct = _start_fat_pct(sex, body)
     floor_pct = _FAT_FLOOR_PCT[sex] if sex else (_FAT_FLOOR_PCT["male"] + _FAT_FLOOR_PCT["female"]) / 2
@@ -344,10 +353,22 @@ def _fat_text(result: Plan, step: Step) -> str:
     return _FAT_TEXT[step.fat_tier]
 
 
+# Сушка — это всё тело, а не только живот: шея, руки, бёдра и талия тоньше.
+# Без этого модель уменьшала живот и оставляла фигуру той же ширины. Лицо не
+# называем: фото требует его сохранить один в один.
+_LEANER_TEXT = (
+    "the whole body is leaner, not bigger: slimmer neck, thinner arms and "
+    "thighs, narrower waist and hips; muscle size stays as it is"
+)
+
+
 def _change(result: Plan, step: Step) -> str:
+    lean = result.goal == GOAL_FAT_LOSS and step.fat_tier > 0
+    parts = [_LEANER_TEXT if lean else _MUSCLE_TEXT[step.muscle_tier], _fat_text(result, step)]
     return (
         f"after {step.months} months of consistent, well-planned strength training: "
-        f"{_MUSCLE_TEXT[step.muscle_tier]}; {_fat_text(result, step)}."
+        + "; ".join(parts)
+        + "."
     )
 
 
@@ -360,6 +381,12 @@ def _panels(result: Plan, first: str) -> str:
         f"Bottom-right: {_change(result, by_months[24])}\n"
         "The change grows gradually from panel to panel: a regular person who "
         "trains, never a fitness model."
+        + (
+            " This is a fat-loss cut: the person only gets leaner and slimmer from "
+            "panel to panel, never bigger, broader or more muscular."
+            if result.goal == GOAL_FAT_LOSS
+            else ""
+        )
     )
 
 

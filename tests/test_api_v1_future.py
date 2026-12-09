@@ -212,6 +212,19 @@ async def test_lb_athlete_sees_pounds(fresh_db, monkeypatch):
     assert body["steps"][3]["muscle"].endswith("lb muscle")
 
 
+async def test_fat_loss_shows_fat_and_no_muscle(fresh_db, monkeypatch):
+    # Владелец: «почему для сушки пишем число мышц, если надо снижение процента жира».
+    fakes = _install(monkeypatch)
+    client = await _client(fresh_db, lang="ru")
+    body = (await client.post("/future", json=_avatar_body(goal="fat_loss", build="soft", experience="new"))).json()
+    for step in body["steps"][1:]:
+        assert step["muscle"] is None
+        assert re.search(r"\(\d+% → \d+%\)$", step["fat"]), step["fat"]
+        assert "мышц" not in step["line"]
+    prompt = fakes.generate.await_args.kwargs["prompt"]
+    assert "never bigger" in prompt and "fuller" not in prompt
+
+
 async def test_frequency_is_not_asked_and_old_builds_still_pass(fresh_db, monkeypatch):
     # Прогноз — для правильных тренировок: частоты в нём нет. Сборка 182 ещё
     # шлёт `sessions_per_week` — его молча пропускаем, ответ тот же.
