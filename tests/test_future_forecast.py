@@ -131,10 +131,24 @@ def test_fat_loss_draws_fat_not_muscle():
     # Владелец: на «сбросить жир» картинка добавляла мышц, а живот оставляла.
     for build in ("average", "soft", "heavy"):
         result = _p(goal=ff.GOAL_FAT_LOSS, build=build, weight_kg=85)
-        assert all(s.muscle_tier <= 1 for s in result.steps)
-        assert _step(result, 12).fat_tier > _step(result, 12).muscle_tier
+        assert all(s.muscle_tier == 0 for s in result.steps)
+        assert _step(result, 12).fat_tier > 0
+        prompt = ff.photo_prompt(result)
+        assert "never bigger" in prompt and "leaner, not bigger" in prompt
+        assert "fuller" not in prompt
     # На наборе мышцы растут по полной.
     assert _step(_p(), 12).muscle_tier == 3
+    assert "never bigger" not in ff.photo_prompt(_p())
+
+
+def test_fat_loss_builds_no_muscle_after_newbie():
+    # Владелец: «на сушке мышц не должно набираться, не у новичка, а жир падать».
+    for experience in ("lt1", "1to3", "3plus"):
+        result = _p(goal=ff.GOAL_FAT_LOSS, experience=experience, build="soft")
+        assert all(s.muscle_kg == 0 for s in result.steps)
+    # Новичок в дефиците чуть растит мышцы — но меньше, чем на рекомпозиции.
+    newbie = _step(_p(goal=ff.GOAL_FAT_LOSS, build="soft"), 12).muscle_kg
+    assert 0 < newbie < _step(_p(goal=ff.GOAL_RECOMP, build="soft"), 12).muscle_kg / 2
 
 
 def test_fat_percent_before_and_after():
