@@ -128,6 +128,13 @@ _BUILD_FAT_PCT = {
     "female": {"lean": 20, "average": 26, "soft": 33, "heavy": 40},
 }
 _FAT_FLOOR_PCT = {"male": 12, "female": 20}
+# На сушке — ниже: сушатся до «сечек», как сухие люди вживую (владелец:
+# «очевидно, люди процентов до 5 могут сушиться»). С общей границей 12%
+# худому атлету на сушке нечего было сбрасывать: ни цифр, ни перемен на
+# картинке («хуета для сушки»). Женщине — 13%: ниже начинается жир, без
+# которого организму плохо. Пороги пресса (`_ABS_FROM_FLOOR_PCT`) считаются
+# от общей границы, так что пресс рисуется по тем же процентам.
+_CUT_FLOOR_PCT = {"male": 5, "female": 13}
 _DEFAULT_WEIGHT_KG = {"male": 80.0, "female": 65.0, None: 72.0}
 
 # Ступени картинки. Мышцы — в «мужских» килограммах (кг / множитель пола),
@@ -212,7 +219,8 @@ def plan(
         )
     )
     fat_pct = _start_fat_pct(sex, body)
-    floor_pct = _FAT_FLOOR_PCT[sex] if sex else (_FAT_FLOOR_PCT["male"] + _FAT_FLOOR_PCT["female"]) / 2
+    floors = _CUT_FLOOR_PCT if goal == GOAL_FAT_LOSS else _FAT_FLOOR_PCT
+    floor_pct = floors[sex] if sex else (floors["male"] + floors["female"]) / 2
     fat_available = max(0.0, weight * (fat_pct - floor_pct) / 100)
 
     start = EXPERIENCE_START_MONTH[experience]
@@ -220,10 +228,8 @@ def plan(
     steps = []
     for months in HORIZONS:
         muscle = sum(_monthly_potential(start + m) for m in range(months)) * muscle_factor
-        fat_raw = sum(
-            _fat_rate(goal, m) * _WEEKS_PER_MONTH * weight / 100 for m in range(months)
-        )
-        fat = min(fat_raw, fat_available)
+        fat = _fat_lost(goal, months, weight, fat_pct, floor_pct)
+        capped = fat > 0 and fat >= fat_available - _CAPPED_KG
         muscle = round(muscle, 1)
         fat = round(fat, 1)
         steps.append(
@@ -237,12 +243,37 @@ def plan(
                 # Дошёл до спортивной нижней границы — живот плоский, сколько бы
                 # килограммов это ни было: у среднего телосложения 18% → 12% —
                 # «−5 кг», но на картинке это уже другой живот.
-                fat_tier=3 if fat_raw >= fat_available > 0 else _tier(fat / weight * 100, _FAT_TIER_FROM),
+                fat_tier=3 if capped else _tier(fat / weight * 100, _FAT_TIER_FROM),
                 pace=round(_monthly_potential(start + months - 1) / first_month, 2),
-                fat_capped=fat_raw > fat_available and _FAT_RATE_PCT_WEEK[goal][0] > 0,
+                fat_capped=capped,
             )
         )
     return Plan(goal=goal, gender=sex, build=body, weight_kg=weight, steps=tuple(steps))
+
+
+# Ближе к нижней границе жир уходит медленнее: за 6 п.п. до неё темп
+# начинает падать, у самой границы — четверть. Иначе худой доходил до 5% за
+# полгода, и «1 год» и «2 года» рисовались одной картинкой.
+_SLOWDOWN_FROM_FLOOR_PCT = 6.0
+_SLOWEST_SHARE = 0.25
+# Остаток до границы меньше этого — считаем, что дошёл.
+_CAPPED_KG = 0.3
+
+
+def _fat_lost(goal: str, months: int, weight: float, fat_pct: float, floor_pct: float) -> float:
+    """Сколько жира уйдёт за `months` месяцев: темп — % веса в неделю
+    (`_FAT_RATE_PCT_WEEK`), у нижней границы медленнее, ниже неё — никогда."""
+    fat = weight * fat_pct / 100
+    lost = 0.0
+    for month in range(months):
+        body = weight - lost
+        left = fat - lost - body * floor_pct / 100
+        if left <= 0:
+            break
+        above = (fat - lost) / body * 100 - floor_pct
+        share = min(1.0, max(_SLOWEST_SHARE, above / _SLOWDOWN_FROM_FLOOR_PCT))
+        lost += min(left, _fat_rate(goal, month) * _WEEKS_PER_MONTH * weight / 100 * share)
+    return lost
 
 
 def _start_fat_pct(sex: Optional[str], body: str) -> float:
@@ -330,15 +361,20 @@ _GRID = (
 # пресс виден кубиками, косые и «сечки» читаются (владелец: «если прям низкий
 # процент — прессы, сечки, как у людей ирл»). Ступень ниже говорила модели
 # «пресс еле намечен» даже на 12%. Пороги — над нижней границей пола
-# (`_FAT_FLOOR_PCT`): мужчина ≤ 13% — кубики, ≤ 16% — верх пресса.
+# (`_FAT_FLOOR_PCT`): мужчина ≤ 8% — «сечки» и косые глубоко, ≤ 13% —
+# кубики, ≤ 16% — верх пресса.
 _ABS_TEXT = (
+    "very lean like a real person at the end of a hard cut: a sharp, deep "
+    "six-pack, deep oblique lines, visible serratus, muscle separation on the "
+    "shoulders and arms, a few veins on the lower belly and forearms; still a "
+    "real person in gym light, not a bodybuilding stage look",
     "the stomach is flat and lean like a real person at low body fat: a clearly "
     "visible six-pack, oblique lines and a visible V-line at the lower belly, "
     "natural gym lighting, not stage-dry, no extreme vascularity",
     "the waist is slim and the stomach flat, with the upper abs clearly "
     "outlined and the lower abs softer, like a real fit person; not shredded",
 )
-_ABS_FROM_FLOOR_PCT = (1.5, 4.5)
+_ABS_FROM_FLOOR_PCT = (-4.0, 1.5, 4.5)
 
 
 def _fat_text(result: Plan, step: Step) -> str:

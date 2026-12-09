@@ -71,15 +71,23 @@ def test_no_promise_beyond_the_ceiling():
 
 
 def test_fat_is_capped_by_what_the_body_has():
+    # Нижняя граница сушки — 5% у мужчины (владелец: «люди процентов до 5
+    # могут сушиться»): худому (12%) есть что сбросить.
     lean = _p(goal=ff.GOAL_FAT_LOSS, build="lean", weight_kg=70)
-    assert all(s.fat_kg == 0 and s.fat_tier == 0 for s in lean.steps)
-    average = _p(goal=ff.GOAL_FAT_LOSS, build="average", weight_kg=80)
-    # Запас — 80 × (18% − 12%) = 4,8 кг; к полугоду упирается в него, и
-    # живот на картинке плоский (ступень 3), хоть это и «всего» 4,8 кг.
-    assert all(s.fat_kg == 4.8 and s.fat_capped and s.fat_tier == 3 for s in average.steps)
+    # У границы темп падает: 12% → 7% → 6% → 5%, а не одна картинка на три срока.
+    assert [ff.fat_percent(lean, s) for s in lean.steps] == [(12, 7), (12, 6), (12, 5)]
+    assert not _step(lean, 12).fat_capped
+    assert _step(lean, 6).fat_kg < _step(lean, 12).fat_kg < _step(lean, 24).fat_kg
+    assert "serratus" in ff.photo_prompt(lean)
     soft = _p(goal=ff.GOAL_FAT_LOSS, build="soft", weight_kg=80)
-    # Запас — 80 × (25% − 12%) = 10,4 кг; полгода до него не дотягивают.
-    assert _step(soft, 6).fat_kg < 10.4 and not _step(soft, 6).fat_capped
+    # Запас — 80 × (25% − 5%) = 16 кг; полгода до него не дотягивают.
+    assert _step(soft, 6).fat_kg < 16 and not _step(soft, 6).fat_capped
+    # Женщине граница — 13%.
+    woman = _p(goal=ff.GOAL_FAT_LOSS, build="lean", gender="female", weight_kg=60)
+    assert ff.fat_percent(woman, _step(woman, 24))[1] >= 13
+    # На рекомпозиции граница прежняя, 12%: худому сбрасывать нечего.
+    recomp = _p(goal=ff.GOAL_RECOMP, build="lean", weight_kg=70)
+    assert all(s.fat_kg == 0 and s.fat_tier == 0 for s in recomp.steps)
 
 
 def test_fat_rate_is_a_share_of_body_weight():
@@ -159,8 +167,8 @@ def test_fat_percent_before_and_after():
     assert ff.fat_percent(soft, _step(soft, 24))[1] <= after
     # На наборе жир не уходит — процента нет.
     assert ff.fat_percent(_p(), _step(_p(), 12)) is None
-    # Худому сбрасывать нечего.
-    lean = _p(goal=ff.GOAL_FAT_LOSS, build="lean")
+    # Худому на рекомпозиции сбрасывать нечего.
+    lean = _p(goal=ff.GOAL_RECOMP, build="lean")
     assert all(ff.fat_percent(lean, s) is None for s in lean.steps)
 
 
