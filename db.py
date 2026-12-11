@@ -14978,6 +14978,26 @@ async def get_ai_conversation_history(
     return list(reversed(rows))
 
 
+async def chat_attachments_in_turns(telegram_id: int, names: list[str]) -> set[str]:
+    """Какие из этих файлов вложений уже записаны в ходы человека.
+
+    Для уборки за неудавшимся ходом (api_v1_ai): исключение после
+    add_ai_conversation_turn (запись журнала, кнопки отката, ответ клиенту) —
+    ход в истории уже есть, и его картинку сносить нельзя, иначе GET
+    /ai/history отдаёт `image_url`, а файл под ним — 404, и в ленте реплика
+    без превью."""
+    wanted = {n for n in names if n}
+    if not wanted:
+        return set()
+    cur = await conn().execute(
+        "SELECT image_path FROM ai_conversation_turns WHERE telegram_id = ? AND image_path IS NOT NULL "
+        "ORDER BY id DESC LIMIT ?",
+        (telegram_id, MAX_AI_CONVERSATION_TURNS),
+    )
+    used = {name for row in await cur.fetchall() for name in chat_image_names(row[0])}
+    return wanted & used
+
+
 async def get_ai_conversation_turn(telegram_id: int, turn_id: int) -> Optional[aiosqlite.Row]:
     """Один ход по id — для отдачи файла вложения (GET /ai/history/{id}/image,
     api_v1_ai.py): проверка владения телом, а не только числом в URL."""
