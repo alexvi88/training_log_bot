@@ -910,6 +910,16 @@ async def create_exercise(request: Request) -> JSONResponse:
     return JSONResponse(_exercise_json(row), status_code=201)
 
 
+def _optional_bool(body: dict[str, Any], key: str, default: bool) -> bool:
+    """Необязательный флаг тела: нет или null — `default`, не bool — 400."""
+    value = body.get(key)
+    if value is None:
+        return default
+    if not isinstance(value, bool):
+        raise ApiError(400, "bad_request", f"{key} must be bool")
+    return value
+
+
 def _bodyweight_flag(body: dict[str, Any]) -> bool:
     value = body.get("bodyweight", False)
     if value is None:
@@ -923,7 +933,8 @@ async def update_exercise(request: Request) -> JSONResponse:
     """PATCH — частичное обновление, как /settings: только присланные поля
     меняются. То же самое меню бота (handlers/exercises.py), только без
     диалога — переименование, смена группы мышц и описание техники; плюс
-    своя цель таймера отдыха `rest_seconds` (секунды или null — снять)."""
+    своя цель таймера отдыха `rest_seconds` (секунды или null — снять) и
+    `media_hidden` — убрать или вернуть картинки техники каталога."""
     user_id = await _authed_user_id(request)
     exercise_id = int(request.path_params["exercise_id"])
     await _owned_exercise(exercise_id, user_id)
@@ -932,6 +943,9 @@ async def update_exercise(request: Request) -> JSONResponse:
     # группой из того же тела не меняются.
     set_rest = "rest_seconds" in body
     rest_seconds = common.rest_seconds_field(body, "rest_seconds") if set_rest else None
+    # «Убрать/Вернуть картинки» — тоже до записи: не bool — 400.
+    set_media = body.get("media_hidden") is not None
+    media_hidden = _optional_bool(body, "media_hidden", False) if set_media else False
     # `measure` — тоже до записи: кривое значение — 400, упражнение с подходами
     # другого типа — 409 `measure_has_sets` (подходы пришлось бы переписывать).
     set_measure = body.get("measure") is not None
@@ -975,6 +989,12 @@ async def update_exercise(request: Request) -> JSONResponse:
                 )
             await db.set_exercise_bodyweight(exercise_id, bodyweight)
 
+    if set_media:
+        # «Убрать картинки» / «Вернуть картинки» техники каталога у этого
+        # упражнения (exercise_media.media_hidden). Своё фото — отдельной
+        # ручкой DELETE /exercises/{id}/photo.
+        await db.set_exercise_media_hidden(exercise_id, media_hidden)
+
     if set_rest:
         # Своя цель таймера отдыха; null — снова общая атлета или авто
         # (rest_defaults.py).
@@ -1010,7 +1030,10 @@ async def copy_exercise(request: Request) -> JSONResponse:
     """«Сделать копию» на карточке упражнения — тот же db.copy_exercise, что у
     кнопки «⧉ Сделать копию» в боте: новое своё упражнение с настройками,
     описанием, заметками и фото источника и пустой историей. Тело —
-    `{"name": "..."}`; 201 и копия в том же формате, что у остальных ручек
+    `{"name": "...", "keep_media": bool?, "keep_description": bool?}`:
+    оба флага по умолчанию true; `keep_media: false` — без своего фото и с
+    убранными картинками техники, `keep_description: false` — без описания.
+    201 и копия в том же формате, что у остальных ручек
     упражнений. Имя обязано отличаться и от источника, и от любого другого
     своего упражнения (включая архив) — 409 `exercise_name_taken` с текстом
     тренера, что делать дальше."""
@@ -1019,7 +1042,11 @@ async def copy_exercise(request: Request) -> JSONResponse:
     source = await _owned_exercise(exercise_id, user_id)
     body = await _json_body(request)
     name = _exercise_name(body)
-    outcome, new_id = await db.copy_exercise(user_id, exercise_id, name)
+    keep_media = _optional_bool(body, "keep_media", True)
+    keep_description = _optional_bool(body, "keep_description", True)
+    outcome, new_id = await db.copy_exercise(
+        user_id, exercise_id, name, keep_media=keep_media, keep_description=keep_description,
+    )
     if outcome == db.COPY_NOT_FOUND:
         raise ApiError(404, "not_found", "exercise not found")
     _raise_copy_refusal(outcome, source["name"])
@@ -1049,7 +1076,9 @@ def _raise_copy_refusal(outcome: str, source_name: str) -> None:
 async def copy_exercise_template(request: Request) -> JSONResponse:
     """«Сделать копию» шаблона каталога (превью/список шаблонов в приложении)
     — тот же db.copy_template_exercise, что у «⧉ Сделать копию» в превью
-    шаблона в боте. Тело — `{"name": "..."}`; 201 и своё упражнение в том же
+    шаблона в боте. Тело — `{"name": "...", "keep_media": bool?,
+    "keep_description": bool?}` (флаги — как у копии своего упражнения,
+    по умолчанию true); 201 и своё упражнение в том же
     формате, что у POST /exercise-templates/{id}/add. В отличие от «Добавить»
     копия — НЕ каталожное упражнение (`original_name` пустой), а картинки
     техники у неё те же. Отказы по имени — как у POST /exercises/{id}/copy:
@@ -1062,7 +1091,11 @@ async def copy_exercise_template(request: Request) -> JSONResponse:
         raise ApiError(404, "not_found", "template not found")
     body = await _json_body(request)
     name = _exercise_name(body)
-    outcome, new_id = await db.copy_template_exercise(user_id, template_id, name)
+    keep_media = _optional_bool(body, "keep_media", True)
+    keep_description = _optional_bool(body, "keep_description", True)
+    outcome, new_id = await db.copy_template_exercise(
+        user_id, template_id, name, keep_media=keep_media, keep_description=keep_description,
+    )
     if outcome == db.COPY_NOT_FOUND:
         raise ApiError(404, "not_found", "template not found")
     user = await db.get_user(user_id)

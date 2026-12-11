@@ -547,6 +547,11 @@ def exercise_json(row) -> dict[str, Any]:
         # Миниатюра строки списка — первый каталожный кадр, публичный URL той
         # же формы, что `images` у GET /exercises/{id}/media; null — кадров нет.
         "thumb": exercise_media.thumb_url_for(row),
+        # Картинки техники каталога убраны атлетом (копия «без картинок» или
+        # PATCH `media_hidden`) — `thumb` и /media пусты; `has_catalog_media` —
+        # есть ли что вернуть (кадры или клип по идентичности, убраны или нет).
+        "media_hidden": exercise_media.media_hidden(row),
+        "has_catalog_media": exercise_media.has_catalog_media(row),
         # Своё фото атлета — приватные байты за токеном (GET /exercises/{id}/photo),
         # в `thumb` оно не попадает; флаг говорит приложению, что за ним есть
         # смысл сходить. True только когда файл на месте — фото, живущее пока

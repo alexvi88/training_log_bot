@@ -2146,6 +2146,16 @@
      "type": "String",
      "optional": true,
      "default": true
+    },
+    "mediaHidden": {
+     "type": "Bool",
+     "optional": true,
+     "default": true
+    },
+    "hasCatalogMedia": {
+     "type": "Bool",
+     "optional": true,
+     "default": true
     }
    }
   },
@@ -7596,5 +7606,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "ec23dd877b1d829d75343efe6a368d808c57a934"
+ "_ios_commit": "6916df653aa2026cce7f04cf90b0a2c61bd4546f"
 }

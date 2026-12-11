@@ -351,14 +351,19 @@ async def test_copy_flow_from_template_preview(fresh_db, user_id):
         "Как назовём копию? Имя должно отличаться от «Жим штанги лёжа» — например, "
         "«Жим штанги лёжа — обратный хват»."
     )
-    assert _buttons(cb.message.answer.await_args.kwargs["reply_markup"]) == [
-        ("✖️ Отмена", f"exm:tpl:{template['id']}")
+    # Картинки техники и описание у жима есть — под вопросом переключатели
+    # «беру / без них» (по умолчанию беру), потом «Отмена».
+    prompt_buttons = [
+        ("🖼 Картинки техники: беру", "exm:copyopt:media"),
+        ("📝 Описание: беру", "exm:copyopt:desc"),
+        ("✖️ Отмена", f"exm:tpl:{template['id']}"),
     ]
+    assert _buttons(cb.message.answer.await_args.kwargs["reply_markup"]) == prompt_buttons
 
     msg = _message(user_id, "жим штанги лёжа")
     await exercises.exm_copy_name_entered(msg, state)
     assert msg.reply.await_args.args[0] == i18n.t_in("ru", "exercises.copy.same_name")
-    assert _buttons(msg.reply.await_args.kwargs["reply_markup"]) == [("✖️ Отмена", f"exm:tpl:{template['id']}")]
+    assert _buttons(msg.reply.await_args.kwargs["reply_markup"]) == prompt_buttons
 
     msg = _message(user_id, "Жим с паузой")
     await exercises.exm_copy_name_entered(msg, state)

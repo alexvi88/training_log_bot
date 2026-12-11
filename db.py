@@ -283,6 +283,14 @@ CREATE TABLE IF NOT EXISTS exercises (
     -- и импорт никогда не склеили её с источником; а картинки техники при
     -- этом остаются те же. Читает ТОЛЬКО exercise_media.media_key.
     media_from TEXT,
+    -- 1 — атлет убрал картинки техники каталога (клип и кадры) у этого
+    -- упражнения: при копировании «без картинок» или в правке. Идентичность и
+    -- `media_from` не трогаются, так что «Вернуть картинки» — снова 0
+    -- (exercise_media.media_hidden).
+    media_hidden INTEGER NOT NULL DEFAULT 0,
+    -- 1 — упражнение заведено «⧉ Сделать копию» (_insert_copy): нарочная
+    -- вариация, «Похоже, это дубль» (exercise_duplicates) её не предлагает слить.
+    is_copy INTEGER NOT NULL DEFAULT 0,
     -- Своя цель отдыха атлета у этого упражнения, секунды (PATCH
     -- /v1/exercises/{id}); NULL — общая цель атлета или авто (rest_defaults.py).
     rest_seconds INTEGER,
@@ -1996,6 +2004,16 @@ async def _migrate_schema() -> None:
     if "media_from" not in exercise_cols:
         # Заполнять нечем: копий до этой колонки не было.
         await _conn.execute("ALTER TABLE exercises ADD COLUMN media_from TEXT")
+    if "media_hidden" not in exercise_cols:
+        # 0 всем: картинки техники до этой колонки никто не убирал.
+        await _conn.execute("ALTER TABLE exercises ADD COLUMN media_hidden INTEGER NOT NULL DEFAULT 0")
+    if "is_copy" not in exercise_cols:
+        await _conn.execute("ALTER TABLE exercises ADD COLUMN is_copy INTEGER NOT NULL DEFAULT 0")
+        # Копии до колонки узнаются только по `media_from` (копия каталожного
+        # или его копии); копию своего упражнения вне каталога не отличить.
+        await _conn.execute(
+            "UPDATE exercises SET is_copy = 1 WHERE media_from IS NOT NULL AND is_template = 0"
+        )
     if "rest_seconds" not in exercise_cols:
         # NULL всем: своей цели отдыха ещё никто не ставил (rest_defaults.py).
         await _conn.execute("ALTER TABLE exercises ADD COLUMN rest_seconds INTEGER")
@@ -5669,12 +5687,14 @@ async def _insert_copy(
     description: Optional[str],
     notes: Optional[str],
     photo_file_id: Optional[str],
+    media_hidden: bool = False,
 ) -> tuple[str, Optional[int]]:
     """Правила «⧉ Сделать копию» — одни на оба источника (своё упражнение,
     copy_exercise, и шаблон каталога, copy_template_exercise): хвост показа
     из имени, пустое имя, отказы по имени (_copy_name_clash), группа «Другое»
-    вместо пустой, и сама строка с `original_name` = NULL. Что переносится
-    сверх настроек движения (описание, заметки, фото), решает вызывающий."""
+    вместо пустой, и сама строка с `original_name` = NULL и `is_copy` = 1.
+    Что переносится сверх настроек движения (описание, заметки, фото,
+    показывать ли картинки техники), решает вызывающий."""
     name = _strip_copy_display_suffix(source, (new_name or "").strip())
     if not name:
         return COPY_EMPTY_NAME, None
@@ -5693,13 +5713,14 @@ async def _insert_copy(
                 "INSERT INTO exercises "
                 "(user_id, name, primary_group_id, equipment, unilateral, attachment, "
                 " display_name, original_name, notes, created_at, bodyweight_load, "
-                " bodyweight_factor, description, custom_photo_file_id, media_from) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)",
+                " bodyweight_factor, description, custom_photo_file_id, media_from, "
+                " media_hidden, is_copy) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
                 (
                     user_id, name, group_id, source["equipment"], int(source["unilateral"] or 0),
                     source["attachment"], display_name, notes, now_iso(),
                     source["bodyweight_load"], source["bodyweight_factor"],
-                    description, photo_file_id, media_from,
+                    description, photo_file_id, media_from, int(media_hidden),
                 ),
             )
             await conn().commit()
@@ -5708,7 +5729,10 @@ async def _insert_copy(
     return COPY_OK, cur.lastrowid
 
 
-async def copy_exercise(user_id: int, exercise_id: int, new_name: str) -> tuple[str, Optional[int]]:
+async def copy_exercise(
+    user_id: int, exercise_id: int, new_name: str, *,
+    keep_media: bool = True, keep_description: bool = True,
+) -> tuple[str, Optional[int]]:
     """«⧉ Сделать копию»: новое своё упражнение с настройками источника и
     чистой историей. Один путь для бота (handlers/exercises.py) и
     `POST /v1/exercises/{id}/copy`. Возвращает (COPY_*, id копии или None).
@@ -5729,6 +5753,12 @@ async def copy_exercise(user_id: int, exercise_id: int, new_name: str) -> tuple[
     её склеивать с источником. Картинки техники при этом те же — через
     `media_from` (идентичность источника; у копии копии — его `media_from`),
     который читает только exercise_media.media_key.
+
+    Картинки и описание — по выбору атлета (вариацию часто делают как раз
+    потому, что движение другое): `keep_media=False` — без своего фото и с
+    убранными картинками техники (`media_hidden`; `media_from` остаётся,
+    чтобы их можно было вернуть в правке), `keep_description=False` — без
+    описания. Убранные у источника картинки копия наследует убранными.
     """
     source = await get_exercise(exercise_id)
     if source is None or source["user_id"] != user_id or source["is_template"]:
@@ -5738,15 +5768,17 @@ async def copy_exercise(user_id: int, exercise_id: int, new_name: str) -> tuple[
         source_id=source["id"],
         source_names=(source["name"], source["display_name"]),
         media_from=source["original_name"] or source["media_from"],
-        description=source["description"],
+        description=source["description"] if keep_description else None,
         notes=source["notes"],
-        photo_file_id=source["custom_photo_file_id"],
+        photo_file_id=source["custom_photo_file_id"] if keep_media else None,
+        media_hidden=bool(source["media_hidden"]) or not keep_media,
     )
     if outcome != COPY_OK:
         return outcome, None
-    photo_name = exercise_photos.duplicate(exercise_photos.stored_name(source), new_id)
-    if photo_name is not None:
-        await set_exercise_photo_path(new_id, photo_name)
+    if keep_media:
+        photo_name = exercise_photos.duplicate(exercise_photos.stored_name(source), new_id)
+        if photo_name is not None:
+            await set_exercise_photo_path(new_id, photo_name)
     # Своя цель отдыха — настройка движения, как снаряд: едет в копию.
     if source["rest_seconds"] is not None:
         await set_exercise_rest_seconds(new_id, source["rest_seconds"])
@@ -5754,7 +5786,8 @@ async def copy_exercise(user_id: int, exercise_id: int, new_name: str) -> tuple[
 
 
 async def copy_template_exercise(
-    user_id: int, template_id: int, new_name: str
+    user_id: int, template_id: int, new_name: str, *,
+    keep_media: bool = True, keep_description: bool = True,
 ) -> tuple[str, Optional[int]]:
     """«⧉ Сделать копию» шаблона каталога: своё упражнение с настройками
     шаблона под своим именем — в отличие от «➕ Добавить»
@@ -5776,6 +5809,8 @@ async def copy_template_exercise(
     `original_name` = NULL: копия — НЕ каталожное упражнение, и форк, дедуп,
     поиск по идентичности, импорт и смена языка её с шаблоном не склеивают.
     Картинки техники — шаблона, через `media_from` = его идентичность.
+    `keep_media=False` — картинки убраны (`media_hidden`, вернуть можно в
+    правке), `keep_description=False` — без описания техники.
     """
     template = await get_exercise(template_id)
     if template is None or not template["is_template"] or template["user_id"] is not None:
@@ -5790,10 +5825,22 @@ async def copy_template_exercise(
             localized_exercise_name(template["name"], lang),
         ),
         media_from=template["name"],
-        description=exercise_descriptions.get_description(template["name"], lang),
+        description=exercise_descriptions.get_description(template["name"], lang) if keep_description else None,
         notes=None,
         photo_file_id=None,
+        media_hidden=not keep_media,
     )
+
+
+async def set_exercise_media_hidden(exercise_id: int, hidden: bool) -> None:
+    """Убрать (True) или вернуть (False) картинки техники каталога — клип и
+    кадры — у одного упражнения. Своё фото атлета этим не трогается: у него
+    своя ручка (DELETE /v1/exercises/{id}/photo, «🗑 Удалить фото»)."""
+    async with _write_lock:
+        await conn().execute(
+            "UPDATE exercises SET media_hidden = ? WHERE id = ?", (int(hidden), exercise_id)
+        )
+        await conn().commit()
 
 
 async def update_exercise_group(exercise_id: int, group_id: Optional[int]) -> None:

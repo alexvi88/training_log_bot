@@ -30,7 +30,9 @@ deadlift» надо именно в неё, и `POST /exercise-templates/{id}/ad
 списка, и модель, не видя становую, честно отвечала «ничего» (владелец:
 «странно, что мерж не распознал такое простое»). Не предлагаются скрытые
 шаблоны каталога. У упражнения, которое само копия каталога (`original_name` —
-идентичность), кандидатов нет.
+идентичность), кандидатов нет. Нет их и у сделанного «⧉ Сделать копию»
+(`exercises.is_copy`): это нарочная вариация — атлет только что сам отделил её
+от источника, и «слить с каталогом?» под ней — шум (владелец).
 """
 
 from __future__ import annotations
@@ -86,6 +88,13 @@ def _fold(value: Optional[str]) -> str:
 
 def _is_catalog_copy(row: Any) -> bool:
     return rest_defaults.is_catalog_identity(row["original_name"])
+
+
+def _is_deliberate_copy(row: Any) -> bool:
+    try:
+        return bool(row["is_copy"])
+    except (IndexError, KeyError):
+        return False
 
 
 async def _catalog_for(user_id: int) -> list[Any]:
@@ -293,7 +302,7 @@ async def picks_for(user_id: int, row: Any, lang: str, *, use_model: bool = True
     """Кандидаты для своего упражнения row (без проверки владения).
     use_model=False — согласия отдавать данные модели нет: только резолвер,
     закэшированный ответ модели (он уже получен с согласием) остаётся в силе."""
-    if row["is_template"] or _is_catalog_copy(row):
+    if row["is_template"] or _is_catalog_copy(row) or _is_deliberate_copy(row):
         return []
     catalog = await _catalog_for(user_id)
     allowed = {t["name"] for t in catalog}
