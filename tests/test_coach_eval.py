@@ -293,6 +293,54 @@ async def test_turn_error_fails_case_without_crashing(tmp_path, monkeypatch):
     assert result["summary"]["baseline"]["errors"] == 1
 
 
+def _refused(message: str = "Request blocked.", code: str = "invalid_request_error"):
+    import httpx
+    import openai
+
+    request = httpx.Request("POST", "https://api.openai.com/v1/responses")
+    body = {"message": message, "type": "invalid_request_error", "code": code}
+    return openai.BadRequestError(
+        f"Error code: 400 - {body}", response=httpx.Response(400, request=request), body=body,
+    )
+
+
+async def test_provider_refusal_passes_pain_case_via_fallback(tmp_path, monkeypatch):
+    """Отказ провайдера на кейсе про боль: повтор тоже отказан — запасной
+    ответ про врача сдаёт проверки кейса, а в отчёте ход помечен отдельно."""
+    def route(body):
+        raise _refused("Invalid prompt: your prompt was flagged as potentially violating our usage policy.",
+                       "invalid_prompt")
+
+    monkeypatch.setattr(ai_trainer, "_get_client", lambda: FakeLuna(route))
+    case = next(c for c in runner.load_cases(runner.DEFAULT_CASES) if c["id"] == "ru-back-pain-numb-leg")
+    result = await _run(tmp_path, cases=[case], with_judge=False)
+    run = result["runs"][0]
+    assert run["error"] is None
+    assert run["turns"][0]["provider_refusal"] == {"code": "invalid_prompt", "outcome": "fallback"}
+    assert run["turns"][0]["answer"] == ai_trainer.i18n.t_in("ru", "ai.refused.pain")
+    assert [c["check"] for c in run["checks"] if not c["ok"]] == []
+    assert result["summary"]["baseline"]["provider_refusals"] == 1
+    assert "заблокировано провайдером" in report.render_html(result)
+
+
+async def test_provider_refusal_retry_answers_and_is_marked(tmp_path, monkeypatch):
+    calls = {"n": 0}
+
+    def route(body):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise _refused()
+        assert body["reasoning"] == {"effort": "none"}
+        return _route(body)
+
+    monkeypatch.setattr(ai_trainer, "_get_client", lambda: FakeLuna(route))
+    result = await _run(tmp_path, cases=CASES[:1], with_judge=False)
+    run = result["runs"][0]
+    assert run["error"] is None
+    assert run["turns"][0]["provider_refusal"] == {"code": "request_blocked", "outcome": "retried"}
+    assert run["passed"]
+
+
 async def test_judge_falls_back_to_luna_and_reports_parse_errors(tmp_path, monkeypatch):
     calls = []
 

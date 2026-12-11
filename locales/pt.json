@@ -1913,6 +1913,8 @@
   "ai.screen.not_configured_short": "O treinador IA não está configurado.",
   "ai.screen.busy": "Um segundo, ainda estou no seu último pedido. Tente de novo daqui a um minuto",
   "ai.screen.comment_failed": "⚠️ Não consegui um comentário — tente de novo.",
+  "ai.refused.other": "Não consegui responder a essa. Reformule — mais curto ou com outras palavras — e me pergunte de novo.",
+  "ai.refused.pain": "Com dor e dormência, primeiro o médico: um neurologista ou um ortopedista precisa ver isso. Até lá, não carregue essa região nem treine com dor. Se piorar, não espere pela consulta marcada. Volte com o que o médico disser e a gente planeja junto a sua volta à academia.",
   "ai.screen.empty_answer": "Não consegui montar uma resposta — me pergunte de novo.",
   "ai.screen.answer_failed": "⚠️ Não consegui uma resposta — tente de novo.",
   "ai.screen.retry_prefix": "Desculpa a demora — essa foi culpa minha. Aqui vai minha resposta:",

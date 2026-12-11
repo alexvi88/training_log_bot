@@ -1913,6 +1913,8 @@
   "ai.screen.not_configured_short": "Der KI-Coach ist nicht eingerichtet.",
   "ai.screen.busy": "Moment, ich arbeite noch an deiner letzten Anfrage. Versuch’s in einer Minute nochmal",
   "ai.screen.comment_failed": "⚠️ Konnte keinen Kommentar holen — versuch’s nochmal.",
+  "ai.refused.other": "Darauf hab ich keine Antwort hinbekommen. Formulier’s anders — kürzer oder mit anderen Worten — und frag mich nochmal.",
+  "ai.refused.pain": "Bei Schmerzen und Taubheit geht’s zuerst zum Arzt — ein Neurologe oder Orthopäde soll draufschauen. Bis dahin belaste die Stelle nicht und trainier nicht durch den Schmerz. Wird’s schlimmer, wart nicht auf den Termin. Komm mit dem Befund zurück, dann planen wir zusammen deinen Weg zurück ins Training.",
   "ai.screen.empty_answer": "Hab keine Antwort zusammengekriegt — frag mich nochmal.",
   "ai.screen.answer_failed": "⚠️ Konnte keine Antwort holen — versuch’s nochmal.",
   "ai.screen.retry_prefix": "Sorry für die Verzögerung — das lag an mir. Hier meine Antwort:",
