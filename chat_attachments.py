@@ -33,6 +33,7 @@ GET /ai/history, и без файла на диске уход с экрана �
 
 from __future__ import annotations
 
+import base64
 import logging
 import os
 import subprocess
@@ -118,6 +119,26 @@ def save_photo(user_id: int, raw: bytes, ext: str, root: str | None = None) -> s
     if not isinstance(raw, (bytes, bytearray)) or not raw:
         raise ValueError("chat photo payload must be non-empty bytes")
     return _write(bytes(raw), ext, f"u{user_id}", root)
+
+
+_MIME_BY_EXTENSION = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+
+
+def read_data_url(name: str | None, mime: str | None = None) -> str | None:
+    """Сохранённое фото чата → data: URL для модели, или None (файла нет).
+
+    Так фото к вопросу снова видно тренеру на следующих ходах (см.
+    ai_trainer.PHOTO_REFS_KEY): в истории — имя файла, не base64. mime — тот,
+    с которым фото пришло в первый раз: строка должна совпасть с отправленной
+    тогда байт в байт, иначе префикс кэша рвётся на этом сообщении."""
+    path = path_for(name)
+    if path is None:
+        return None
+    ext = os.path.splitext(path)[1].lower().lstrip(".")
+    mime = mime or _MIME_BY_EXTENSION.get(ext, "image/jpeg")
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    return f"data:{mime};base64," + base64.b64encode(raw).decode()
 
 
 def _ffmpeg_path() -> str:

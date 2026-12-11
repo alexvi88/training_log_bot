@@ -453,6 +453,7 @@ async def _run_turn(
     image_data_url: Optional[str | list[str]] = None,
     video_context: Optional[str] = None,
     saved_image_path: Optional[str | list[str]] = None,
+    image_refs: Optional[list[dict[str, Any]]] = None,
     shown_question: Optional[str] = None,
     on_chunk: Optional[Any] = None,
     on_status: Optional[Any] = None,
@@ -474,6 +475,9 @@ async def _run_turn(
     с этим ходом, чтобы GET /ai/history мог отдать картинку. Не то же самое,
     что image_data_url: этот параметр только записывается в историю, самой
     модели ничего из него не уходит (для этого image_data_url).
+    image_refs — ссылки на те же файлы для wire-истории
+    (`{"chat": имя, "mime": …}`, ai_trainer.PHOTO_REFS_KEY): по ним тренер
+    видит фото и на следующих вопросах; base64 в wire_json не ложится.
 
     shown_question — то, что человек видит своей репликой в истории (и в
     заголовке архивного разговора, он берётся из первой реплики), когда это
@@ -521,6 +525,8 @@ async def _run_turn(
     ask_kwargs: dict[str, Any] = {}
     if image_data_url is not None:
         ask_kwargs["image_data_url"] = image_data_url
+    if image_refs:
+        ask_kwargs["image_refs"] = image_refs
     if video_context is not None:
         ask_kwargs["video_context"] = video_context
     # Стрим (`"stream": true` у /ai/ask) — тот же ход, только текст отдаётся
@@ -1255,9 +1261,19 @@ async def _ask_turn(
                 user_id, lang, question, history, shown_question=shown_question,
                 for_client=subject is not None,
             )
+        # Ссылки для истории — только если сохранились все фото хода: иначе
+        # порядок снимков и ссылок разъедется (ai_trainer поставит пометку).
+        image_refs = (
+            [
+                {"chat": name, "mime": _data_url_mime(url)}
+                for name, url in zip(saved_image_paths, image_data_urls, strict=True)
+            ]
+            if image_data_urls and len(saved_image_paths) == len(image_data_urls) else None
+        )
         turn = await _run_turn(
             user_id, question, history,
             image_data_url=_one_or_many(image_data_urls), saved_image_path=_one_or_many(saved_image_paths),
+            image_refs=image_refs,
             shown_question=shown_question, on_chunk=on_chunk, on_status=on_status, subject=subject,
         )
         return await _turn_response(
@@ -1271,6 +1287,13 @@ async def _ask_turn(
         for name in saved_image_paths:
             chat_attachments.delete(name)
         raise
+
+
+def _data_url_mime(data_url: str) -> str:
+    """MIME из заголовка data: URL — с ним ai_trainer соберёт фото из файла
+    заново той же строкой, что ушла модели сейчас (префикс кэша)."""
+    head = data_url[5:].split(",", 1)[0] if data_url.startswith("data:") else ""
+    return head.split(";", 1)[0] or "image/jpeg"
 
 
 def _one_or_many(items: list[str]) -> Optional[str | list[str]]:

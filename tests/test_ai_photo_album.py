@@ -39,6 +39,8 @@ def captured(monkeypatch):
 
     async def fake_handle(message, state, question, history_question, image_data_url=None, **kwargs):
         calls.append({"question": question, "images": image_data_url})
+        if kwargs.get("image_refs") is not None:
+            calls[-1]["refs"] = kwargs["image_refs"]
 
     monkeypatch.setattr(h, "_download_photo_as_data_url", fake_download)
     monkeypatch.setattr(h, "_handle_question", fake_handle)
@@ -99,3 +101,27 @@ async def test_separate_photo_while_busy_still_gets_busy_reply(captured):
         await h.ai_photo_question(message, FakeState())
     assert captured == []
     assert message.replies == [i18n.t_in("ru", "ai.screen.busy")]
+
+
+@pytest.mark.asyncio
+async def test_photo_file_ids_ride_along_as_history_references(captured):
+    """file_id Telegram — ссылка, по которой тренер видит фото и на следующих
+    вопросах (ai_trainer.PHOTO_REFS_KEY); base64 в ai_history не ложится."""
+    first, second = FakeMessage(caption="норм?", n=0), FakeMessage(n=1)
+    first.photo[-1].file_id, second.photo[-1].file_id = "F0", "F1"
+    with i18n.use_lang("ru"):
+        await _send_album([first, second])
+    assert captured[0]["refs"] == [{"tg": "F0"}, {"tg": "F1"}]
+
+
+@pytest.mark.asyncio
+async def test_tg_loader_downloads_the_same_file_as_the_same_data_url():
+    import io
+
+    class Bot:
+        async def download(self, file_id):
+            return io.BytesIO(f"bytes-{file_id}".encode())
+
+    url = await h._tg_photo_loader(Bot())({"tg": "F0"})
+    assert url == "data:image/jpeg;base64,Ynl0ZXMtRjA="
+    assert await h._tg_photo_loader(None)({"tg": "F0"}) is None

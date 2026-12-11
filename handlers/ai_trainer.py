@@ -2009,6 +2009,22 @@ async def _download_photo_as_data_url(message: Message) -> Optional[str]:
     return "data:image/jpeg;base64," + base64.b64encode(buf.read()).decode()
 
 
+def _tg_photo_loader(bot) -> ai_trainer.PhotoLoader:
+    """Как тренеру снова увидеть фото прошлого хода (ai_trainer.PHOTO_REFS_KEY):
+    в ai_history лежит file_id Telegram, а не картинка. Скачиваем тот же файл —
+    байты те же, и data: URL совпадает с отправленным в первый раз символ в
+    символ (префикс кэша не рвётся). Файл живёт у Telegram, сервер его не хранит."""
+
+    async def load(ref: dict) -> Optional[str]:
+        file_id = ref.get("tg")
+        if not isinstance(file_id, str) or bot is None:
+            return None
+        buf = await bot.download(file_id)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.read()).decode()
+
+    return load
+
+
 def _try_claim_busy(user_id: int) -> bool:
     """Atomically check-and-reserve `_busy` for this user.
 
@@ -2171,6 +2187,7 @@ async def _handle_question(
     question_kind: Optional[str] = None,
     retry_prefix: Optional[str] = None,
     setup_goal: Optional[str] = None,
+    image_refs: Optional[list[dict]] = None,
 ) -> Optional[str]:
     """Общая логика для текстовых и фото-вопросов: запрос к модели, история, отправка ответа.
 
@@ -2186,8 +2203,10 @@ async def _handle_question(
     исключение уходит вызывающей стороне, она отчитывается админу.
 
     question — то, что реально уходит модели на этот ход (текст +, если есть, фото).
-    history_question — облегчённая версия для ai_history/БД: фото туда не попадают
-    (не пересылать же их каждый следующий ход), только текст/подпись или заглушка.
+    history_question — облегчённая версия для ai_chat_messages/ленты: только
+    текст/подпись или заглушка. image_refs — file_id тех же фото
+    (`{"tg": file_id}`): по ним тренер видит снимок и на следующих ходах
+    (ai_trainer.PHOTO_REFS_KEY), в ai_history base64 не ложится.
 
     user_id — по умолчанию берётся из message.from_user.id (обычное сообщение
     от пользователя); передаётся явно там, где message — это экран бота, а не
@@ -2381,6 +2400,7 @@ async def _handle_question(
         ask_task = asyncio.create_task(
             ai_trainer.ask(
                 user_id, question, history, image_data_url=image_data_url,
+                image_refs=image_refs, photo_loader=_tg_photo_loader(getattr(message, "bot", None)),
                 on_status=(display.set_status if display else None), on_program=collect_program,
                 on_action=collect_action, on_questions=collect_questions,
                 on_chunk=streamer.push,
@@ -3153,6 +3173,10 @@ async def ai_photo_question(message: Message, state: FSMContext):
             await message.reply(i18n.t("ai.screen.album_trimmed", max=MAX_PHOTOS_PER_QUESTION))
             photos = photos[:MAX_PHOTOS_PER_QUESTION]
         image_data_urls = []
+        # file_id — чтобы тренер видел эти фото и на следующих вопросах
+        # (ai_trainer.PHOTO_REFS_KEY); в ai_history ложится он, а не base64.
+        file_ids = [getattr(p.photo[-1], "file_id", None) for p in photos]
+        image_refs = [{"tg": fid} for fid in file_ids] if all(file_ids) else None
         for photo_message in photos:
             data_url = await _download_photo_as_data_url(photo_message)
             if data_url is None:
@@ -3168,7 +3192,8 @@ async def ai_photo_question(message: Message, state: FSMContext):
             else i18n.t("ai.screen.history_photo_plain")
         )
         await _handle_question(
-            message, state, question, history_question=history_question, image_data_url=image_data_url
+            message, state, question, history_question=history_question, image_data_url=image_data_url,
+            image_refs=image_refs,
         )
     finally:
         _busy.discard(user_id)
