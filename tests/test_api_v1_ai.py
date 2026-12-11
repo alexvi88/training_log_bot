@@ -1718,6 +1718,95 @@ async def test_ask_video_saves_frame_and_history_links_to_it(
     assert image_resp.content == frame_bytes
 
 
+def _real_video_data_url(tmp_path) -> str:
+    """Настоящий mp4 (testsrc) — кадр достаёт живой ffmpeg, как на проде."""
+    import subprocess
+
+    import imageio_ffmpeg
+
+    path = tmp_path / "set.mp4"
+    subprocess.run(
+        [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-f", "lavfi", "-i", "testsrc=duration=2:size=64x64:rate=5", str(path)],
+        capture_output=True, check=True,
+    )
+    return f"data:video/mp4;base64,{base64.b64encode(path.read_bytes()).decode()}"
+
+
+@pytest.mark.asyncio
+async def test_ask_video_failure_after_saved_turn_keeps_the_frame(
+    fresh_db, client_factory, monkeypatch, chat_media_dir, tmp_path
+):
+    """Регрессия: разбор «Break down the technique: …» записан в историю с
+    ответом тренера, а падает уже то, что после записи (форма ответа). Уборка
+    сносила кадр — история отдавала `image_url`, а файл под ним 404, и в чате
+    реплика без превью ролика. Кадр записанного хода остаётся."""
+    import api_v1_ai
+
+    monkeypatch.setattr(config, "video_analysis_available", lambda: True)
+    monkeypatch.setattr(ai_trainer, "is_configured", lambda: True)
+
+    async def fake_analyze(*a, **k):
+        return _fake_analysis()
+
+    async def fake_ask(user_id, question, history, **kwargs):
+        await kwargs["on_wire"](history + [{"role": "user", "content": question}, {"role": "assistant", "content": "Bar path is fine."}])
+        return "Bar path is fine."
+
+    async def broken_mentions(*a, **k):
+        raise RuntimeError("after the turn was saved")
+
+    monkeypatch.setattr(video_analysis, "analyze", fake_analyze)
+    monkeypatch.setattr(ai_trainer, "ask", fake_ask)
+    monkeypatch.setattr(api_v1_ai, "_mentions_json", broken_mentions)
+    client = await _linked_client(fresh_db, client_factory)
+    await fresh_db.set_user_lang(111, "en")
+    created = await client.post("/exercises", json={"name": "Barbell Bench Press"})
+
+    with pytest.raises(RuntimeError):
+        await client.post(
+            "/ai/video",
+            json={"video_data_url": _real_video_data_url(tmp_path), "exercise_id": created.json()["id"]},
+        )
+
+    hist = await client.get("/ai/history")
+    user_message = next(m for m in hist.json()["messages"] if m["role"] == "user")
+    assert user_message["text"] == "Break down the technique: Barbell Bench Press."
+    image = await client.get(user_message["image_url"])
+    assert image.status_code == 200
+    assert image.content[:2] == b"\xff\xd8"
+
+
+@pytest.mark.asyncio
+async def test_ask_photo_failure_after_saved_turn_keeps_the_photo(
+    fresh_db, client_factory, monkeypatch, chat_media_dir
+):
+    """То же у фото-вопроса: ход записан — его снимок не сносится уборкой."""
+    import api_v1_ai
+
+    monkeypatch.setattr(ai_trainer, "is_configured", lambda: True)
+    payload = b"\xff\xd8\xff-saved-turn-photo"
+
+    async def fake_ask(user_id, question, history, **kwargs):
+        await kwargs["on_wire"](history + [{"role": "user", "content": question}, {"role": "assistant", "content": "ok"}])
+        return "ok"
+
+    async def broken_mentions(*a, **k):
+        raise RuntimeError("after the turn was saved")
+
+    monkeypatch.setattr(ai_trainer, "ask", fake_ask)
+    monkeypatch.setattr(api_v1_ai, "_mentions_json", broken_mentions)
+    client = await _linked_client(fresh_db, client_factory)
+
+    with pytest.raises(RuntimeError):
+        await client.post("/ai/ask", json={"question": "what is it?", "image_data_url": _image_data_url(payload=payload)})
+
+    hist = await client.get("/ai/history")
+    user_message = next(m for m in hist.json()["messages"] if m["role"] == "user")
+    image = await client.get(user_message["image_url"])
+    assert image.status_code == 200
+    assert image.content == payload
+
+
 @pytest.mark.asyncio
 async def test_ask_video_frame_extraction_failure_does_not_block_the_answer(
     fresh_db, client_factory, monkeypatch, chat_media_dir

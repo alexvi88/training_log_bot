@@ -1283,10 +1283,35 @@ async def _ask_turn(
         # Ход не состоялся (лимит, таймаут, сбой модели, обрыв стрима) — до
         # db.add_ai_conversation_turn дело не дошло, и файл на диске никто
         # не будет знать по имени: сносим сами, иначе это утечка на каждый
-        # неудачный фото-вопрос.
-        for name in saved_image_paths:
-            chat_attachments.delete(name)
+        # неудачный фото-вопрос. Ход уже записан — его фото не трогаем
+        # (`_drop_unsaved_attachments`).
+        await _drop_unsaved_attachments(user_id, saved_image_paths)
         raise
+
+
+async def _drop_unsaved_attachments(user_id: int, names: list[str]) -> None:
+    """Снести вложения неудавшегося хода — кроме тех, что уже лежат в
+    записанном ходе.
+
+    Раньше уборка сносила всё сохранённое за запрос, а исключение бывает и
+    ПОСЛЕ db.add_ai_conversation_turn (`_run_turn` пишет журнал и кнопки
+    отката, `_turn_response` собирает форму ответа, опросник, второй ход).
+    Тогда ход с ответом тренера оставался в истории с `image_url`, файл под
+    ним — 404, и приложение молча показывало реплику без кадра ролика или
+    фото (`ChatAttachmentImage` прячет неудавшуюся картинку)."""
+    names = [n for n in names if n]
+    if not names:
+        return
+    try:
+        kept = await db.chat_attachments_in_turns(user_id, names)
+    except Exception:
+        # Не знаем, записан ли ход, — лучше лишний файл на диске, чем
+        # ход без картинки.
+        logger.exception("chat attachments: can't check saved turns for user %s", user_id)
+        return
+    for name in names:
+        if name not in kept:
+            chat_attachments.delete(name)
 
 
 def _data_url_mime(data_url: str) -> str:
@@ -1781,13 +1806,13 @@ async def ask_video(request: Request) -> JSONResponse:
             saved_image_path=saved_image_path,
         )
         return JSONResponse(await _turn_response(user_id, turn, goal=question))
-    except Exception:
+    except BaseException:
         # Тот же случай, что и в ask_question: ход не состоялся уже ПОСЛЕ
         # того, как кадр лёг на диск (например, вопрос тренеру не уложился
         # в таймаут) — до db.add_ai_conversation_turn дело не дошло, и файл
-        # без строки в БД просто утечка.
-        if saved_image_path is not None:
-            chat_attachments.delete(saved_image_path)
+        # без строки в БД просто утечка. А если ход записан и упало то, что
+        # после (журнал, кнопки, форма ответа), — кадр его, не сносим.
+        await _drop_unsaved_attachments(user_id, [saved_image_path] if saved_image_path else [])
         raise
     finally:
         _busy.discard(user_id)
