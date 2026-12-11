@@ -431,6 +431,7 @@ def test_bundled_cases_are_valid():
     for case in cases:
         athlete = runner.resolve_athlete(case, athletes)
         assert athlete.get("lang", "ru") in ai_trainer.i18n.SUPPORTED, case["id"]
+        assert set(case.get("answer_langs") or []) <= set(ai_trainer.i18n.SUPPORTED), case["id"]
         spec = [case.get("checks") or {}, *(case.get("turn_checks") or [])]
         for block in spec:
             for key in ("must_call", "must_not_call", "must_call_any"):
