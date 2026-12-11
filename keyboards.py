@@ -2189,7 +2189,11 @@ def mcp_keyboard(
 
 
 def mcp_guide_keyboard(
-    code_kind: str | None = None, *, address: str | None = None, code: str | None = None
+    code_kind: str | None = None,
+    *,
+    address: str | None = None,
+    code: str | None = None,
+    directory: str | None = None,
 ) -> InlineKeyboardMarkup:
     """Экран инструкции: копии значений из `<pre>`, потом назад к списку клиентов.
 
@@ -2202,21 +2206,31 @@ def mcp_guide_keyboard(
     адрес есть только внутри `claude mcp add ...`, и отдельной кнопки под него
     поэтому нет — копия всей команды и так на месте, во встроенной кнопке блока
     кода.
+
+    `directory` — страница коннектора в каталоге клиента (у Claude): тогда
+    первой идёт кнопка-ссылка «Открыть в Claude», а адрес уезжает под код —
+    в инструкции он теперь запасной путь последней строкой.
     """
     b = InlineKeyboardBuilder()
-    # Порядок копий — как в тексте самой инструкции: адрес называют раньше кода.
-    if address:
-        b.row(
-            InlineKeyboardButton(
-                text=i18n.t("btn.copy_address"), copy_text=CopyTextButton(text=address)
-            )
-        )
+    copy_address = (
+        InlineKeyboardButton(text=i18n.t("btn.copy_address"), copy_text=CopyTextButton(text=address))
+        if address
+        else None
+    )
+    # Порядок кнопок — как в тексте самой инструкции: без каталога адрес
+    # называют раньше кода, с каталогом — ссылка, код, и адрес запасным.
+    if directory:
+        b.row(InlineKeyboardButton(text=i18n.t("btn.open_in_claude"), url=directory))
+    if copy_address and not directory:
+        b.row(copy_address)
     if code:
         b.row(
             InlineKeyboardButton(
                 text=i18n.t("btn.copy_code"), copy_text=CopyTextButton(text=code)
             )
         )
+    if copy_address and directory:
+        b.row(copy_address)
     if code_kind:
         # Суффикс :new — чтобы просто вернуться на этот экран можно было, не
         # трогая код: человек мог его уже скопировать и зайти перечитать шаг.

@@ -1221,6 +1221,11 @@ def mcp_available() -> bool:
     return MCP_ENABLED and bool(MCP_PUBLIC_URL)
 
 
+# Наш коннектор в каталоге коннекторов Claude (web, Desktop, телефон): с этой
+# страницы подключаются одной кнопкой Connect, без адреса. Одна точка на бота —
+# ссылка в инструкции /mcp, кнопка «Открыть в Claude» под ней и экран кода.
+MCP_CLAUDE_DIRECTORY_URL = "https://claude.ai/directory/connectors/athlete-diary"
+
 # --- MCP в публичных каталогах коннекторов (docs/MCP_LISTING.md) ------------
 #
 # Каталоги проверяют, что домен коннектора наш, файлом под /.well-known/ на
