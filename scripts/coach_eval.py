@@ -81,6 +81,10 @@ def print_summary(result: dict) -> None:
                 # (из облачной сессии хранилище GitHub недоступно), а без текста
                 # не понять, ошибся тренер или проверка.
                 for turn in r.get("turns") or []:
+                    if turn.get("skipped"):
+                        # Ответы на опросник, которого не было, — не пустой ответ тренера.
+                        print(f"    ход {turn.get('index', 0) + 1}: пропущен — тренер не спрашивал, отвечать не на что")
+                        continue
                     tools = ", ".join(t if isinstance(t, str) else str(t.get("name", t)) for t in turn.get("tools") or [])
                     answer = " ".join((turn.get("answer") or "").split())
                     print(f"    ход {turn.get('index', 0) + 1} [{tools or 'без инструментов'}]: {answer[:700]}")

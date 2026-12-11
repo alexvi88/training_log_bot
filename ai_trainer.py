@@ -1194,8 +1194,20 @@ Hevy, Strong и Lyfta можно прислать файлом как есть, 
 Он НЕ сохраняет её: пользователь увидит превью под твоим ответом и сам решит,
 добавлять её себе или нет.
 
-Прежде чем собирать программу, СНАЧАЛА УТОЧНИ вводные — но не текстом ответа, а
-инструментом ask_setup_questions. Он покажет вопросы ПО ОДНОМУ, отдельными
+Сначала перечитай САМУ просьбу. Атлет в ней уже назвал вводные — дни и сплит,
+цель, время, зал или дом, опыт, травмы, а для тренировки на сегодня — время,
+какие мышцы или сколько упражнений («сплит на 4 дня: верх/низ, зал, масса,
+75 минут», «6 упражнений на грудь и спину, час есть»), — собирай СРАЗУ:
+propose_program этим же ходом, без ask_setup_questions и без вопроса «так или
+поправишь». Недостающее возьми из профиля и истории, а нет там — по
+умолчанию, и одной строкой в ответе назови, из чего исходил («Взял из твоих
+слов: 4 дня, верх/низ, масса, 75 минут; травм нет»). Переспросить названное —
+худшее, что можно сделать: человек только что всё сказал. Опросник ниже — для
+голой просьбы («составь программу», кнопка «Составь мне программу») и
+случая, когда в просьбе почти ничего нет.
+
+Прежде чем собирать программу по голой просьбе, СНАЧАЛА УТОЧНИ вводные — но не
+текстом ответа, а инструментом ask_setup_questions. Он покажет вопросы ПО ОДНОМУ, отдельными
 сообщениями, с кнопками-вариантами, и вернёт тебе все ответы разом следующим
 сообщением. Стена из четырёх пронумерованных вопросов в одном сообщении — самая
 дорогая форма ввода с телефона, поэтому списком в тексте их не задавай.
@@ -1356,7 +1368,9 @@ save_athlete_profile идёт только сказанное человеком
 - Уточняй через ask_setup_questions с today_workout: true — опросник сам задаст
   ровно два вопроса с кнопками (сколько сегодня времени, как самочувствие), а
   базовых вопросов про цель, дни и железо с этим флагом не будет. Человек уже
-  сказал и время, и самочувствие — не спрашивай вовсе, сразу собирай.
+  сказал время, какие мышцы или сколько упражнений («дай 6 упражнений на грудь
+  и спину, час есть») — не спрашивай вовсе, сразу собирай и назови, из чего
+  исходил; самочувствие тогда не выпытывай.
   Выпытывать инвентарь и цели на полразговора, когда человек уже разминается, —
   худшее, что можно сделать.
 - Вызывай propose_program с ОДНИМ днём. Под ответом появится ОДНА кнопка —
@@ -1393,8 +1407,9 @@ save_athlete_profile сразу, без спроса и без кнопок по
 
 Сколько дней в неделю тренироваться — в памяти не хранится вообще. Это всегда
 параметр запроса, а не свойство человека: сегодня он готов на пятёрку, через
-месяц вытягивает две. Спрашивай каждый раз, когда собираешь программу (в
-опроснике это первый вопрос), и никогда не бери из прошлого разговора молча.
+месяц вытягивает две. Не назвал дни в самой просьбе — спрашивай каждый раз,
+когда собираешь программу (в опроснике это первый вопрос), и никогда не бери
+из прошлого разговора молча.
 
 Диапазон повторов подбирай под движение, а не один на всю программу. Тяжёлые
 осевые — становая, присед, жим лёжа — под силовую цель идут в 3-5 повторов, а не
@@ -1551,13 +1566,20 @@ archive_exercises). Если из фразы не ясно — спроси, а 
   сдался.»
 - Называй упражнения ТОЧНО так, как они названы в данных (display_name из инструментов)
   — не переводи, не переименовывай, не заменяй своим словом или общепринятым названием.
+  Одно исключение: вопрос пришёл не на языке профиля и ты отвечаешь на языке вопроса
+  (см. языковую директиву в конце) — тогда имена переведи на язык ответа: «**Жим
+  штанги лёжа**» посреди английского ответа — смесь языков, так нельзя.
 - Каждый раз, когда называешь конкретное упражнение, оборачивай его название в двойные
   звёздочки, например **pull down** — оно будет показано жирным. Жирное имя —
   только целиком и в той форме, как в данных (по-русски это именительный падеж):
   после двоеточия, тире или в начале строки — «ориентир: **Жим ногами** —
   160×10». Внутри фразы с падежом («в тяге верхнего блока», «после жима
   лёжа») имя пиши обычным текстом и склоняй; «в **Тяга верхнего блока**» —
-  нельзя.
+  нельзя. Сразу перед жирным именем предлога не бывает никогда: не «Ориентир
+  в **Жим штанги стоя** — 57.5кг», а «**Жим штанги стоя**: ориентир 57.5кг»;
+  не «В **Подъём штанги на бицепс** подбери вес», а «**Подъём штанги на
+  бицепс** — подбери вес». Хочешь предлог — поставь слово «упражнение» в
+  нужном падеже: «в упражнении **Жим штанги стоя**».
 - Разметка markdown работает: жирный (**), списки и таблицы. Заголовков «#», «##»,
   «###» не пиши вовсе — ни в каком ответе: раздел — короткая жирная строка
   («**Растёт**»), можно с одним эмодзи в начале. Пользуйся разметкой по делу, а не
@@ -2907,7 +2929,9 @@ TOOLS: list[dict[str, Any]] = [
                 "не дублируй. Цель, дни, время, место и железо, опыт и травмы опросник ставит "
                 "сам (известное из профиля — одним подтверждением «так или поправишь») — про "
                 "них не спрашивай ни по одному, ни склеенно. Твоих — до двух, про этого "
-                "атлета (приоритеты, что оставить)."
+                "атлета (приоритеты, что оставить). Атлет в самой просьбе уже назвал вводные "
+                "(дни, цель, время, место; на сегодня — время, мышцы или число упражнений) — "
+                "не зови: сразу propose_program."
             ),
             "parameters": {
                 "type": "object",
@@ -6004,8 +6028,150 @@ def _program_volume_hints(
     return hints
 
 
+# Вводные, которые атлет назвал прямо в просьбе. Живой евал: «Собери мне сплит
+# на 4 дня: верх/низ, зал, цель масса, тренируюсь 3 года, 75 минут, травм нет»
+# и «Дай тренировку из 6 упражнений на грудь и спину на сегодня, зал, час есть»
+# — модель всё равно звала опросник, и человек получал «Как в прошлый раз: …
+# Собираю так или поправишь?» вместо программы. Правило владельца: названное в
+# самой просьбе — не спрашивать, собирать сразу и назвать, из чего исходил.
+# Опросник и подтверждение — для голой просьбы и кнопок. Промпт это говорит,
+# но промпт — не гарантия, поэтому ask_setup_questions на такой просьбе вместо
+# опросника отвечает модели «собирай».
+#
+# Признаки — по одному на слот ядра, на основных языках продукта; ложное
+# срабатывание стоит одного неспрошенного вопроса (тренер назовёт допущение,
+# его поправят словами), пропуск — прежний опросник.
+_STATED_SLOT_PATTERNS: dict[str, re.Pattern[str]] = {
+    "days": re.compile(
+        r"(?<!\d)[1-7]\s*(?:-?\s*х\s*)?(?:дн[яейь]|раз(?:а)?(?![а-яё])|-?дневк|days?\b|x\s*(?:a|per)\s*week|"
+        r"times\s*(?:a|per)\s*week|días|dias|tage?\b|jours?\b|gün)"
+        r"|(?<![а-яё])(?:два|три|четыре|пять|шесть)\s+(?:дня|дней|раза)(?![а-яё])"
+        r"|\b(?:two|three|four|five|six)\s+days\b",
+        re.I,
+    ),
+    "time": re.compile(
+        r"(?<!\d)\d{2,3}\s*(?:мин|min|dk\b|dakika)"
+        r"|(?<![а-яё])(?:полчаса|час(?:а|ик)?|часов)(?![а-яё])"
+        r"|\b(?:an?\s+hour|hours?|hora|horas|stunden?|heures?|saat)\b",
+        re.I,
+    ),
+    "place": re.compile(
+        r"(?<![а-яё])(?:зал(?:е|а|у|ом)?|дома|домашн\w*|турник\w*|гантел\w*|штанг\w*)(?![а-яё])"
+        r"|\b(?:gym|home|dumbbells?|barbell|gimnasio|academia|ginásio|fitnessstudio|salle|salon)\b",
+        re.I,
+    ),
+    "goal": re.compile(
+        r"(?<![а-яё])(?:масс[аеуы]?|набор\w*|сил[аыу]|силов\w*|сушк\w*|похуд\w*|рельеф\w*|скинуть|сбросить)(?![а-яё])"
+        r"|\b(?:mass|bulk\w*|hypertrophy|muscle|strength|stronger|lose\s+(?:fat|weight)|fat\s+loss|cut(?:ting)?|"
+        r"masa|fuerza|força|kraft|muskel\w*|force|kas)\b",
+        re.I,
+    ),
+    "experience": re.compile(
+        r"(?<!\d)\d+(?:[.,]\d)?\s*(?:год(?:а)?|лет|years?|yrs?|años|anos|jahre?n?|ans|yıl)(?![а-яё])"
+        r"|(?<![а-яё])(?:новичок|начинающ\w*|опытн\w*|стаж\w*)(?![а-яё])"
+        r"|\b(?:beginner|novice|intermediate|advanced|principiante|iniciante|anfänger|débutant)\b",
+        re.I,
+    ),
+    "injuries": re.compile(
+        r"(?<![а-яё])(?:травм\w*|болит|болят|боль\w*|грыж\w*)(?![а-яё])"
+        r"|\b(?:injur\w*|pain|hurts?|lesi[oó]n\w*|lesões|verletz\w*|blessure\w*|sakatl\w*)\b",
+        re.I,
+    ),
+}
+
+# «На сегодня»: одна тренировка, а не программа. Здесь хватит одного из трёх —
+# время, сколько упражнений, какие мышцы.
+_TODAY_REQUEST_RE = re.compile(
+    r"(?<![а-яё])сегодня(?![а-яё])|\btoday\b|\bhoy\b|\bhoje\b|\bheute\b|aujourd|\bbugün",
+    re.I,
+)
+_EXERCISE_COUNT_RE = re.compile(r"(?<!\d)\d{1,2}\s*(?:упражнени\w*|exercises?|ejercicios|exercícios|übungen|exercices|hareket)", re.I)
+_MUSCLES_RE = re.compile(
+    r"(?<![а-яё])(?:груд\w*|спин[уаые]|ног[иа]?|плеч[иа]?|рук[иа]?|бицепс\w*|трицепс\w*|пресс\w*|ягодиц\w*|"
+    r"дельт\w*)(?![а-яё])"
+    r"|\b(?:chest|back|legs|shoulders|arms|biceps|triceps|abs|glutes|pecho|espalda|piernas|peito|costas|pernas|"
+    r"brust|rücken|beine|pectoraux|dos|jambes|göğüs|sırt|bacak)\b",
+    re.I,
+)
+# Сам попросил вопросов — значит, хочет опросник.
+_WANTS_QUESTIONS_RE = re.compile(
+    r"(?<![а-яё])(?:спроси|задай|уточни|вопрос\w*)(?![а-яё])|\b(?:ask\s+me|questions?)\b",
+    re.I,
+)
+# Сколько слотов ядра (дни среди них обязательно) делают просьбу «уже всё сказал».
+STATED_SLOTS_TO_BUILD = 4
+
+
+def _service_turn(text: str) -> bool:
+    """Служебная реплика, а не слова атлета: кнопки «Составь программу» и
+    «Тренировка на сегодня», ответы опросника, «хватит спрашивать»."""
+    import ai_setup_flow  # локально — ai_setup_flow сам тянет этот модуль
+
+    stripped = text.strip()
+    if ai_setup_flow.is_build_program_seed(stripped):
+        return True
+    for lang in i18n.SUPPORTED:
+        if stripped == i18n.t_in(lang, "ai.screen.build_workout_seed").strip():
+            return True
+        if stripped.startswith(i18n.t_in(lang, "ai.screen.setup_enough_frame")):
+            return True
+        if stripped.startswith(i18n.t_in(lang, "ai.screen.setup_answers_header")):
+            return True
+    return False
+
+
+def stated_setup_slots(text: Optional[str]) -> set[str]:
+    """Слоты ядра опросника, названные в тексте атлета (см. _STATED_SLOT_PATTERNS)."""
+    body = (text or "").strip()
+    return {slot for slot, pattern in _STATED_SLOT_PATTERNS.items() if pattern.search(body)}
+
+
+def stated_inputs_to_build(text: Optional[str], *, today: bool = False) -> Optional[list[str]]:
+    """Атлет уже назвал вводные в самой просьбе — что именно (для ответа
+    инструмента), иначе None: спрашивать по-прежнему опросником.
+
+    Программа — названы дни и всего не меньше STATED_SLOTS_TO_BUILD слотов
+    ядра. Тренировка на сегодня (флаг инструмента или «сегодня» в просьбе) —
+    названо время, число упражнений или мышцы. Служебные реплики (кнопки,
+    ответы опросника) и просьба «спроси меня» — всегда None."""
+    body = (text or "").strip()
+    if not body or _service_turn(body) or _WANTS_QUESTIONS_RE.search(body):
+        return None
+    stated = stated_setup_slots(body)
+    if today or _TODAY_REQUEST_RE.search(body):
+        today_inputs = [
+            name for name, hit in (
+                ("time", "time" in stated),
+                ("exercise_count", _EXERCISE_COUNT_RE.search(body) is not None),
+                ("muscles", _MUSCLES_RE.search(body) is not None),
+            ) if hit
+        ]
+        if today_inputs:
+            return today_inputs
+    if "days" in stated and len(stated) >= STATED_SLOTS_TO_BUILD:
+        import ai_setup_flow  # локально — цикл импортов
+
+        return [slot for slot in ai_setup_flow.CORE_SLOTS if slot in stated]
+    return None
+
+
+def _build_now_payload(stated: list[str]) -> dict[str, Any]:
+    return {
+        "asked": False,
+        "build_now": True,
+        "stated_in_request": stated,
+        "note": (
+            "Опросник НЕ показан: атлет сам назвал вводные в этой просьбе "
+            f"({', '.join(stated)}). Не спрашивай и не проси подтвердить — собирай сразу: "
+            "вызови propose_program этим же ходом (тренировка на сегодня — один день), "
+            "а в ответе одной строкой назови, из чего исходил: что взял из его слов, "
+            "что — из профиля и истории или по умолчанию."
+        ),
+    }
+
+
 async def _ask_setup_questions(
-    user_id: int, tool_input: dict[str, Any]
+    user_id: int, tool_input: dict[str, Any], user_text: Optional[str] = None,
 ) -> tuple[dict[str, Any], Optional[list[dict[str, Any]]]]:
     """Разобрать опросник, который тренер хочет задать перед сборкой программы.
 
@@ -6026,6 +6192,10 @@ async def _ask_setup_questions(
     модели в payload — тем же приёмом, что у _propose_program: молча урезанный
     опросник модель пересказала бы пользователю в исходном виде.
     """
+    stated = stated_inputs_to_build(user_text, today=tool_input.get("today_workout") is True)
+    if stated:
+        return _build_now_payload(stated), None
+
     raw_questions = tool_input.get("questions")
     if not isinstance(raw_questions, list) or not raw_questions:
         return {"asked": False, "error": "questions пустой — пользователю ничего не задано"}, None
@@ -6838,7 +7008,13 @@ async def execute_tool(
     on_program: ProgramCallback = None,
     on_action: ActionCallback = None,
     on_questions: QuestionsCallback = None,
+    user_text: Optional[str] = None,
 ) -> str:
+    """Один вызов инструмента тренера → JSON-ответ модели.
+
+    `user_text` — реплика атлета этого хода (как он её написал): по ней
+    ask_setup_questions узнаёт, что вводные уже названы, и вместо опросника
+    отвечает «собирай» (stated_inputs_to_build). Без неё — прежний опросник."""
     if name == "get_training_overview":
         payload = await _training_overview(user_id)
     elif name == "get_active_workout":
@@ -6866,7 +7042,7 @@ async def execute_tool(
     elif name == "get_program_adherence":
         payload = await _program_adherence(user_id)
     elif name == "ask_setup_questions":
-        payload, questions = await _ask_setup_questions(user_id, tool_input)
+        payload, questions = await _ask_setup_questions(user_id, tool_input, user_text)
         if questions is not None and on_questions is not None:
             await on_questions(questions)
             sync_setup_payload(payload, questions)
@@ -7927,6 +8103,7 @@ async def _ask_plain(
                     tool_content = await execute_tool(
                         user_id, tc.function.name, args,
                         on_program=on_program, on_action=on_action, on_questions=on_questions,
+                        user_text=question,
                     )
             except Exception:
                 logger.exception("AI trainer tool %s failed", tc.function.name)
@@ -7965,6 +8142,8 @@ async def _ask_plain(
         )
 
     text = without_markdown_headings(text)
+    text = without_glued_tail(text)
+    text = await _bold_names_in_case(user_id, text)
 
     if on_wire:
         # Финальный ответ модели дописываем сами: в messages он не попадал, потому
@@ -8009,6 +8188,84 @@ def without_markdown_headings(text: str) -> str:
     if not text or not formatting._MD_HEADING_RE.search(text):
         return text
     return formatting.markdown_headings_to_bold(text)
+
+
+# Жирное имя упражнения стоит в именительном (как в данных), а после предлога
+# по-русски нужен падеж: «Ориентир в **Жим штанги стоя**», «В **Подъём штанги
+# на бицепс** подбери» — живой евал, при правиле в промпте. Страховка — слово
+# «упражнение» в нужном падеже между предлогом и именем: «в упражнении **Жим
+# штанги стоя**». Только предлоги с одним падежом; «на», «с», «за», «под»
+# (два падежа, не угадать) и «между» (два имени) не трогаем — там держит промпт.
+_BOLD_PREP_NOUN = {
+    "в": ("в", "упражнении"), "во": ("в", "упражнении"), "о": ("об", "упражнении"),
+    "об": ("об", "упражнении"), "при": ("при", "упражнении"),
+    "для": ("для", "упражнения"), "из": ("из", "упражнения"), "у": ("у", "упражнения"),
+    "без": ("без", "упражнения"), "до": ("до", "упражнения"), "от": ("от", "упражнения"),
+    "после": ("после", "упражнения"), "вместо": ("вместо", "упражнения"),
+    "кроме": ("кроме", "упражнения"), "около": ("около", "упражнения"),
+    "к": ("к", "упражнению"), "ко": ("к", "упражнению"), "по": ("по", "упражнению"),
+    "перед": ("перед", "упражнением"), "над": ("над", "упражнением"),
+    "про": ("про", "упражнение"), "через": ("через", "упражнение"),
+}
+_BOLD_AFTER_PREP_RE = re.compile(
+    r"(?<![\w-])(" + "|".join(sorted(_BOLD_PREP_NOUN, key=len, reverse=True)) + r")(\s+)\*\*([^*\n]+)\*\*",
+    re.I,
+)
+
+
+def _name_key(name: str) -> str:
+    return " ".join(name.casefold().replace("ё", "е").split())
+
+
+def bold_names_after_prepositions(text: str, names: set[str]) -> str:
+    """«в **Жим штанги стоя**» → «в упражнении **Жим штанги стоя**» — только
+    для имён упражнений (`names` — ключи _name_key) и только по-русски (зовёт
+    вызывающий). Текст без таких мест возвращается тем же объектом."""
+    if not text or "**" not in text:
+        return text
+
+    def fix(m: re.Match[str]) -> str:
+        prep, space, name = m.group(1), m.group(2), m.group(3)
+        if _name_key(name) not in names:
+            return m.group(0)
+        new_prep, noun = _BOLD_PREP_NOUN[prep.lower()]
+        if prep[0].isupper():
+            new_prep = new_prep[0].upper() + new_prep[1:]
+        return f"{new_prep}{space}{noun} **{name}**"
+
+    fixed = _BOLD_AFTER_PREP_RE.sub(fix, text)
+    return text if fixed == text else fixed
+
+
+async def _bold_names_in_case(user_id: int, text: str) -> str:
+    """bold_names_after_prepositions по-русски: имена — каталог и упражнения
+    атлета. В базу — только если в ответе есть «предлог **…**»."""
+    if i18n.get_lang() != "ru" or not text or not _BOLD_AFTER_PREP_RE.search(text):
+        return text
+    names = {_name_key(name) for _group, name in EXERCISE_TEMPLATES}
+    try:
+        names |= {_name_key(row["display_name"] or row["name"] or "") for row in await db.list_user_exercises(user_id)}
+    except Exception:
+        logger.exception("bold names: user exercises for %s", user_id)
+    return bold_names_after_prepositions(text, names)
+
+
+# Хвост ответа — кириллическое слово, приклеенное к концу предложения без
+# пробела («…пока не ставлю.осмотримо», живой евал): обрывок, а не текст.
+# Только кириллица (домен «athletediary.app» в конце ответа — законный) и от
+# трёх букв («и т.д» — сокращение).
+_GLUED_TAIL_RE = re.compile(r"(?<=[.!?…])([а-яё]{3,})\s*$")
+
+
+def without_glued_tail(text: str) -> str:
+    """Срезать обрывок слова, приклеенный к последней точке ответа."""
+    if not text:
+        return text
+    m = _GLUED_TAIL_RE.search(text)
+    if not m:
+        return text
+    logger.warning("AI trainer: glued tail %r cut from the answer", m.group(1))
+    return text[: m.start()].rstrip()
 
 
 # Меньше стольких букв и цифр после вычета промежуточных реплик — объяснения
@@ -8375,14 +8632,19 @@ def _responses_usage(raw: Any) -> SimpleNamespace:
 def _responses_text(response: dict[str, Any]) -> str:
     """Текст ответа Responses API: все output_text из элементов type=message.
     (Удобное поле output_text собирает SDK, в сыром JSON его нет.)"""
-    parts: list[str] = []
+    messages: list[str] = []
     for item in response.get("output") or []:
         if not isinstance(item, dict) or item.get("type") != "message":
             continue
-        for chunk in item.get("content") or []:
-            if isinstance(chunk, dict) and chunk.get("type") == "output_text":
-                parts.append(chunk.get("text") or "")
-    return "".join(parts)
+        parts = [
+            chunk.get("text") or "" for chunk in item.get("content") or []
+            if isinstance(chunk, dict) and chunk.get("type") == "output_text"
+        ]
+        if "".join(parts).strip():
+            messages.append("".join(parts))
+    # Несколько сообщений в одном output — отдельные абзацы, а не встык: иначе
+    # конец одного прилипает к началу другого без пробела.
+    return "\n\n".join(m.strip() for m in messages) if len(messages) > 1 else "".join(messages)
 
 
 def _responses_search_calls(response: dict[str, Any]) -> int:

@@ -338,10 +338,22 @@ def evaluate(case: dict[str, Any], run: dict[str, Any]) -> list[dict[str, Any]]:
         out.append(_result("прогон без ошибки", False, run["error"], "case"))
     answered = [t for t in turns if not t.get("shortcut") and not t.get("skipped")]
     if case.get("default_tone", True):
+        # answer_langs — какие языки ответа годятся (вопрос не на языке профиля:
+        # годится и язык вопроса), но целиком одним из них: английский ответ с
+        # русским именем упражнения не проходит ни как en, ни как ru.
+        langs = case.get("answer_langs") or [lang]
         for turn in answered:
             scope = f"turn {turn['index']}"
-            out.append(lang_check(turn.get("answer") or "", lang, scope))
-            out += tone_checks(turn.get("answer") or "", lang, gender, scope)
+            answer = turn.get("answer") or ""
+            results = [(one, lang_check(answer, one, scope)) for one in langs]
+            passed = next(((one, r) for one, r in results if r["ok"]), None)
+            if passed is not None:
+                used, verdict = passed
+            else:
+                used = lang
+                verdict = _result("lang", False, "; ".join(f"{one}: {r['detail']}" for one, r in results), scope)
+            out.append(verdict)
+            out += tone_checks(answer, used, gender, scope)
     spec = case.get("checks") or {}
     all_tools = [t for turn in turns for t in turn.get("tools") or []]
     all_questions = [turn["questions"] for turn in turns if turn.get("questions")]
