@@ -25,6 +25,7 @@ web_search (_openai_web_search_findings), без наших DB-инструме�
 """
 
 import asyncio
+import collections
 import contextlib
 import contextvars
 import datetime as dt
@@ -283,7 +284,7 @@ def _message_wire_chars(backend: Optional["ChatBackend"], message: dict[str, Any
     мест вызова: модель одна.
     """
     payload: Any = _responses_input([message])
-    return len(json.dumps(payload, ensure_ascii=False)) + 1
+    return len(json.dumps(payload, ensure_ascii=False)) + 1 + _PHOTO_WIRE_CHARS * len(_photo_refs(message))
 
 
 def _turn_starts(history: list[dict[str, Any]]) -> list[int]:
@@ -371,6 +372,8 @@ def _summary_transcript(messages: list[dict[str, Any]]) -> str:
             )
         else:
             text = content or ""
+        if role == "user" and _photo_refs(m):
+            text = f"{text}\n[приложил фото]"
         if role == "user" and text.strip():
             lines.append(f"Атлет: {clip(text, _SUMMARY_MESSAGE_MAX_CHARS)}")
         elif role == "assistant":
@@ -475,7 +478,9 @@ async def _step_trimmed_history(
         head = [old_summary]
     else:
         head = []
-    window = head + kept
+    # Префикс всё равно переписан — здесь же из вида уходят старые фото (см.
+    # PHOTO_REFS_KEY): бесплатно для кэша, в отличие от отдельной правки.
+    window = head + _photos_out_of_view(kept, config.AI_PHOTO_VISIBLE_TURNS)
     logger.info(
         "AI trainer history step-trim %s→%s, summary %s chars (user %s, %s→%s символов)",
         len(history), len(window), len(summary or ""), user_id,
@@ -838,7 +843,7 @@ def _wire_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     (OPENAI_OUTPUT_KEY) и наша пометка заметки о начале разговора
     (HISTORY_SUMMARY_KEY) — не поля chat-сообщения, их снимаем. Главный цикл
     сюда не ходит — он собирает input Responses API сам (_responses_input)."""
-    private = ("reasoning_content", OPENAI_OUTPUT_KEY, HISTORY_SUMMARY_KEY)
+    private = ("reasoning_content", OPENAI_OUTPUT_KEY, HISTORY_SUMMARY_KEY, PHOTO_REFS_KEY)
     if not any(key in m for m in messages for key in private):
         return messages
     return [
@@ -1524,6 +1529,12 @@ archive_exercises). Если из фразы не ясно — спроси, а 
 этикетку продукта или экран трекера. Внимательно посмотри на изображение и
 ответь по существу того, что на нём видно; если подписи к фото нет, сам
 определи, что от тебя хотят, исходя из содержимого фото.
+Фото из прошлых сообщений этого разговора, пока оно есть в истории картинкой, ты
+видишь так же, как новое. Вопрос вдогонку («а тут хип флексоры не больше
+работают?», «я же скинул фото выше») — смотри на тот снимок и отвечай; не проси
+прислать фото, которое видишь. Пометка в квадратных скобках вместо фото значит,
+что снимок старый и из разговора уже ушёл: так и скажи и попроси прислать его
+снова, а не «потерял доступ».
 
 В контексте разговора тебе передают только последние реплики. Если пользователь
 ссылается на что-то более раннее, чего в контексте нет («я тебе говорил про
@@ -1566,6 +1577,12 @@ archive_exercises). Если из фразы не ясно — спроси, а 
   «посмотрел», никогда «создала», «добавила», «учла».
 - Шутку и ролевую игру атлета («ты теперь мой кот», «будь пиратом») поддержи
   максимум одной репликой — и обратно к тренировкам.
+- Связки — по смыслу: «но», «однако», «зато» — только когда правда
+  противопоставляешь тому, что сказал атлет или ты сам строкой выше. Не спорь с
+  мифом, которого атлет не называл. На вопрос «как по науке» / «правда ли, что…»:
+  первой строкой вердикт («Нет, не будут.»), дальше почему — 1–2 факта простыми
+  словами (термин вроде «адаптационный резерв» — только если атлет сам его
+  ввёл, иначе объясни словами), потом что делать.
 - Будь лаконичнее и не разводь воду: без вступлений, без пересказа вопроса и без
   повторения в конце того, что уже сказал выше. Широкий вопрос — не повод выложить
   всё сразу: дай главное, а детали предложи копнуть, если нужно.
@@ -6968,6 +6985,8 @@ async def ask(
     on_wire: Optional[Callable[[list[dict[str, Any]]], Awaitable[None]]] = None,
     on_limit: Optional[Callable[[Any], Awaitable[None]]] = None,
     subject: Any = None,
+    image_refs: Optional[list[dict[str, Any]]] = None,
+    photo_loader: "Optional[PhotoLoader]" = None,
 ) -> str:
     """Один вопрос пользователя → готовый текст ответа.
 
@@ -6995,8 +7014,13 @@ async def ask(
 
     image_data_url — опционально, фото, которое пользователь прислал вместе с этим
     вопросом (data: URL, base64), или список таких (приложение шлёт до трёх фото
-    к одному вопросу). Передаётся только в текущий ход; в history фото
-    не попадают — модель не сможет пересмотреть их позже, только вспомнить по тексту.
+    к одному вопросу). image_refs — ссылки на те же снимки по порядку (бот —
+    `{"tg": file_id}`, приложение — `{"chat": имя файла, "mime": …}`): с ними
+    в history ложится ссылка, и фото видно на следующих ходах (см.
+    PHOTO_REFS_KEY); без них — сразу пометка PHOTO_GONE_NOTE. photo_loader —
+    как собрать картинку по ссылке бота (`tg`); ссылки приложения ai_trainer
+    читает с диска сам. Бот передаёт его на каждом ходу: фото из прошлых ходов
+    собираются и на текстовом вопросе.
 
     video_context — опционально, наблюдения по присланному видео (см.
     video_analysis.to_context_block). Приезжает контекстом ровно как результаты
@@ -7061,8 +7085,11 @@ async def ask(
     # сравнения костов до/после, а не архитектурное решение.
     gate = GateVerdict(search=False, data=True, ok=True)
     # Модель — одна на весь ход, выбрана здесь. Ход с фото — vision_backend()
-    # (config.OPENAI_VISION_MODEL, по умолчанию та же Luna).
-    backend = vision_backend() if image_data_url else await chat_backend(user_id)
+    # (config.OPENAI_VISION_MODEL, по умолчанию та же Luna) — и ход, в истории
+    # которого ещё видно фото прошлых ходов (PHOTO_REFS_KEY).
+    backend = (
+        vision_backend() if image_data_url or _has_visible_photos(history) else await chat_backend(user_id)
+    )
     if video_context:
         # Разбор ролика решается кадрами, а не сетью: наблюдения уже приехали от
         # модели, которая его смотрела. Гейт же судит по тексту вопроса, и на
@@ -7129,17 +7156,160 @@ async def ask(
         user_id, question, history, image_data_url, search_context, on_status, on_program,
         on_action, on_chunk, video_context, with_tools=with_tools,
         on_reasoning=on_reasoning, on_questions=on_questions, on_wire=on_wire,
-        subject=subject, backend=backend,
+        subject=subject, backend=backend, image_refs=image_refs, photo_loader=photo_loader,
     )
 
 
-# Вместо фото в сохранённой истории (см. ask_plain): модель знает, что снимок
-# был, но на следующих ходах его не видит — и не придумывает, что на нём.
+# ---------- фото в разговоре: видно на следующих ходах ----------
+#
+# Раньше фото жило ровно один ход: в сохранённую историю вместо него вставала
+# пометка, и на «а хип флексоры тут не больше работают?» следом за снимком
+# тренер честно отвечал «без фото не могу, пришли ещё раз» — хотя у атлета фото
+# висит в чате строкой выше. Теперь в истории лежит ССЫЛКА на снимок (ключ
+# PHOTO_REFS_KEY у user-сообщения, текст вопроса — обычной строкой), а сама
+# картинка собирается в data: URL заново под каждый запрос (_materialize_photos):
+#
+# - бот — file_id Telegram (`{"tg": file_id}`): файл и так живёт в Telegram,
+#   сервер его не хранит, а скачивает тот же file_id байт в байт тем же;
+# - приложение — имя файла истории чата (`{"chat": имя, "mime": …}`,
+#   chat_attachments.py), который и так хранится ради экрана чата.
+#
+# base64 в FSM-файле и в wire_json не лежит никогда. Ссылка — приватное поле:
+# провайдеру уходит только собранный content (_responses_input берёт
+# role/content, _wire_messages его снимает).
+#
+# Кэш. Фото в неизменном префиксе дешёвое: ~800 токенов картинки по ставке
+# кэша (10%) на каждом следующем раунде. Переписать сообщение — промах по всей
+# истории за ним, это дороже. Поэтому снимок уходит из вида только там, где
+# префикс и так переписан, — на срезе ступенькой (_step_trimmed_history): тогда
+# фото старше config.AI_PHOTO_VISIBLE_TURNS вопросов становятся пометкой
+# PHOTO_GONE_NOTE. Исключение — потолок config.AI_PHOTO_MAX_VISIBLE снимков
+# разом: его переступили — старые уходят сразу, ценой одного промаха.
+PHOTO_REFS_KEY = "photo_refs"
+
+# Сколько символов окна засчитываем за одно фото в истории (_message_wire_chars):
+# ссылка короткая, а модели уезжает картинка на сотни токенов — без веса окно
+# с фото резалось бы позже, чем надо.
+_PHOTO_WIRE_CHARS = 3000
+
+# Вместо фото в сохранённой истории — когда снимок вышел из вида (см. выше) или
+# сохранить ссылку не вышло. Модель знает, что снимок был, но больше его не
+# видит — и не придумывает, что на нём. И не говорит «потерял доступ»: для
+# атлета фото висит в чате, честнее — «оно было раньше и из разговора ушло».
 PHOTO_GONE_NOTE = (
-    "[К этому сообщению было приложено фото. Сейчас его у тебя нет: о нём ты "
-    "знаешь только то, что сам сказал в ответе. Не придумывай деталей снимка — "
-    "если для ответа нужно фото, попроси прислать его ещё раз.]"
+    "[К этому сообщению атлет прикладывал фото. Оно было раньше в разговоре и "
+    "сейчас уже вне твоего поля зрения: о нём ты знаешь только то, что сам "
+    "сказал в ответе. Не придумывай деталей снимка. Если для ответа нужен сам "
+    "снимок — скажи, что это фото было раньше и из разговора уже ушло, и попроси "
+    "прислать его ещё раз; не говори, что потерял к нему доступ.]"
 )
+
+# Достаёт data: URL по ссылке из PHOTO_REFS_KEY, или None — снимка больше нет.
+PhotoLoader = Callable[[dict[str, Any]], Awaitable[Optional[str]]]
+
+# Последние собранные снимки: следующий вопрос о том же фото не ходит в
+# Telegram и на диск снова. Ключ — ссылка, значение — data: URL.
+_PHOTO_CACHE: "collections.OrderedDict[str, str]" = collections.OrderedDict()
+_PHOTO_CACHE_MAX = 8
+_PHOTO_CACHE_MAX_CHARS = 4 * 1024 * 1024
+
+
+def _photo_refs(message: dict[str, Any]) -> list[dict[str, Any]]:
+    refs = message.get(PHOTO_REFS_KEY)
+    return [r for r in refs if isinstance(r, dict)] if isinstance(refs, list) else []
+
+
+def _photo_gone(message: dict[str, Any]) -> dict[str, Any]:
+    """Копия user-сообщения с фото: ссылки сняты, в тексте — пометка."""
+    out = {k: v for k, v in message.items() if k != PHOTO_REFS_KEY}
+    out["content"] = f"{message.get('content') or ''}\n\n{PHOTO_GONE_NOTE}"
+    return out
+
+
+def _photos_out_of_view(
+    history: list[dict[str, Any]], keep_turns: int, *, max_visible: Optional[int] = None,
+) -> list[dict[str, Any]]:
+    """История, где фото старше keep_turns вопросов атлета ушли из вида.
+
+    max_visible — потолок: снимков в виду больше — сначала уходят старше
+    keep_turns, не хватило — самые старые до потолка. Ничего не поменялось —
+    тот же объект (префикс не трогаем)."""
+    with_photos = [i for i, m in enumerate(history) if m.get("role") == "user" and _photo_refs(m)]
+    if not with_photos:
+        return history
+    if max_visible is not None and sum(len(_photo_refs(history[i])) for i in with_photos) <= max_visible:
+        return history
+    user_idx = [i for i, m in enumerate(history) if m.get("role") == "user"]
+
+    def age(i: int) -> int:
+        return sum(1 for j in user_idx if j > i)
+
+    gone = {i for i in with_photos if age(i) >= keep_turns}
+    if max_visible is not None:
+        visible = [i for i in with_photos if i not in gone]
+        while visible and sum(len(_photo_refs(history[i])) for i in visible) > max_visible:
+            gone.add(visible.pop(0))
+    if not gone:
+        return history
+    return [_photo_gone(m) if i in gone else m for i, m in enumerate(history)]
+
+
+def _has_visible_photos(history: list[dict[str, Any]]) -> bool:
+    return any(m.get("role") == "user" and _photo_refs(m) for m in history)
+
+
+async def _load_chat_photo(ref: dict[str, Any]) -> Optional[str]:
+    """Ссылка приложения — файл истории чата (chat_attachments.py)."""
+    import chat_attachments  # локально: модулю тренера каталог вложений нужен только тут
+
+    name = ref.get("chat")
+    if not isinstance(name, str):
+        return None
+    return await asyncio.to_thread(chat_attachments.read_data_url, name, ref.get("mime"))
+
+
+async def _load_photo(ref: dict[str, Any], loader: Optional[PhotoLoader]) -> Optional[str]:
+    key = json.dumps(ref, sort_keys=True, ensure_ascii=False)
+    cached = _PHOTO_CACHE.get(key)
+    if cached is not None:
+        _PHOTO_CACHE.move_to_end(key)
+        return cached
+    try:
+        url = await loader(ref) if loader is not None and "chat" not in ref else await _load_chat_photo(ref)
+    except Exception:
+        logger.warning("AI trainer: фото из истории не собралось (%s)", key, exc_info=True)
+        return None
+    if url and len(url) <= _PHOTO_CACHE_MAX_CHARS:
+        _PHOTO_CACHE[key] = url
+        while len(_PHOTO_CACHE) > _PHOTO_CACHE_MAX:
+            _PHOTO_CACHE.popitem(last=False)
+    return url
+
+
+async def _materialize_photos(
+    history: list[dict[str, Any]], loader: Optional[PhotoLoader],
+) -> list[dict[str, Any]]:
+    """История для запроса: у сообщений со ссылками на фото — сами картинки.
+
+    Сообщения без фото — теми же объектами. Снимок не нашёлся (файл стёрт,
+    Telegram не отдал) — пометка вместо него, как у ушедшего из вида."""
+    if not _has_visible_photos(history):
+        return history
+    out: list[dict[str, Any]] = []
+    for m in history:
+        refs = _photo_refs(m) if m.get("role") == "user" else []
+        if not refs:
+            out.append(m)
+            continue
+        urls = [await _load_photo(ref, loader) for ref in refs]
+        if not all(urls):
+            out.append(_photo_gone(m))
+            continue
+        out.append({
+            "role": "user",
+            "content": _plain_user_content(str(m.get("content") or ""), urls),
+        })
+    return out
 
 
 def _plain_user_content(question: str, image_data_url: Optional[str | list[str]]) -> Any:
@@ -7617,12 +7787,19 @@ async def _ask_plain(
     on_wire: Optional[Callable[[list[dict[str, Any]]], Awaitable[None]]] = None,
     subject: Any = None,
     backend: Optional[ChatBackend] = None,
+    image_refs: Optional[list[dict[str, Any]]] = None,
+    photo_loader: "Optional[PhotoLoader]" = None,
 ) -> str:
     # Один бэкенд на весь ход: все раунды и объяснение программы — им (см. ask).
     client = backend if backend is not None else await chat_backend(user_id)
     # Окно истории — до сборки запроса: ниже верхнего порога это та же история
     # тем же объектом, выше — срез ступенькой с заметкой (см. HISTORY_SUMMARY_KEY).
     history = await _step_trimmed_history(user_id, history, client)
+    # Фото прошлых ходов — в виду до среза (см. PHOTO_REFS_KEY); потолок разом —
+    # единственный случай, когда снимок уходит посреди окна.
+    history = _photos_out_of_view(
+        history, config.AI_PHOTO_VISIBLE_TURNS, max_visible=config.AI_PHOTO_MAX_VISIBLE,
+    )
     # Шапка запроса: общий системный промпт и — в режиме «программа атлету» —
     # заметка режима вторым системным сообщением. В историю (on_wire) шапка не
     # входит: она собирается заново на каждом ходе и байт-в-байт одинакова
@@ -7633,7 +7810,8 @@ async def _ask_plain(
     round_kwargs: dict[str, Any] = {}
     if subject is not None:
         round_kwargs = {"tools": subject.tools, "cache_scope": subject.cache_scope}
-    messages: list[dict[str, Any]] = [*head, *history]
+    # В запрос — с картинками, в сохранённую историю (on_wire) — со ссылками.
+    messages: list[dict[str, Any]] = [*head, *await _materialize_photos(history, photo_loader)]
     if video_context:
         messages.append({"role": "system", "content": video_context})
     if search_context:
@@ -7660,9 +7838,10 @@ async def _ask_plain(
         gender_line = _gender_line(await db.get_user(user_id))
         if gender_line:
             question_with_date += f"\n{gender_line}"
-    messages.append(
-        {"role": "user", "content": _plain_user_content(question_with_date, image_data_url)}
-    )
+    current_question: dict[str, Any] = {
+        "role": "user", "content": _plain_user_content(question_with_date, image_data_url),
+    }
+    messages.append(current_question)
 
     if on_status and _is_program_build_turn(question):
         # Сборка программы: модель с рассуждением молчит до первого вызова
@@ -7794,21 +7973,23 @@ async def _ask_plain(
         # префикс, что закэширован.
         final: dict[str, Any] = {"role": "assistant", "content": text}
         final.update(_reasoning_fields(reasoning))
-        wire = messages[len(head):] + [final]  # без шапки: она собирается заново на каждый ход
-        # Фото в историю не кладём: это база64 на мегабайты в FSM-файле и повторная
-        # плата за image-токены на каждом следующем вопросе. Подменяем на текст
-        # вопроса — префикс рвётся с этого сообщения, но всё, что до него (шапка на
-        # одиннадцать тысяч токенов и прошлые ходы), продолжает попадать в кэш.
-        #
-        # Но и молча терять фото нельзя: следующий ход видел бы вопрос «как тебе
-        # форма?» и свой ответ про снимок, а самого снимка — нет, и модель
-        # достраивала детали, которых на фото не было (живой случай: атлет без
-        # майки, а тренер на «а грудь?» ответил «майка закрывает»). Пометка
-        # говорит, что фото было и больше не видно.
+        # Без шапки: она собирается заново на каждый ход. История — в
+        # сохранённом виде (ссылки на фото, не base64), дальше — этот ход.
+        wire = history + messages[len(head) + len(history):] + [final]
+        # Фото этого хода — ссылкой (PHOTO_REFS_KEY): следующий вопрос «а тут
+        # хип флексоры не больше работают?» снова его увидит. Ссылок нет (не
+        # сохранилось, другой вызывающий) — сразу пометка: молча терять фото
+        # нельзя, иначе следующий ход видит свой ответ про снимок без снимка и
+        # достраивает детали (живой случай: атлет без майки, а тренер на
+        # «а грудь?» ответил «майка закрывает»).
         if image_data_url:
-            for m in wire:
-                if m.get("role") == "user" and not isinstance(m.get("content"), str):
-                    m["content"] = f"{question_with_date}\n\n{PHOTO_GONE_NOTE}"
+            urls = [image_data_url] if isinstance(image_data_url, str) else list(image_data_url)
+            saved: dict[str, Any] = {"role": "user", "content": question_with_date}
+            if image_refs and len(image_refs) == len(urls):
+                saved[PHOTO_REFS_KEY] = [dict(ref) for ref in image_refs]
+            else:
+                saved = _photo_gone(saved)
+            wire = [saved if m is current_question else m for m in wire]
         # Окно уже нарезано в начале хода (_step_trimmed_history): здесь
         # сохраняем ровно то, что уехало, — следующий ход допишет к нему.
         await on_wire(wire)

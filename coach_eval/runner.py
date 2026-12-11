@@ -336,9 +336,13 @@ async def run_case(
                 if isinstance(spec, str):
                     spec = {"say": spec}
                 question: Optional[str] = None
+                photos: Optional[tuple[list[str], list[dict[str, Any]]]] = None
                 if "say" in spec:
                     turn["kind"] = "say"
                     question = spec["say"]
+                    if spec.get("photo"):
+                        photos = _case_photos(telegram_id, spec["photo"])
+                        turn["photo"] = spec["photo"]
                     # Новая реплика вместо ответа на опросник — опросник брошен.
                     setup = {} if setup.get("questions") else setup
                 elif "i18n" in spec or "preset" in spec:
@@ -380,7 +384,7 @@ async def run_case(
                     raise RuntimeError(f"ход {turn['index']}: непонятный ход {spec!r}")
 
                 turn["question"] = question
-                await _ask_turn(turn, telegram_id, question, history, setup, timeout)
+                await _ask_turn(turn, telegram_id, question, history, setup, timeout, photos=photos)
                 history = turn.pop("_wire", None) or history + [
                     {"role": "user", "content": question}, {"role": "assistant", "content": turn.get("answer") or ""},
                 ]
@@ -410,9 +414,31 @@ async def run_case(
     return run
 
 
+def _case_photos(user_id: int, spec: Any) -> tuple[list[str], list[dict[str, Any]]]:
+    """Фото хода кейса (путь от корня репозитория или список) → data: URL и
+    ссылки, как у /v1: файл ложится во временный каталог вложений чата
+    (chat_attachments), и на следующих ходах тренер видит его по ссылке
+    (ai_trainer.PHOTO_REFS_KEY)."""
+    import base64
+
+    import chat_attachments
+
+    urls: list[str] = []
+    refs: list[dict[str, Any]] = []
+    for rel in [spec] if isinstance(spec, str) else list(spec):
+        path = REPO_ROOT / rel
+        raw = path.read_bytes()
+        ext = path.suffix.lower().lstrip(".")
+        mime = "image/png" if ext == "png" else "image/webp" if ext == "webp" else "image/jpeg"
+        urls.append(f"data:{mime};base64," + base64.b64encode(raw).decode())
+        refs.append({"chat": chat_attachments.save_photo(user_id, raw, ext), "mime": mime})
+    return urls, refs
+
+
 async def _ask_turn(
     turn: dict[str, Any], user_id: int, question: str, history: list[dict[str, Any]],
     setup: dict[str, Any], timeout: float,
+    photos: Optional[tuple[list[str], list[dict[str, Any]]]] = None,
 ) -> None:
     """Один ход к модели — как api_v1_ai._run_turn, без квоты и записи хода."""
     bucket: list[dict[str, Any]] = []
@@ -445,6 +471,7 @@ async def _ask_turn(
             ai_trainer.ask(
                 user_id, question, history=history, on_program=on_program, on_action=on_action,
                 on_questions=on_questions, on_wire=on_wire,
+                **({"image_data_url": photos[0], "image_refs": photos[1]} if photos else {}),
             ),
             timeout=timeout,
         )

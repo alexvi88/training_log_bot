@@ -1238,6 +1238,49 @@ async def test_ask_with_photo_passes_image_to_model(fresh_db, client_factory, mo
 
 
 @pytest.mark.asyncio
+async def test_photo_follow_up_sees_the_saved_file_and_wire_holds_no_base64(
+    fresh_db, client_factory, monkeypatch, chat_media_dir
+):
+    """Фото + вопрос, затем вопрос вдогонку: второй запрос к модели несёт тот же
+    снимок (из файла истории чата), а wire_json — только ссылку на файл."""
+    import json as _json
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from luna_fakes import as_luna
+
+    monkeypatch.setattr(ai_trainer, "is_configured", lambda: True)
+    ai_trainer._PHOTO_CACHE.clear()
+    data_url = _image_data_url(payload=b"\xff\xd8-knee-raise")
+
+    def reply(text):
+        message = SimpleNamespace(content=text, tool_calls=None, reasoning_content=None)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    fake = as_luna(SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
+        create=AsyncMock(side_effect=[reply("Подъём коленей в висе."), reply("Да, сгибатели бедра.")]),
+    ))))
+    monkeypatch.setattr(ai_trainer, "_get_client", lambda: fake)
+    client = await _linked_client(fresh_db, client_factory)
+
+    resp = await client.post("/ai/ask", json={"question": "норм вместо скручиваний?", "image_data_url": data_url})
+    assert resp.status_code == 200, resp.text
+    wire = await fresh_db.get_ai_conversation_wire_history(111)
+    assert "base64" not in _json.dumps(wire)
+    (name,) = [p.name for p in chat_media_dir.glob("u111_*.jpg")]
+    assert wire[0][ai_trainer.PHOTO_REFS_KEY] == [{"chat": name, "mime": "image/jpeg"}]
+
+    resp = await client.post("/ai/ask", json={"question": "а хип флексоры тут не больше работают?"})
+    assert resp.status_code == 200, resp.text
+    images = [
+        part["image_url"] for item in fake.requests[-1]["input"] if isinstance(item.get("content"), list)
+        for part in item["content"] if part.get("type") == "input_image"
+    ]
+    assert images == [data_url]
+    ai_trainer._PHOTO_CACHE.clear()
+
+
+@pytest.mark.asyncio
 async def test_ask_with_photo_and_caption_uses_caption_as_question(fresh_db, client_factory, monkeypatch):
     monkeypatch.setattr(ai_trainer, "is_configured", lambda: True)
     data_url = _image_data_url()
