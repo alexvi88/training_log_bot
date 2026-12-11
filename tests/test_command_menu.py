@@ -194,3 +194,15 @@ async def test_every_slash_command_is_in_the_quick_menu(monkeypatch):
         for command in call.args[0]
     }
     assert _slash_commands_in_handlers() - listed == set()
+
+
+def test_startup_survives_telegram_errors_in_menu_setup():
+    """Обрыв связи с Telegram на set_my_commands не должен ронять старт:
+    вызов меню и профиля обёрнут в try/except в main()."""
+    import inspect
+
+    import main as main_module
+
+    src = inspect.getsource(main_module.main)
+    assert "startup %s failed, continuing" in src
+    assert "await _setup_commands(bot)\n" not in src

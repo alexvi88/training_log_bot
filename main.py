@@ -498,8 +498,14 @@ async def main() -> None:
     # the bottom of the chat, instead of always being deleted and resent.
     bot.session.middleware(chat_bottom.TrackOutgoingMessages())
     review_watch.set_bot(bot)  # зеркало действий ревьюера админу
-    await _setup_commands(bot)
-    await bot_profile.sync_bot_profile(bot)
+    # Меню команд и профиль бота — косметика: обрыв связи с Telegram на старте
+    # (ConnectionResetError после деплоя) раньше ронял весь процесс, а с ним и
+    # REST приложения. Сбой — в лог, следующий старт зальёт заново.
+    for step, call in (("set_my_commands", _setup_commands), ("bot profile sync", bot_profile.sync_bot_profile)):
+        try:
+            await asyncio.wait_for(call(bot), timeout=60)
+        except Exception:
+            logging.exception("startup %s failed, continuing", step)
     # Username бота нужен REST-у для ссылок «Мои ссылки» (у HTTP-запроса
     # бота под рукой нет): греем кэш при старте, сбой не мешает запуску.
     try:
