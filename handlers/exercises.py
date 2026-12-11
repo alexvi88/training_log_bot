@@ -673,6 +673,11 @@ def _exercise_edit_menu_keyboard(ex, bodyweight_editable: bool = False) -> Inlin
     # у фото, приехавшего из приложения, file_id пустой, но удалять там есть что.
     if exercise_photos.has_photo(ex):
         b.button(text=i18n.t("exercises.btn.delete_photo"), callback_data=f"exm:delphotoask:{ex['id']}")
+    # Картинки техники каталога: убрать у вариации или вернуть — та же запись,
+    # что `media_hidden` у PATCH /v1/exercises/{id}. Только где есть что убирать.
+    if exercise_media.has_catalog_media(ex):
+        key = "exercises.btn.media_off" if exercise_media.media_hidden(ex) else "exercises.btn.media_on"
+        b.button(text=i18n.t(key), callback_data=f"exm:media:{ex['id']}")
     if bodyweight_editable:
         b.button(**_bodyweight_button(ex, "edit"))
         b.button(**_cardio_button(ex, "edit"))
@@ -715,6 +720,23 @@ async def exm_toggle_bodyweight(callback: CallbackQuery, state: FSMContext):
     await ui.safe_edit(callback, text, reply_markup=kb, parse_mode="HTML")
     toast = "exercises.bodyweight_toast_on" if bodyweight else "exercises.bodyweight_toast_off"
     await callback.answer(i18n.t(toast))
+
+
+@router.callback_query(F.data.startswith("exm:media:"))
+async def exm_toggle_media(callback: CallbackQuery, state: FSMContext):
+    """«🖼 Картинки техники»: убрать клип и кадры каталога у этого упражнения
+    или вернуть их (db.set_exercise_media_hidden, как PATCH `media_hidden`)."""
+    ex = await db.get_exercise(int(callback.data.split(":")[2]))
+    if ex is None or ex["user_id"] != callback.from_user.id:
+        await ui.alert_exercise_not_found(callback)
+        return
+    hidden = not exercise_media.media_hidden(ex)
+    await db.set_exercise_media_hidden(ex["id"], hidden)
+    ex = await db.get_exercise(ex["id"])
+    await state.set_state(ExerciseManage.picking_exercise)
+    text, kb = await _exercise_edit_menu_payload(ex)
+    await ui.safe_edit(callback, text, reply_markup=kb, parse_mode="HTML")
+    await callback.answer(i18n.t("exercises.media_toast_off" if hidden else "exercises.media_toast_on"))
 
 
 @router.callback_query(F.data.startswith("exm:editmenu:"))
@@ -1078,12 +1100,74 @@ async def exm_unmerge(callback: CallbackQuery, state: FSMContext):
     await callback.answer()
 
 
-def _copy_prompt_keyboard(ex_id: int) -> InlineKeyboardMarkup:
-    """Под вопросом об имени копии — только «✖️ Отмена» обратно в карточку.
-    «Оставить как есть» здесь нет и быть не может: то же имя запрещено."""
+def _copy_option_buttons(b: InlineKeyboardBuilder, options: dict) -> None:
+    """Переключатели «брать с собой или нет» под вопросом об имени копии —
+    картинки техники (и своё фото) и описание; только то, что у источника
+    правда есть (`_copy_options`). Тап — exm:copyopt, выбор живёт в FSM до
+    имени и уходит в db.copy_exercise / copy_template_exercise."""
+    if options.get("has_media"):
+        key = "exercises.btn.copy_media_keep" if options.get("keep_media", True) else "exercises.btn.copy_media_drop"
+        b.button(text=i18n.t(key), callback_data="exm:copyopt:media")
+    if options.get("has_description"):
+        key = "exercises.btn.copy_desc_keep" if options.get("keep_description", True) else "exercises.btn.copy_desc_drop"
+        b.button(text=i18n.t(key), callback_data="exm:copyopt:desc")
+
+
+def _copy_prompt_keyboard(ex_id: int, options: dict | None = None) -> InlineKeyboardMarkup:
+    """Под вопросом об имени копии — переключатели картинок и описания и
+    «✖️ Отмена» обратно в карточку. «Оставить как есть» здесь нет и быть не
+    может: то же имя запрещено."""
     b = InlineKeyboardBuilder()
+    _copy_option_buttons(b, options or {})
     b.button(text=i18n.t("exercises.btn.copy_cancel"), callback_data=f"exm:ex:{ex_id}")
+    b.adjust(1)
     return b.as_markup()
+
+
+def _copy_options(source, *, template: bool) -> dict:
+    """Что из картинок и описания у источника копии есть — под это и
+    переключатели; по умолчанию всё берём (как было до выбора)."""
+    if template:
+        has_media = exercise_media.has_catalog_media(source)
+        has_description = bool(exercise_descriptions.get_description(source["name"], i18n.get_lang()))
+    else:
+        has_media = exercise_photos.has_photo(source) or (
+            exercise_media.has_catalog_media(source) and not exercise_media.media_hidden(source)
+        )
+        has_description = bool(source["description"])
+    return {
+        "has_media": has_media, "has_description": has_description,
+        "keep_media": True, "keep_description": True,
+    }
+
+
+async def _copy_keyboard_from_state(state: FSMContext) -> InlineKeyboardMarkup | None:
+    data = await state.get_data()
+    options = data.get("exm_copy_options") or {}
+    if data.get("exm_copy_template_id"):
+        return _template_copy_prompt_keyboard(data["exm_copy_template_id"], options)
+    if data.get("exm_copy_source_id"):
+        return _copy_prompt_keyboard(data["exm_copy_source_id"], options)
+    return None
+
+
+@router.callback_query(StateFilter(ExerciseManage.copying_name), F.data.startswith("exm:copyopt:"))
+async def exm_copy_option(callback: CallbackQuery, state: FSMContext):
+    """Переключить «картинки / описание: беру или нет» под вопросом об имени
+    копии — та же развилка, что `keep_media`/`keep_description` у
+    POST /v1/exercises/{id}/copy и /v1/exercise-templates/{id}/copy."""
+    which = callback.data.split(":")[2]
+    data = await state.get_data()
+    options = dict(data.get("exm_copy_options") or {})
+    field = {"media": "keep_media", "desc": "keep_description"}.get(which)
+    if field is not None:
+        options[field] = not options.get(field, True)
+        await state.update_data(exm_copy_options=options)
+    keyboard = await _copy_keyboard_from_state(state)
+    if keyboard is not None:
+        with suppress(TelegramBadRequest):
+            await callback.message.edit_reply_markup(reply_markup=keyboard)
+    await callback.answer()
 
 
 @router.callback_query(F.data.startswith("exm:copystart:"))
@@ -1095,12 +1179,16 @@ async def exm_copy_start(callback: CallbackQuery, state: FSMContext):
     if ex is None or ex["user_id"] != callback.from_user.id:
         await ui.alert_exercise_not_found(callback)
         return
-    await state.update_data(exm_exercise_id=ex_id, exm_copy_source_id=ex_id, exm_copy_template_id=None)
+    options = _copy_options(ex, template=False)
+    await state.update_data(
+        exm_exercise_id=ex_id, exm_copy_source_id=ex_id, exm_copy_template_id=None,
+        exm_copy_options=options,
+    )
     await state.set_state(ExerciseManage.copying_name)
     await ui.safe_edit(
         callback,
         i18n.t("exercises.copy.prompt", source=escape(ex["name"])),
-        reply_markup=_copy_prompt_keyboard(ex_id),
+        reply_markup=_copy_prompt_keyboard(ex_id, options),
         parse_mode="HTML",
     )
     await callback.answer()
@@ -1120,20 +1208,25 @@ async def exm_template_copy_start(callback: CallbackQuery, state: FSMContext):
     if template is None or not template["is_template"]:
         await callback.answer(i18n.t("exercises.template_not_found"), show_alert=True)
         return
-    await state.update_data(exm_copy_source_id=None, exm_copy_template_id=template_id)
+    options = _copy_options(template, template=True)
+    await state.update_data(
+        exm_copy_source_id=None, exm_copy_template_id=template_id, exm_copy_options=options,
+    )
     await state.set_state(ExerciseManage.copying_name)
     await ui.safe_edit(
         callback,
         i18n.t("exercises.copy.prompt", source=escape(_template_display_name(template))),
-        reply_markup=_template_copy_prompt_keyboard(template_id),
+        reply_markup=_template_copy_prompt_keyboard(template_id, options),
         parse_mode="HTML",
     )
     await callback.answer()
 
 
-def _template_copy_prompt_keyboard(template_id: int) -> InlineKeyboardMarkup:
+def _template_copy_prompt_keyboard(template_id: int, options: dict | None = None) -> InlineKeyboardMarkup:
     b = InlineKeyboardBuilder()
+    _copy_option_buttons(b, options or {})
     b.button(text=i18n.t("exercises.btn.copy_cancel"), callback_data=f"exm:tpl:{template_id}")
+    b.adjust(1)
     return b.as_markup()
 
 
@@ -1153,6 +1246,11 @@ async def exm_copy_name_entered(message: Message, state: FSMContext):
     data = await state.get_data()
     user_id = message.from_user.id
     template_id = data.get("exm_copy_template_id")
+    options = data.get("exm_copy_options") or {}
+    keep = {
+        "keep_media": options.get("keep_media", True),
+        "keep_description": options.get("keep_description", True),
+    }
     if template_id:
         template = await db.get_exercise(template_id)
         if template is None or not template["is_template"]:
@@ -1160,7 +1258,7 @@ async def exm_copy_name_entered(message: Message, state: FSMContext):
             await message.reply(i18n.t("exercises.template_not_found"))
             return
         source_label = _template_display_name(template)
-        keyboard = _template_copy_prompt_keyboard(template_id)
+        keyboard = _template_copy_prompt_keyboard(template_id, options)
     else:
         source_id = data.get("exm_copy_source_id")
         source = await db.get_exercise(source_id) if source_id else None
@@ -1169,7 +1267,7 @@ async def exm_copy_name_entered(message: Message, state: FSMContext):
             await message.reply(i18n.t("ui.exercise_not_found"))
             return
         source_label = source["name"]
-        keyboard = _copy_prompt_keyboard(source_id)
+        keyboard = _copy_prompt_keyboard(source_id, options)
     name = formatting.strip_control_chars(message.text or "").strip()
     if not name:
         await message.reply(i18n.t("exercises.name.empty"), reply_markup=keyboard)
@@ -1181,9 +1279,9 @@ async def exm_copy_name_entered(message: Message, state: FSMContext):
         )
         return
     if template_id:
-        outcome, new_id = await db.copy_template_exercise(user_id, template_id, name)
+        outcome, new_id = await db.copy_template_exercise(user_id, template_id, name, **keep)
     else:
-        outcome, new_id = await db.copy_exercise(user_id, source_id, name)
+        outcome, new_id = await db.copy_exercise(user_id, source_id, name, **keep)
     if outcome != db.COPY_OK:
         key = _COPY_REFUSAL_KEYS.get(outcome)
         if key is None:
@@ -1196,7 +1294,7 @@ async def exm_copy_name_entered(message: Message, state: FSMContext):
             i18n.t(key, source=escape(source_label)), reply_markup=keyboard, parse_mode="HTML"
         )
         return
-    await state.update_data(exm_copy_source_id=None, exm_copy_template_id=None)
+    await state.update_data(exm_copy_source_id=None, exm_copy_template_id=None, exm_copy_options=None)
     copy = await db.get_exercise(new_id)
     await message.answer(
         i18n.t("exercises.copy.done", name=escape(copy["display_name"])), parse_mode="HTML"

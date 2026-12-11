@@ -784,8 +784,30 @@ def media_key(ex) -> str:
     return media_from or ex["name"]
 
 
+def media_hidden(ex) -> bool:
+    """Атлет убрал картинки техники у этого упражнения (`exercises.media_hidden`:
+    копия «без картинок» или «Убрать картинки» в правке). Тогда ни клипа, ни
+    кадров, ни миниатюры — как у своего упражнения вне каталога; `media_key`
+    при этом прежний, и схема мышц, отдых и вернуть картинки работают как были.
+    Строка без колонки (шаблон из узкой выборки) — не убраны."""
+    try:
+        return bool(ex["media_hidden"])
+    except (IndexError, KeyError):
+        return False
+
+
+def has_catalog_media(ex) -> bool:
+    """Есть ли у упражнения картинки техники каталога, убраны они или нет, —
+    чтобы правка знала, что «Вернуть картинки» что-то вернёт."""
+    key = media_key(ex)
+    return bool(get_images(key) or get_animation(key))
+
+
 def get_images_for(ex, style: str = "drawing") -> list[str]:
-    """get_images for an exercise row, keyed the rename-proof way (media_key)."""
+    """get_images for an exercise row, keyed the rename-proof way (media_key).
+    Убранные атлетом картинки (media_hidden) — пусто."""
+    if media_hidden(ex):
+        return []
     return get_images(media_key(ex), style)
 
 
@@ -844,7 +866,10 @@ def get_animation(exercise_name: str) -> str | None:
 
 
 def get_animation_for(ex) -> str | None:
-    """get_animation for an exercise row, keyed the rename-proof way (media_key)."""
+    """get_animation for an exercise row, keyed the rename-proof way (media_key).
+    Убранные атлетом картинки (media_hidden) — None."""
+    if media_hidden(ex):
+        return None
     return get_animation(media_key(ex))
 
 
