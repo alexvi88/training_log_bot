@@ -77,6 +77,13 @@ def print_summary(result: dict) -> None:
             for r in failed:
                 reasons = [c["check"] for c in r["checks"] if not c["ok"]][:4]
                 print(f"  {r['case_id']} #{r['run_index'] + 1}: " + "; ".join(reasons))
+                # Ответы несданных — прямо в лог: артефакт не всегда под рукой
+                # (из облачной сессии хранилище GitHub недоступно), а без текста
+                # не понять, ошибся тренер или проверка.
+                for turn in r.get("turns") or []:
+                    tools = ", ".join(t if isinstance(t, str) else str(t.get("name", t)) for t in turn.get("tools") or [])
+                    answer = " ".join((turn.get("answer") or "").split())
+                    print(f"    ход {turn.get('index', 0) + 1} [{tools or 'без инструментов'}]: {answer[:700]}")
 
 
 def main(argv: list[str] | None = None) -> int:
