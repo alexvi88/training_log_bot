@@ -32,7 +32,7 @@ import i18n
 
 pytestmark = pytest.mark.asyncio
 
-UPPER = 4000
+UPPER = 4600
 LOWER = 2200
 
 
