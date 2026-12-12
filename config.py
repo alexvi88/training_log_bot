@@ -566,26 +566,7 @@ MAX_VIDEO_BYTES = int(os.getenv("MAX_VIDEO_BYTES", str(20 * 1024 * 1024)))
 # (провайдер сам выбирает мало кадров низкого разрешения; на жиме лёжа со
 # стороны ног это дало «гриф уходит за голову» на учебной дуге). Нет ключа у
 # выбранного — берётся другой (config.video_analysis_backend).
-VIDEO_ANALYSIS_BACKEND = os.getenv("VIDEO_ANALYSIS_BACKEND", "astra").strip().lower()
-
-# "astra": ролик целиком в GPT-6.3 Astra (OpenAI, вышла 11.12.2026) — первая
-# модель OpenAI, которая смотрит видео сама: ролик уходит в Files API
-# (purpose=user_data), модель читает его встроенным инструментом video_read
-# (execution=server) — сама выбирает отрезки, частоту кадров и разрешение, — и
-# отвечает тем же JSON-протоколом, что Qwen (NOVITA_SYSTEM_PROMPT). Ключ тот же
-# OPENAI_API_KEY. Путь для пробы против Qwen (scripts/video_eval.py --backends
-# astra,novita): по прайсу Astra в 20 раз дороже Qwen3.5 на входе
-# ($8 / $40 за 1M), и «видео целиком» уже раз давало мало кадров низкого
-# разрешения (см. "openai" выше) — у Astra это решает она сама, проверяем.
-ASTRA_VIDEO_MODEL = os.getenv("ASTRA_VIDEO_MODEL", "gpt-6.3-astra")
-# low | medium | high | xhigh | max (карточка модели). medium — как у кадров.
-ASTRA_VIDEO_REASONING_EFFORT = os.getenv("ASTRA_VIDEO_REASONING_EFFORT", "medium")
-# Потолок выхода: JSON разбора ~1–2k токенов, остальное — рассуждение (у OpenAI
-# оно внутри output_tokens). Срезанное рассуждение = пустой ответ и деньги зря.
-ASTRA_VIDEO_MAX_OUTPUT_TOKENS = int(os.getenv("ASTRA_VIDEO_MAX_OUTPUT_TOKENS", "16000"))
-# Оценка на оборванный таймаутом вызов (usage тогда не приходит): ~20 с ролика
-# при 2 кадрах/с по ~400 токенов плюс промпт. Настоящую цену пишет usage.
-ASTRA_VIDEO_ABORT_PROMPT_TOKENS = int(os.getenv("ASTRA_VIDEO_ABORT_PROMPT_TOKENS", "20000"))
+VIDEO_ANALYSIS_BACKEND = os.getenv("VIDEO_ANALYSIS_BACKEND", "novita").strip().lower()
 
 # Кадров — пропорционально длине ролика, а не фиксированное число: на 3-секундном
 # повторе 16 кадров — это каждые 0.2 с, а на 20-секундной пятёрке — один кадр на
@@ -739,14 +720,11 @@ AI_GATE_QUESTION_MAX_CHARS = int(os.getenv("AI_GATE_QUESTION_MAX_CHARS", "600"))
 
 
 def video_analysis_backend() -> Optional[str]:
-    """Кто разбирает видео: "openai" | "novita" | "astra" | None (некому).
+    """Кто разбирает видео: "openai" | "novita" | None (некому).
 
     Выбранный VIDEO_ANALYSIS_BACKEND без ключа уступает другому: разбор с
     запасными глазами лучше, чем пропавшая кнопка."""
     have = {"openai": bool(OPENAI_API_KEY), "novita": bool(NOVITA_API_KEY)}
-    # "astra" — тот же ключ OpenAI, а без него уступает как "openai".
-    if VIDEO_ANALYSIS_BACKEND == "astra" and have["openai"]:
-        return "astra"
     preferred = VIDEO_ANALYSIS_BACKEND if VIDEO_ANALYSIS_BACKEND in have else "novita"
     if have[preferred]:
         return preferred
@@ -805,10 +783,6 @@ LLM_PRICES_USD_PER_1K: dict[str, tuple[float, float]] = {
     "qwen/qwen3.5-122b-a10b": (0.0004, 0.0032),
     # Novita, Qwen3.6 27B — первый запасной вариант. $0.60/$3.60 за 1M.
     "qwen/qwen3.6-27b": (0.0006, 0.0036),
-    # OpenAI, GPT-6.3 Astra — разбор видео целиком (VIDEO_ANALYSIS_BACKEND=astra).
-    # $8/$40 за 1M по карточке модели на developers.openai.com (12.12.2026);
-    # вход выше 272k токенов — длинный контекст по $16/$60, ролику до 20 с не грозит.
-    "gpt-6.3-astra": (0.008, 0.04),
     # OpenAI GPT-6 Luna — модель тренера (OPENAI_CHAT_MODEL). Официальный прайс OpenAI, Standard, short context, за
     # 1M: вход $0.10, кэшированный вход $0.01 (доля 0.1 — см.
     # CACHED_INPUT_PRICE_MULTIPLIER_BY_MODEL), выход $0.50. Long context дороже
@@ -874,7 +848,6 @@ CACHED_INPUT_PRICE_MULTIPLIER_BY_MODEL: dict[str, float] = {
     # GPT-6.1 Sol: $0.10 кэшированного при $2.00 обычного входа.
     "gpt-6.1-sol": 0.05,
     "gpt-6.2-sol": 0.05,
-    "gpt-6.3-astra": 0.05,  # $0.40 кэш / $8 вход
 }
 try:
     for _model, _mult in json.loads(os.getenv("CACHED_INPUT_PRICE_MULTIPLIER_BY_MODEL_JSON", "{}")).items():
@@ -888,7 +861,7 @@ except (TypeError, ValueError, AttributeError, json.JSONDecodeError):
 # размышление Luna посчиталось бы дважды.
 REASONING_INCLUDED_IN_COMPLETION: set[str] = {
     "gpt-6-luna", "gpt-6.1-sol", "gpt-6.2-sol", OPENAI_CHAT_MODEL, OPENAI_SEARCH_MODEL, OPENAI_VISION_MODEL,
-    OPENAI_ADMIN_DIGEST_MODEL, OPENAI_ADMIN_DATA_MODEL, "gpt-6.3-astra", ASTRA_VIDEO_MODEL,
+    OPENAI_ADMIN_DIGEST_MODEL, OPENAI_ADMIN_DATA_MODEL,
 }
 
 
