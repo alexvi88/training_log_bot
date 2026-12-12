@@ -763,3 +763,36 @@ async def test_bar_path_is_ignored_outside_lying_presses():
 async def test_prompt_asks_for_bar_path_by_body_landmarks():
     assert '"bar_path"' in video_analysis.SYSTEM_PROMPT
     assert "по телу атлета, а не по кадру" in video_analysis.SYSTEM_PROMPT
+
+
+def test_deadlift_lockout_fault_survives_body_landmark_filter():
+    """Живой случай 12.12.2026 (тяга, Astra): «наклон корпуса вперёд,
+    плечи остаются впереди таза» — это нет замка через тело, а не высота
+    снаряда в кадре. Фильтр, заточенный под локти в жиме, его снимал."""
+    from video_analysis import _require_body_landmarks
+
+    text = (
+        "В верхней точке сохраняется небольшой наклон корпуса вперёд, "
+        "плечи остаются впереди таза. Особенно заметно это в третьем повторе."
+    )
+    checklist = [{"point": "амплитуда", "verdict": "отклонение", "what_i_see": text}]
+    observations = [{
+        "point": "амплитуда",
+        "what": "В верхней точке сохраняется небольшой наклон корпуса вперёд "
+                "без полного выпрямления в тазобедренных суставах.",
+        "evidence": "",
+    }]
+    checklist, kept = _require_body_landmarks(checklist, observations)
+    assert checklist[0]["verdict"] == "отклонение"
+    assert len(kept) == 1
+
+
+def test_bar_height_comparison_still_dropped():
+    from video_analysis import _require_body_landmarks
+
+    text = "Верхняя точка в третьем повторе ниже, чем в первом."
+    checklist = [{"point": "амплитуда", "verdict": "отклонение", "what_i_see": text}]
+    observations = [{"point": "амплитуда", "what": text, "evidence": ""}]
+    checklist, kept = _require_body_landmarks(checklist, observations)
+    assert checklist[0]["verdict"] == "не видно"
+    assert kept == []
