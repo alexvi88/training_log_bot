@@ -491,7 +491,10 @@ NOVITA_BASE_URL = os.getenv("NOVITA_BASE_URL", "https://api.novita.ai/openai/v1"
 # Чинится выключенным рассуждением (NOVITA_VIDEO_MODEL_EXTRA ниже) и цепочкой,
 # которая на пустом ответе или 400 идёт к следующей модели: Qwen4-Max →
 # Qwen3.8 Flash (тоже без рассуждения, $0.15/$0.47) → Qwen3.5 (как было).
-NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen4-max")
+#
+# Тем же вечером владелец: «давай на флеш, а то на 4 никак не идут» — основная
+# Qwen3.8 Flash без рассуждения ($0.15/$0.47), Qwen4-Max из цепочки убрана.
+NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen3.8-flash")
 # Если и основную модель снимут — разбор не ложится, а идёт к следующей из
 # списка (только на 404 «модели нет», не на любой ошибке; см.
 # video_analysis.analyze). Через запятую в переменной окружения.
@@ -499,7 +502,7 @@ NOVITA_VIDEO_FALLBACK_MODELS = [
     m.strip()
     for m in os.getenv(
         "NOVITA_VIDEO_FALLBACK_MODELS",
-        "qwen/qwen3.8-flash,qwen/qwen3.5-122b-a10b,qwen/qwen3.6-27b",
+        "qwen/qwen3.5-122b-a10b,qwen/qwen3.6-27b",
     ).split(",")
     if m.strip()
 ]
