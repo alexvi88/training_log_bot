@@ -493,7 +493,9 @@ NOVITA_BASE_URL = os.getenv("NOVITA_BASE_URL", "https://api.novita.ai/openai/v1"
 # Qwen3.8 Flash (тоже без рассуждения, $0.15/$0.47) → Qwen3.5 (как было).
 #
 # Тем же вечером владелец: «давай на флеш, а то на 4 никак не идут» — основная
-# Qwen3.8 Flash без рассуждения ($0.15/$0.47), Qwen4-Max из цепочки убрана.
+# Qwen3.8 Flash ($0.15/$0.47), Qwen4-Max из цепочки убрана. Рассуждение у Flash
+# включено (владелец: «флеш надо с включённым рассуждением») — модель быстрая,
+# 6B активных; не уложится в VIDEO_ANALYSIS_MAX_TOKENS — цепочка уйдёт на Qwen3.5.
 NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen3.8-flash")
 # Если и основную модель снимут — разбор не ложится, а идёт к следующей из
 # списка (только на 404 «модели нет», не на любой ошибке; см.
@@ -684,7 +686,6 @@ NOVITA_VIDEO_EXTRA_BODY = _video_extra_body()
 # и цепочка идёт к следующей модели. NOVITA_VIDEO_EXTRA_BODY поверх.
 NOVITA_VIDEO_MODEL_EXTRA: dict[str, dict] = {
     "qwen/qwen4-max": {"enable_thinking": False},
-    "qwen/qwen3.8-flash": {"enable_thinking": False},
 }
 
 # Время на всю цепочку моделей Novita: после него следующую модель не
