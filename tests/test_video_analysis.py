@@ -796,3 +796,15 @@ def test_bar_height_comparison_still_dropped():
     checklist, kept = _require_body_landmarks(checklist, observations)
     assert checklist[0]["verdict"] == "не видно"
     assert kept == []
+
+
+async def test_answer_shows_what_was_seen_not_two_sentences():
+    """Владелец 12.12.2026: «анализ оч короткий, будто по тексту выдаёт» —
+    на чистую тягу ушло два предложения. Тренер обязан показать, что смотрел:
+    блок «что получается» по точкам «норма» с конкретикой, а у подсказки —
+    что в кадре её требует."""
+    block = video_analysis.to_context_block(_analysis())
+    assert "«что получается»" in block
+    assert "что в кадре её требует" in block
+    clean = video_analysis.to_context_block(_analysis(observations=[], checklist=[]))
+    assert "два-три предложения" not in clean
