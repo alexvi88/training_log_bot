@@ -39,7 +39,7 @@ import tempfile
 from dataclasses import dataclass
 from typing import Any, Optional
 
-from openai import AsyncOpenAI, NotFoundError
+from openai import AsyncOpenAI, BadRequestError, NotFoundError
 
 import ai_limits
 import config
@@ -1738,24 +1738,47 @@ async def _analyze_novita(
             ],
         },
     ]
-    response = None
-    model = config.NOVITA_VIDEO_MODEL
-    for model in _video_models():
-        try:
-            response = await _get_client().chat.completions.create(
-                model=model,
-                messages=messages,
-                max_tokens=config.VIDEO_ANALYSIS_MAX_TOKENS,
-                temperature=config.VIDEO_ANALYSIS_TEMPERATURE,
-                **extra,
-            )
+    # Цепочка моделей. Дальше по списку идём не только на 404 («модели нет»),
+    # но и на 400 (модель не приняла параметр, например выключатель
+    # рассуждения) и на ответ без JSON (живой провал 12.12.2026: Qwen4-Max
+    # прорассуждала все 8000 токенов потолка и не напечатала ни строки). Время
+    # на всю цепочку — config.VIDEO_NOVITA_CHAIN_SECONDS: следующую модель после
+    # него не начинаем, ролик уходит в запасной разбор кадрами.
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + config.VIDEO_NOVITA_CHAIN_SECONDS
+    models = _video_models()
+    paid = False
+    for index, model in enumerate(models):
+        has_next = index + 1 < len(models)
+        left = deadline - loop.time()
+        if index and left <= 5:
+            logger.warning("video analysis: no time left for %s, giving up the model chain", model)
             break
+        call_extra = dict(extra)
+        body = {**config.NOVITA_VIDEO_MODEL_EXTRA.get(model, {}), **config.NOVITA_VIDEO_EXTRA_BODY}
+        if body:
+            call_extra["extra_body"] = body
+        try:
+            response = await asyncio.wait_for(
+                _get_client().chat.completions.create(
+                    model=model,
+                    messages=messages,
+                    max_tokens=config.VIDEO_ANALYSIS_MAX_TOKENS,
+                    temperature=config.VIDEO_ANALYSIS_TEMPERATURE,
+                    **call_extra,
+                ),
+                timeout=max(left, 5),
+            )
         except NotFoundError:
             # Провайдер снял модель (404 MODEL_NOT_FOUND) — так 9.10.2026 лёг
             # весь разбор видео. Запоминаем до перезапуска и идём к следующей:
             # повторять заведомый 404 на каждом ролике незачем.
             logger.error("video model %s is gone (404), trying the next one", model)
             _gone_models.add(model)
+            continue
+        except BadRequestError as exc:
+            logger.warning("video model %s rejected the request (400): %s — trying the next one", model, exc)
+            continue
         except Exception as exc:
             if count_failure:
                 logger.exception("video analysis call failed for user %s", user_id)
@@ -1766,43 +1789,52 @@ async def _analyze_novita(
                 # 10.11 ревьюер Apple получил разбор, а в чат пришла 🚨.
                 logger.warning("video analysis: novita call failed for user %s: %s", user_id, exc)
             return None
-    if response is None:
-        logger.error("video analysis: no video model left (all returned 404)")
-        return None
 
-    # Цену считает дневной отчёт по имени модели (config.LLM_PRICES_USD_PER_1K),
-    # поэтому логируем настоящий usage тем же событием, что и вызовы тренера.
-    # Своей оценке модели тут веры нет: на вопрос «сколько токенов ушло» она
-    # выдумывает число, у неё нет доступа к счётчику.
-    usage = getattr(response, "usage", None)
-    prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
-    completion_tokens = getattr(usage, "completion_tokens", 0) or 0
-    details = getattr(usage, "prompt_tokens_details", None)
-    reasoning_tokens = getattr(
-        getattr(usage, "completion_tokens_details", None), "reasoning_tokens", 0
-    ) or 0
-    # Рассуждение отдельной цифрой: на thinking оно тарифицируется как выход и
-    # обычно длиннее самого JSON, так что это главная статья расхода — и первое,
-    # на что смотреть, если счёт окажется больше ожидаемого.
-    logger.info(
-        "video analysis usage: prompt=%s completion=%s (reasoning=%s) model=%s",
-        prompt_tokens, completion_tokens, reasoning_tokens, model,
-    )
-    try:
-        await db.log_cost_event(
-            user_id,
-            "llm_call",
-            model=model,
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
-            cached_tokens=getattr(details, "cached_tokens", 0) or 0,
-            reasoning_tokens=reasoning_tokens,
+        paid = True
+        # Цену считает дневной отчёт по имени модели (config.LLM_PRICES_USD_PER_1K),
+        # поэтому логируем настоящий usage тем же событием, что и вызовы тренера.
+        usage = getattr(response, "usage", None)
+        prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
+        completion_tokens = getattr(usage, "completion_tokens", 0) or 0
+        details = getattr(usage, "prompt_tokens_details", None)
+        reasoning_tokens = getattr(
+            getattr(usage, "completion_tokens_details", None), "reasoning_tokens", 0
+        ) or 0
+        # Рассуждение отдельной цифрой: оно тарифицируется как выход и обычно
+        # длиннее самого JSON — первое, на что смотреть, если счёт вырос.
+        logger.info(
+            "video analysis usage: prompt=%s completion=%s (reasoning=%s) model=%s",
+            prompt_tokens, completion_tokens, reasoning_tokens, model,
         )
-    except Exception:
-        logger.exception("failed to log video analysis cost event")
-    return await _finish(
-        response, user_id, frame_count=None, exercise_hint=exercise_hint, count_failure=count_failure
-    )
+        try:
+            await db.log_cost_event(
+                user_id,
+                "llm_call",
+                model=model,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                cached_tokens=getattr(details, "cached_tokens", 0) or 0,
+                reasoning_tokens=reasoning_tokens,
+            )
+        except Exception:
+            logger.exception("failed to log video analysis cost event")
+        parsed = _parse(response, user_id)
+        if parsed is None and has_next:
+            logger.warning("video model %s gave no JSON, trying the next one", model)
+            continue
+        return await _finish(
+            response, user_id, frame_count=None, exercise_hint=exercise_hint,
+            count_failure=count_failure, parsed=parsed,
+        )
+    if count_failure:
+        logger.error("video analysis: no video model gave an answer")
+        # Попытка списывается, только если за неё заплатили: все 404 — денег
+        # не ушло, и квоту атлета это не трогает.
+        if paid:
+            await _count_attempt(user_id, ok=False)
+    else:
+        logger.warning("video analysis: no Novita model gave an answer for user %s", user_id)
+    return None
 
 
 async def _finish(
@@ -1812,9 +1844,12 @@ async def _finish(
     frame_count: Optional[int],
     exercise_hint: Optional[str],
     count_failure: bool = True,
+    parsed: Any = ...,
 ) -> Optional[dict[str, Any]]:
-    """Ответ модели (деньги уже ушли) → разобранная структура + учёт попытки."""
-    parsed = _parse(response, user_id)
+    """Ответ модели (деньги уже ушли) → разобранная структура + учёт попытки.
+    parsed — уже разобранный ответ (цепочка моделей Novita парсит сама)."""
+    if parsed is ...:
+        parsed = _parse(response, user_id)
     if parsed is None:
         if count_failure:
             await _count_attempt(user_id, ok=False)

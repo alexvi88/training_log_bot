@@ -81,6 +81,8 @@ async def test_paid_but_unusable_answer_counts_as_a_failure_not_a_free_retry(
     fresh_db, user_id, monkeypatch, content
 ):
     monkeypatch.setattr(video_analysis, "_get_client", lambda: _client_answering(content))
+    # одна модель: цепочка на мусоре идёт дальше, здесь проверяем саму попытку
+    monkeypatch.setattr(config, "NOVITA_VIDEO_FALLBACK_MODELS", [])
 
     assert await video_analysis.analyze(b"mp4", user_id) is None
 
