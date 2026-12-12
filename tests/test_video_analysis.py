@@ -895,3 +895,11 @@ async def test_answer_shows_what_was_seen_not_two_sentences():
     assert "что в кадре её требует" in block
     clean = video_analysis.to_context_block(_analysis(observations=[], checklist=[]))
     assert "два-три предложения" not in clean
+
+
+async def test_video_answer_blocks_are_bold_not_headings():
+    """12.12.2026: «What's working» пришёл заголовком ###. Владелец: «заголовки
+    тока неверно» — подпись блока жирным словом."""
+    block = video_analysis.to_context_block(_analysis())
+    assert "НЕ оформляй заголовками Markdown" in block
+    assert "**Что получается:**" in block
