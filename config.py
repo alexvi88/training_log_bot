@@ -484,6 +484,13 @@ NOVITA_BASE_URL = os.getenv("NOVITA_BASE_URL", "https://api.novita.ai/openai/v1"
 # смотрела хорошо, но ~$0.17 за ролик). Флагман Qwen4, нативное зрение с видео
 # на входе, $1.41/$4.24 за 1M — ролик выходит около цента. Qwen3.5 остаётся
 # первым запасным.
+#
+# В тот же день назад: первый же живой ролик Qwen4-Max прорассуждал все 8000
+# токенов потолка (reasoning=8000), JSON не напечатал, разбор ушёл в запасной
+# путь кадрами, человек ждал 129 с.
+# Чинится выключенным рассуждением (NOVITA_VIDEO_MODEL_EXTRA ниже) и цепочкой,
+# которая на пустом ответе или 400 идёт к следующей модели: Qwen4-Max →
+# Qwen3.8 Flash (тоже без рассуждения, $0.15/$0.47) → Qwen3.5 (как было).
 NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen4-max")
 # Если и основную модель снимут — разбор не ложится, а идёт к следующей из
 # списка (только на 404 «модели нет», не на любой ошибке; см.
@@ -492,7 +499,7 @@ NOVITA_VIDEO_FALLBACK_MODELS = [
     m.strip()
     for m in os.getenv(
         "NOVITA_VIDEO_FALLBACK_MODELS",
-        "qwen/qwen3.5-122b-a10b,qwen/qwen3.6-27b,qwen/qwen3-vl-235b-a22b-instruct",
+        "qwen/qwen3.8-flash,qwen/qwen3.5-122b-a10b,qwen/qwen3.6-27b",
     ).split(",")
     if m.strip()
 ]
@@ -648,6 +655,39 @@ MAX_REQUEST_BODY_BYTES = int(os.getenv("MAX_REQUEST_BODY_BYTES", str(19 * 1024 *
 # ответ всё равно короткий. Платим только за реально сгенерированное.
 VIDEO_ANALYSIS_MAX_TOKENS = int(os.getenv("VIDEO_ANALYSIS_MAX_TOKENS", "8000"))
 
+# Лишние поля тела запроса к Novita для разбора видео, JSON-объектом — пробовать
+# параметры модели без выкатки кода, например выключить рассуждение у Qwen4:
+# NOVITA_VIDEO_EXTRA_BODY='{"enable_thinking": false}'. Битый JSON или не объект
+# — пусто (и предупреждение в лог), разбор не ложится из-за опечатки в секрете.
+def _video_extra_body() -> dict:
+    raw = os.getenv("NOVITA_VIDEO_EXTRA_BODY", "").strip()
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        value = None
+    if not isinstance(value, dict):
+        logging.getLogger(__name__).warning("NOVITA_VIDEO_EXTRA_BODY is not a JSON object, ignored")
+        return {}
+    return value
+
+
+NOVITA_VIDEO_EXTRA_BODY = _video_extra_body()
+
+# Поля тела запроса по модели. Qwen4-Max и Qwen3.8 Flash думают по умолчанию, и
+# на разборе видео Max прорассуждала весь потолок без ответа — рассуждение у
+# них выключено (параметр Alibaba enable_thinking). Не примет параметр — 400,
+# и цепочка идёт к следующей модели. NOVITA_VIDEO_EXTRA_BODY поверх.
+NOVITA_VIDEO_MODEL_EXTRA: dict[str, dict] = {
+    "qwen/qwen4-max": {"enable_thinking": False},
+    "qwen/qwen3.8-flash": {"enable_thinking": False},
+}
+
+# Время на всю цепочку моделей Novita: после него следующую модель не
+# начинаем, ролик идёт в запасной разбор кадрами (человек стоит в зале и ждёт).
+VIDEO_NOVITA_CHAIN_SECONDS = float(os.getenv("VIDEO_NOVITA_CHAIN_SECONDS", "75"))
+
 # Своё время: разбор видео идёт до основного ответа тренера, и человек всё это
 # ждёт. Thinking думает дольше instruct, поэтому три минуты, а не две: обрыв по
 # таймауту стоит дороже ожидания — он съедает и деньги за уже сгенерированные
@@ -794,6 +834,8 @@ LLM_PRICES_USD_PER_1K: dict[str, tuple[float, float]] = {
     # 35B-A3B — $0.057/$0.339 за 1M, Max — $1.413/$4.24 за 1M.
     "qwen/qwen4-35b-a3b": (0.000057, 0.000339),
     "qwen/qwen4-max": (0.001413, 0.00424),
+    # Novita, Qwen3.8 Flash — второй в цепочке видео. $0.15/$0.47 за 1M.
+    "qwen/qwen3.8-flash": (0.00015, 0.00047),
     # OpenAI GPT-6 Luna — модель тренера (OPENAI_CHAT_MODEL). Официальный прайс OpenAI, Standard, short context, за
     # 1M: вход $0.10, кэшированный вход $0.01 (доля 0.1 — см.
     # CACHED_INPUT_PRICE_MULTIPLIER_BY_MODEL), выход $0.50. Long context дороже

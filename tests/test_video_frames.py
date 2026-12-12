@@ -294,6 +294,7 @@ async def test_default_is_qwen_with_frames_fallback(monkeypatch, luna, clip_3s):
     тренера, и неудача Qwen в счётчик неудач не идёт (владелец, 2026-11-02)."""
     monkeypatch.setattr(config, "VIDEO_ANALYSIS_BACKEND", "novita")
     monkeypatch.setattr(config, "NOVITA_API_KEY", "nv")
+    monkeypatch.setattr(config, "NOVITA_VIDEO_FALLBACK_MODELS", [])
     novita = MagicMock()
     novita.chat.completions.create = AsyncMock(return_value=SimpleNamespace(
         choices=[SimpleNamespace(message=SimpleNamespace(content="8.5/10 💪"))],

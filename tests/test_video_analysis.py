@@ -796,3 +796,90 @@ def test_bar_height_comparison_still_dropped():
     checklist, kept = _require_body_landmarks(checklist, observations)
     assert checklist[0]["verdict"] == "не видно"
     assert kept == []
+
+
+def test_video_extra_body_env(monkeypatch):
+    import importlib
+
+    import config as cfg
+
+    monkeypatch.setenv("NOVITA_VIDEO_EXTRA_BODY", '{"enable_thinking": false}')
+    assert cfg._video_extra_body() == {"enable_thinking": False}
+    monkeypatch.setenv("NOVITA_VIDEO_EXTRA_BODY", "[1, 2]")
+    assert cfg._video_extra_body() == {}
+    monkeypatch.setenv("NOVITA_VIDEO_EXTRA_BODY", "{oops")
+    assert cfg._video_extra_body() == {}
+    monkeypatch.delenv("NOVITA_VIDEO_EXTRA_BODY")
+    assert cfg._video_extra_body() == {}
+    assert importlib.import_module("config") is cfg
+
+
+async def test_chain_moves_on_after_empty_reasoning_and_400(monkeypatch):
+    """12.12.2026: Qwen4-Max прорассуждала весь потолок и не дала JSON — разбор
+    ушёл в кадры, человек ждал 129 с. Теперь пустой ответ и 400 (модель не
+    приняла выключатель рассуждения) ведут к следующей модели Novita; цена
+    пишется за каждый состоявшийся вызов; рассуждение у Qwen4 выключено."""
+    import httpx
+    from openai import BadRequestError
+
+    logged = []
+
+    async def fake_log(user_id, event_type, *, model, **kwargs):
+        logged.append(model)
+
+    monkeypatch.setattr(video_analysis.db, "log_cost_event", fake_log)
+    monkeypatch.setattr(config, "NOVITA_API_KEY", "test-key")
+    monkeypatch.setattr(config, "NOVITA_VIDEO_MODEL", "qwen/qwen4-max")
+    monkeypatch.setattr(config, "NOVITA_VIDEO_FALLBACK_MODELS", ["qwen/qwen3.8-flash", "qwen/qwen3.5-122b-a10b"])
+    monkeypatch.setattr(config, "NOVITA_VIDEO_EXTRA_BODY", {})
+    monkeypatch.setattr(video_analysis, "_gone_models", set())
+
+    empty = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=""))],
+        usage=SimpleNamespace(prompt_tokens=6000, completion_tokens=8000),
+    )
+    ok = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(_analysis())))],
+        usage=SimpleNamespace(prompt_tokens=6000, completion_tokens=900),
+    )
+
+    async def create(*, model, **kwargs):
+        if model == "qwen/qwen4-max":
+            return empty
+        if model == "qwen/qwen3.8-flash":
+            raise BadRequestError(
+                "unknown param",
+                response=httpx.Response(400, request=httpx.Request("POST", "https://x")),
+                body=None,
+            )
+        return ok
+
+    client = MagicMock()
+    client.chat.completions.create = AsyncMock(side_effect=create)
+    monkeypatch.setattr(video_analysis, "_get_client", lambda: client)
+
+    assert await video_analysis.analyze(b"fake-mp4-bytes", 42, backend="novita") is not None
+    calls = client.chat.completions.create.call_args_list
+    assert [c.kwargs["model"] for c in calls] == [
+        "qwen/qwen4-max", "qwen/qwen3.8-flash", "qwen/qwen3.5-122b-a10b",
+    ]
+    assert calls[0].kwargs["extra_body"] == {"enable_thinking": False}
+    assert "extra_body" not in calls[2].kwargs
+    assert logged == ["qwen/qwen4-max", "qwen/qwen3.5-122b-a10b"]
+    # 400 модель не снимает — следующий ролик снова начнёт с неё
+    assert video_analysis._gone_models == set()
+
+
+async def test_last_model_without_json_still_returns_none(monkeypatch):
+    monkeypatch.setattr(video_analysis.db, "log_cost_event", AsyncMock())
+    monkeypatch.setattr(config, "NOVITA_API_KEY", "test-key")
+    monkeypatch.setattr(config, "NOVITA_VIDEO_MODEL", "only/model")
+    monkeypatch.setattr(config, "NOVITA_VIDEO_FALLBACK_MODELS", [])
+    monkeypatch.setattr(video_analysis, "_gone_models", set())
+    client = MagicMock()
+    client.chat.completions.create = AsyncMock(return_value=SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content="not json"))],
+        usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1),
+    ))
+    monkeypatch.setattr(video_analysis, "_get_client", lambda: client)
+    assert await video_analysis.analyze(b"x", 42, backend="novita") is None
