@@ -42,7 +42,7 @@ def test_progress_slows_with_training_age():
 def test_women_gain_fewer_kilos_but_the_same_visible_change():
     man, woman = _p(gender="male"), _p(gender="female")
     for months in ff.HORIZONS:
-        assert _step(woman, months).muscle_kg == pytest.approx(_step(man, months).muscle_kg * 0.6, abs=0.1)
+        assert _step(woman, months).muscle_kg == pytest.approx(_step(man, months).muscle_kg * 0.5, abs=0.1)
         assert _step(woman, months).muscle_tier == _step(man, months).muscle_tier
 
 
@@ -182,3 +182,24 @@ def test_low_body_fat_draws_real_abs():
     # Полному за полгода и на наборе — без пресса.
     assert "six-pack" not in ff.photo_prompt(_p(goal=ff.GOAL_FAT_LOSS, build="heavy", weight_kg=85))
     assert "six-pack" not in ff.photo_prompt(_p())
+
+
+def test_woman_gets_half_of_male_muscle_and_toned_not_bulky_picture():
+    # Макдональд: женщина набирает примерно половину мужского; на картинке —
+    # подтянутее, а не «плечи и руки заметно крупнее» (рука культуриста).
+    woman = _p(gender="female", experience="lt1")
+    assert _step(woman, 12).muscle_kg <= 5.5
+    prompt = ff.photo_prompt(woman)
+    assert "toned" in prompt and "never bigger or bulkier" in prompt
+    assert "clearly bigger and firmer" not in prompt
+    assert "visibly fuller" not in prompt
+    assert "clearly bigger and firmer" in ff.photo_prompt(_p())
+
+
+def test_face_gets_leaner_with_fat_loss_but_stays_the_same_person():
+    cut = _p(goal=ff.GOAL_FAT_LOSS, build="soft", experience="1to3")
+    prompt = ff.photo_prompt(cut)
+    assert "jawline" in prompt and "recognizable person" in prompt
+    assert "keep identical: face" not in prompt
+    # Нет сушки — про лицо ничего не меняется.
+    assert "jawline" not in ff.photo_prompt(_p())
