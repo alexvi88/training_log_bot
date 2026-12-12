@@ -6433,6 +6433,8 @@
   "future.step.24": "2 years",
   "future.muscle": "+{w} {unit} muscle",
   "future.fat": "−{w} {unit} fat",
+  "future.fat_gain": "+{w} {unit} fat",
+  "future.muscle_and_fat": "{muscle}, {fat}",
   "future.fat_pct": "{fat} ({before}% → {after}%)",
   "future.line.pace_fast": "Year one is the fastest growth. It slows down after that — for everyone.",
   "future.line.pace_half": "By now gains come about half as fast as in the first months: your body adapts to the load.",

@@ -6433,6 +6433,8 @@
   "future.step.24": "2 ans",
   "future.muscle": "+{w} {unit} de muscle",
   "future.fat": "−{w} {unit} de gras",
+  "future.fat_gain": "+{w} {unit} de gras",
+  "future.muscle_and_fat": "{muscle}, {fat}",
   "future.fat_pct": "{fat} ({before} % → {after} %)",
   "future.line.pace_fast": "La première année, ça pousse le plus vite. Ensuite ça ralentit, pour tout le monde.",
   "future.line.pace_half": "À ce stade, ça avance deux fois moins vite qu’au début : ton corps s’habitue à la charge.",

@@ -30,8 +30,12 @@
 Nuckols и др. (PeerJ, 2025; 29 исследований, 18–45 лет) — относительная
 гипертрофия у мужчин и женщин одинакова, у мужчин лишь небольшое преимущество
 в абсолютном приросте (верх тела). У женщин меньше исходной мышечной массы,
-так что в килограммах выходит меньше: ×0,6. Ступень картинки (насколько
-заметно) — как у мужчины с тем же относительным приростом.
+так что в килограммах выходит меньше: ×0,5 — «женщина набирает примерно
+половину мужского» у Макдональда (верх его вилки — 4,5–6 кг за первый год).
+Было ×0,6, и атлетка за год получала «+4–8 кг мышц» и руку культуриста на
+картинке (владелец: «такой рост у женщин в руках — она на стероидах?»).
+Картинка у женщины — свой словарь ступеней (`_MUSCLE_TEXT_FEMALE`): подтянутее
+и плотнее, а не крупнее; руки толще почти не становятся.
 
 Возраст: Peterson 2011 (49 исследований, 1328 человек старше 50) — прирост
 есть и после 50 (+1,1 кг сухой массы), с возрастом чуть меньше; Ahtiainen 2016
@@ -55,6 +59,14 @@ Nuckols и др. (PeerJ, 2025; 29 исследований, 18–45 лет) — 
 мышц в ней меньше, чем при наборе. Сбросить можно только то, что есть: запас жира
 считается от телосложения (`build`, на фото его оценивает модель зрения) до
 спортивной нижней границы (`_FAT_FLOOR_PCT`) — худому «похудеть» не рисуем.
+
+Набор мышц идёт на небольшом профиците, и вместе с мышцами приходит жир
+(владелец: «надо прибавлять немного жира»). Garthe 2013 (элитные атлеты,
+профицит с диетологом): +1,7 кг сухой массы и +1,1 кг жира; Iraki 2019
+(обзор по набору у натуралов): медленный набор 0,25–0,5% веса в неделю
+держит жир, но не обнуляет. Берём жир = половина набранных мышц
+(`_BULK_FAT_PER_MUSCLE`) — аккуратный набор; на рекомпозиции и сушке жир
+только уходит.
 
 ## Картинка
 
@@ -97,8 +109,8 @@ HORIZONS = (6, 12, 24)
 # за год стажа: 1-й, 2-й, 3-й, дальше.
 _MCDONALD_KG_PER_YEAR = (12.0, 8.0, 6.0, 3.0)
 
-_GENDER_MUSCLE_FACTOR = {"male": 1.0, "female": 0.6}
-_UNKNOWN_GENDER_MUSCLE_FACTOR = 0.8
+_GENDER_MUSCLE_FACTOR = {"male": 1.0, "female": 0.5}
+_UNKNOWN_GENDER_MUSCLE_FACTOR = 0.75
 
 _AGE_FACTOR = {"18_29": 1.0, "30_39": 0.95, "40_49": 0.9, "50_plus": 0.8}
 
@@ -121,6 +133,8 @@ _FAT_RATE_PCT_WEEK = {
     GOAL_FAT_LOSS: (0.3, 0.1, 0.05),
 }
 _WEEKS_PER_MONTH = 4.33
+# Набор мышц: сколько кг жира приходит на кг мышц (Garthe 2013, Iraki 2019).
+_BULK_FAT_PER_MUSCLE = 0.5
 
 # Примерный % жира по телосложению и нижняя граница «спортивной формы».
 _BUILD_FAT_PCT = {
@@ -154,6 +168,8 @@ class Step:
     # самый быстрый рост) и упёрся ли жир в нижнюю границу.
     pace: float
     fat_capped: bool
+    # Сколько жира придёт вместе с мышцами на наборе (у рекомпозиции и сушки 0).
+    fat_gain_kg: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -246,6 +262,7 @@ def plan(
                 fat_tier=3 if capped else _tier(fat / weight * 100, _FAT_TIER_FROM),
                 pace=round(_monthly_potential(start + months - 1) / first_month, 2),
                 fat_capped=capped,
+                fat_gain_kg=round(muscle * _BULK_FAT_PER_MUSCLE, 1) if goal == GOAL_MUSCLE else 0.0,
             )
         )
     return Plan(goal=goal, gender=sex, build=body, weight_kg=weight, steps=tuple(steps))
@@ -309,6 +326,20 @@ _MUSCLE_TEXT = (
     "between now and an athletic build",
     "shoulders, chest, back and arms are clearly bigger and firmer: a naturally "
     "athletic build, no bodybuilder proportions, no extreme vascularity",
+)
+
+# У женщины те же ступени другими словами: мышцы у неё в килограммах растут
+# вдвое медленнее, и «плечи, грудь и руки заметно крупнее» модель рисовала
+# рукой культуриста. Подтянутость и плотность, а не объём.
+_MUSCLE_TEXT_FEMALE = (
+    "muscle size is the same as now",
+    "arms and shoulders look a little firmer and more toned; the same slim "
+    "proportions, arms are not thicker",
+    "arms, shoulders and back look toned and firm with a hint of muscle "
+    "definition; still slim and feminine, arm thickness almost unchanged",
+    "a fit, athletic woman: toned shoulders and arms with modest definition, "
+    "firmer glutes and legs; slim and feminine, arms barely thicker than now, "
+    "no bulky or bodybuilder muscles, no big biceps, no veins",
 )
 
 _FAT_TEXT = (
@@ -398,9 +429,27 @@ _LEANER_TEXT = (
 )
 
 
+# Лицо худеет вместе с телом: щёки, линия челюсти, второй подбородок. Раньше
+# фото требовало «лицо один в один», и у атлета на сушке тело на картинке
+# заметно худело, а лицо оставалось прежним (владелец: «тело охуенно
+# похудело, но лицо тоже должно меняться»). Узнаваемость держит строка
+# про тот же самый человек в `photo_prompt`.
+_FACE_TEXT = (
+    "",
+    "the face is very slightly slimmer",
+    "the face is a little leaner: slimmer cheeks, a softer double chin if "
+    "there was one, a slightly clearer jawline",
+    "the face is visibly leaner: slimmer cheeks, a clearer jawline and "
+    "cheekbones, little or no double chin",
+)
+
+
 def _change(result: Plan, step: Step) -> str:
     lean = result.goal == GOAL_FAT_LOSS and step.fat_tier > 0
-    parts = [_LEANER_TEXT if lean else _MUSCLE_TEXT[step.muscle_tier], _fat_text(result, step)]
+    muscle = (_MUSCLE_TEXT_FEMALE if result.gender == "female" else _MUSCLE_TEXT)[step.muscle_tier]
+    parts = [_LEANER_TEXT if lean else muscle, _fat_text(result, step)]
+    if step.fat_tier > 0:
+        parts.append(_FACE_TEXT[step.fat_tier])
     return (
         f"after {step.months} months of consistent, well-planned strength training: "
         + "; ".join(parts)
@@ -418,6 +467,12 @@ def _panels(result: Plan, first: str) -> str:
         "The change grows gradually from panel to panel: a regular person who "
         "trains, never a fitness model."
         + (
+            " She is a woman: women build muscle slowly, so the change reads as "
+            "firmer and more toned, never bigger or bulkier."
+            if result.gender == "female" and result.goal != GOAL_FAT_LOSS
+            else ""
+        )
+        + (
             " This is a fat-loss cut: the person only gets leaner and slimmer from "
             "panel to panel, never bigger, broader or more muscular."
             if result.goal == GOAL_FAT_LOSS
@@ -432,7 +487,10 @@ def photo_prompt(result: Plan) -> str:
         f"{_GRID} Every panel shows the same person from the attached photo, in "
         "the same pose, clothing, background, camera angle and framing.\n\n"
         + _panels(result, "the person exactly as in the photo, unchanged.")
-        + "\n\nIn all four panels keep identical: face, facial expression, "
+        + "\n\nIt must stay clearly the same recognizable person: keep the "
+        "facial features (eyes, nose, mouth, brows), facial expression, glasses "
+        "and facial hair; the face may only get leaner as the body loses fat, "
+        "as described per panel. In all four panels keep identical: "
         "hairstyle, body hair, tattoos and marks, skin tone and color grading "
         "(exactly as in the original photo, no added tan), clothing, background "
         "and lighting. Do not zoom, crop or move the person inside a panel. "

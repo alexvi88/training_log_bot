@@ -438,6 +438,20 @@ def _pace_line(step: ff.Step, goal: str) -> str:
     return i18n.t("future.line.pace_slow")
 
 
+def _muscle_text(step: ff.Step, goal: str, unit: str, unit_word: str) -> Optional[str]:
+    """«+4–8 кг мышц, +2–4 кг жира»: на наборе жир приходит вместе с мышцами
+    (владелец: «надо прибавлять немного жира»). Одной строкой с мышцами, а не
+    в поле `fat`: приложение ставит `fat` крупным заголовком — на наборе
+    заголовок должен остаться про мышцы."""
+    if step.muscle_kg < 0.1 or goal == ff.GOAL_FAT_LOSS:
+        return None
+    text = i18n.t("future.muscle", w=_span(step.muscle_kg, unit), unit=unit_word)
+    if step.fat_gain_kg < 0.1:
+        return text
+    fat = i18n.t("future.fat_gain", w=_span(step.fat_gain_kg, unit), unit=unit_word)
+    return i18n.t("future.muscle_and_fat", muscle=text, fat=fat)
+
+
 def _fat_text(result: ff.Plan, step: ff.Step, unit: str, unit_word: str) -> Optional[str]:
     """«−5–8 кг жира (25% → 19%)»: на сушке процент жира — то, ради чего
     смотрят (владелец: «не пишет, сколько процент жира снижение»)."""
@@ -461,8 +475,7 @@ def steps_json(result: ff.Plan, unit: str) -> list[dict[str, Any]]:
             "label": i18n.t(f"future.step.{step.months}"),
             # На сушке цифра мышц не пишется: смотрят на жир и его процент
             # (владелец: «почему для сушки пишем число мышц»).
-            "muscle": i18n.t("future.muscle", w=_span(step.muscle_kg, unit), unit=unit_word)
-            if step.muscle_kg >= 0.1 and result.goal != ff.GOAL_FAT_LOSS else None,
+            "muscle": _muscle_text(step, result.goal, unit, unit_word),
             "fat": _fat_text(result, step, unit, unit_word),
             "line": _pace_line(step, result.goal),
         })
