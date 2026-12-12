@@ -202,6 +202,8 @@ CLIENT_DATA_PATHS: dict[str, frozenset[str]] = {
     "GET /coach/clients/{client_id:user_id}/exercises": frozenset({
         ".exercises[].exercise", ".exercises[].group", ".groups[].name",
     }),
+    # «Оценка» клиента: движения и группы — его; подписи и разбор — тренеру.
+    "GET /coach/clients/{client_id:user_id}/progress/score": frozenset({".lifts[].name", ".groups[].name"}),
     # Имя копии у атлета.
     "POST /coach/clients/{client_id:user_id}/programs": frozenset({".name"}),
     # Программа атлету в чате AI-тренера (coach_program_ai): черновик —
@@ -233,6 +235,9 @@ MIXED_PATHS: dict[str, frozenset[str]] = {
     # «Забрать: <имя программы атлету>» — кнопка тренеру вокруг имени на
     # языке атлета (test_coach_and_client_on_different_languages).
     "POST /ai/ask": frozenset({".program.label"}),
+    # Совет атлету в «Оценке» клиента — фраза тренеру вокруг упражнения или
+    # группы атлета (test_api_v1_progress_score.test_coach_sees_client_score_in_list_and_breakdown).
+    "GET /coach/clients/{client_id:user_id}/progress/score": frozenset({".coach_line"}),
 }
 
 
@@ -1451,6 +1456,12 @@ async def _coach_scenario(
     await w.call("GET", "/coach/clients/999/visits", expect=404)
     await w.call("GET", "/coach/clients/222/progress", expect=200)
     await w.call("GET", "/coach/clients/999/progress", expect=404)
+    # «Оценка» клиента: тот же отчёт, что у атлета, — периоды и ошибки на
+    # языке тренера, чужой id — 404.
+    await w.call("GET", "/coach/clients/222/progress/score", expect=200)
+    await w.call("GET", "/coach/clients/222/progress/score?days=90", expect=200)
+    await w.call("GET", "/coach/clients/222/progress/score?days=7", expect=400)
+    await w.call("GET", "/coach/clients/999/progress/score", expect=404)
     await w.call("GET", "/coach/clients/222/exercises", expect=200)
     await w.call("GET", "/coach/clients/999/exercises", expect=404)
     await w.call("GET", f"/coach/clients/222/exercises/{ex}/progress", expect=200)

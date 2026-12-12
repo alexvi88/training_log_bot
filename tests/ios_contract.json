@@ -1185,6 +1185,10 @@
     "signals": {
      "type": "CoachClientSignals",
      "optional": false
+    },
+    "progressScore": {
+     "type": "CoachClientScore",
+     "optional": true
     }
    }
   },
@@ -1489,6 +1493,23 @@
     },
     "bestSet": {
      "type": "String",
+     "optional": true
+    }
+   }
+  },
+  "CoachClientScore": {
+   "file": "TrainingLog/Models/CoachModels.swift",
+   "fields": {
+    "status": {
+     "type": "String",
+     "optional": false
+    },
+    "score": {
+     "type": "Double",
+     "optional": true
+    },
+    "delta7D": {
+     "type": "Double",
      "optional": true
     }
    }
@@ -6717,6 +6738,13 @@
    "nullable": false
   },
   {
+   "swift": "APIClient.coachClientProgressScore",
+   "method": "GET",
+   "path": "/coach/clients/{}/progress/score",
+   "root": "ProgressScore",
+   "nullable": false
+  },
+  {
    "swift": "APIClient.coachClientVisits",
    "method": "GET",
    "path": "/coach/clients/{}/visits",
@@ -7606,5 +7634,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "6916df653aa2026cce7f04cf90b0a2c61bd4546f"
+ "_ios_commit": "d070b0b6a6a6b3cd0b6b40c2495845f8bad38561"
 }

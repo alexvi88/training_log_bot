@@ -360,3 +360,80 @@ async def test_progression_none_detail_is_about_workouts(fresh_db, client_factor
     prog = body["parts"][0]
     assert prog["points"] is None
     assert prog["detail"] == "посчитаю, когда наберётся месяц тренировок"
+
+
+# --- живой тренер видит оценку клиента ---------------------------------------
+
+
+async def test_coach_sees_client_score_in_list_and_breakdown(fresh_db, client_factory):
+    """Тренер (en) и атлет (ru): в списке клиентов — число и изменение за
+    неделю, разбор — тот же отчёт, что атлет видит у себя (числа один в
+    один), подписи — на языке тренера, упражнения и группы — на языке атлета,
+    разбор прогрессии — об атлете («progressing in»), а не «you're»."""
+    athlete = await _client(fresh_db, client_factory, 222, "ru")
+    coach = await _client(fresh_db, client_factory, 111, "en")
+    await _seed_history(222)
+    await db.upsert_coach_profile(111, "Coach")
+    assert await db.create_coach_link(111, 222, "Маша", show_bodyweight=False)
+
+    own = (await athlete.get("/progress/score")).json()
+    listed = (await coach.get("/coach/clients")).json()["clients"]
+    assert listed[0]["progress_score"] == {"status": "ok", "score": own["score"], "delta_7d": own["delta_7d"]}
+    card = (await coach.get("/coach/clients/222")).json()
+    assert card["client"]["progress_score"]["score"] == own["score"]
+
+    resp = await coach.get("/coach/clients/222/progress/score")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    for key in ("status", "score", "delta_7d", "history", "weeks", "period_days", "unit"):
+        assert body[key] == own[key], key
+    assert [p["points"] for p in body["parts"]] == [p["points"] for p in own["parts"]]
+    assert body["title"] == "SCORE"
+    assert [p["label"] for p in body["parts"]] == ["Progression", "Consistency", "Volume"]
+    assert body["parts"][0]["detail"].startswith("progressing in ")
+    assert not any(CYRILLIC.search(p["detail"]) for p in body["parts"])
+    # Совет атлету — фраза тренеру, упражнение в ней — атлета: «Присед со
+    # штангой is holding steady…», как он сам видит его в дневнике.
+    assert body["coach_line"].startswith("Присед со штангой")
+    assert not CYRILLIC.search(body["coach_line"].removeprefix("Присед со штангой"))
+    # Данные атлета — его языком.
+    assert {g["name"] for g in body["groups"]} == {"Грудь", "Ноги"}
+    assert {lift["name"] for lift in body["lifts"]} == {"Жим штанги лёжа", "Присед со штангой"}
+    assert (await coach.get("/coach/clients/222/progress/score?days=90")).json()["period_days"] == 90
+    as_of = body["history"][0]["date"]
+    assert (await coach.get(f"/coach/clients/222/progress/score?as_of={as_of}")).json()["history"][-1]["date"] == as_of
+    bad = await coach.get("/coach/clients/222/progress/score?days=7")
+    assert bad.status_code == 400 and not CYRILLIC.search(bad.json()["message"])
+
+
+async def test_client_score_only_for_own_linked_clients(fresh_db, client_factory):
+    """Чужой атлет, бывший клиент и сам атлет со своим id — 404 `not_linked`,
+    как у остальных ручек клиента; без профиля тренера список — 403."""
+    athlete = await _client(fresh_db, client_factory, 222, "ru")
+    coach = await _client(fresh_db, client_factory, 111, "ru")
+    stranger = await _client(fresh_db, client_factory, 333, "ru")
+    await _seed_history(222)
+    await db.upsert_coach_profile(111, "Тренер")
+    await db.upsert_coach_profile(333, "Чужой")
+    assert await db.create_coach_link(111, 222, "Маша", show_bodyweight=False)
+    assert (await coach.get("/coach/clients/222/progress/score")).status_code == 200
+    for who, path in ((stranger, "/coach/clients/222/progress/score"), (athlete, "/coach/clients/222/progress/score"),
+                      (coach, "/coach/clients/999/progress/score")):
+        resp = await who.get(path)
+        assert resp.status_code == 404 and resp.json()["error"] == "not_linked", resp.text
+    await db.delete_coach_link(111, 222, by="coach")
+    assert (await coach.get("/coach/clients/222/progress/score")).status_code == 404
+
+
+async def test_client_list_score_is_null_without_data(fresh_db, client_factory):
+    """Пустой дневник и калибровка — числа нет: `score` null, статус честный."""
+    coach = await _client(fresh_db, client_factory, 111, "ru")
+    await fresh_db.get_or_create_user(telegram_id=222, username="a", language_code="ru")
+    await db.upsert_coach_profile(111, "Тренер")
+    assert await db.create_coach_link(111, 222, "Маша", show_bodyweight=False)
+    [item] = (await coach.get("/coach/clients")).json()["clients"]
+    assert item["progress_score"] == {"status": "empty", "score": None, "delta_7d": None}
+    bench = await db.fork_exercise_from_template(222, await _template_id("Жим штанги лёжа"))
+    await _workout(222, timeutil.user_today(await db.get_user(222)), [(bench, 60, 5, 3)])
+    [item] = (await coach.get("/coach/clients")).json()["clients"]
+    assert item["progress_score"]["status"] == "calibrating" and item["progress_score"]["score"] is None
