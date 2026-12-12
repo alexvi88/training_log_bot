@@ -479,14 +479,20 @@ NOVITA_BASE_URL = os.getenv("NOVITA_BASE_URL", "https://api.novita.ai/openai/v1"
 # 122B-A10B: нативная VL (текст, картинки, видео), по зрению Novita ставит её
 # выше VL-235B, и она тоже думает перед ответом (рассуждение снимает
 # video_analysis._strip_reasoning).
-NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen3.5-122b-a10b")
+#
+# 12 декабря 2026 — Qwen4-Max (владелец: «давай её» после отката Astra, та
+# смотрела хорошо, но ~$0.17 за ролик). Флагман Qwen4, нативное зрение с видео
+# на входе, $1.41/$4.24 за 1M — ролик выходит около цента. Qwen3.5 остаётся
+# первым запасным.
+NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen4-max")
 # Если и основную модель снимут — разбор не ложится, а идёт к следующей из
 # списка (только на 404 «модели нет», не на любой ошибке; см.
 # video_analysis.analyze). Через запятую в переменной окружения.
 NOVITA_VIDEO_FALLBACK_MODELS = [
     m.strip()
     for m in os.getenv(
-        "NOVITA_VIDEO_FALLBACK_MODELS", "qwen/qwen3.6-27b,qwen/qwen3-vl-235b-a22b-instruct"
+        "NOVITA_VIDEO_FALLBACK_MODELS",
+        "qwen/qwen3.5-122b-a10b,qwen/qwen3.6-27b,qwen/qwen3-vl-235b-a22b-instruct",
     ).split(",")
     if m.strip()
 ]
@@ -783,6 +789,11 @@ LLM_PRICES_USD_PER_1K: dict[str, tuple[float, float]] = {
     "qwen/qwen3.5-122b-a10b": (0.0004, 0.0032),
     # Novita, Qwen3.6 27B — первый запасной вариант. $0.60/$3.60 за 1M.
     "qwen/qwen3.6-27b": (0.0006, 0.0036),
+    # Novita, Qwen4 — кандидаты на разбор видео (сравнение — scripts/video_eval.py
+    # --novita-models). По карточкам моделей на novita.ai, декабрь 2026:
+    # 35B-A3B — $0.057/$0.339 за 1M, Max — $1.413/$4.24 за 1M.
+    "qwen/qwen4-35b-a3b": (0.000057, 0.000339),
+    "qwen/qwen4-max": (0.001413, 0.00424),
     # OpenAI GPT-6 Luna — модель тренера (OPENAI_CHAT_MODEL). Официальный прайс OpenAI, Standard, short context, за
     # 1M: вход $0.10, кэшированный вход $0.01 (доля 0.1 — см.
     # CACHED_INPUT_PRICE_MULTIPLIER_BY_MODEL), выход $0.50. Long context дороже
