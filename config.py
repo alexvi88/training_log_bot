@@ -493,10 +493,11 @@ NOVITA_BASE_URL = os.getenv("NOVITA_BASE_URL", "https://api.novita.ai/openai/v1"
 # Qwen3.8 Flash (тоже без рассуждения, $0.15/$0.47) → Qwen3.5 (как было).
 #
 # Живой ролик после выкатки: Qwen4-Max без рассуждения — 18 с, $0.015, разбор
-# точный (жим: три повтора, касание, локти 90°). Она основная; вторая — Qwen3.8
-# Flash С рассуждением (владелец: «флеш надо с включённым рассуждением»),
-# $0.15/$0.47, 6B активных; не уложится в потолок — дальше Qwen3.5.
-NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen4-max")
+# точный (жим: три повтора, касание, локти 90°). Но без рассуждения жалко
+# (владелец: «го попробуем флеш катнуть основной, но с думаньем»): основная —
+# Qwen3.8 Flash С рассуждением, $0.15/$0.47, 6B активных, быстрая; не уложится
+# в потолок или ответит не JSON — дальше Qwen4-Max без рассуждения, потом Qwen3.5.
+NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen3.8-flash")
 # Если и основную модель снимут — разбор не ложится, а идёт к следующей из
 # списка (только на 404 «модели нет», не на любой ошибке; см.
 # video_analysis.analyze). Через запятую в переменной окружения.
@@ -504,7 +505,7 @@ NOVITA_VIDEO_FALLBACK_MODELS = [
     m.strip()
     for m in os.getenv(
         "NOVITA_VIDEO_FALLBACK_MODELS",
-        "qwen/qwen3.8-flash,qwen/qwen3.5-122b-a10b,qwen/qwen3.6-27b",
+        "qwen/qwen4-max,qwen/qwen3.5-122b-a10b,qwen/qwen3.6-27b",
     ).split(",")
     if m.strip()
 ]
