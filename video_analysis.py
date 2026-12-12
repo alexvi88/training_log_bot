@@ -1,6 +1,6 @@
 """Разбор видео подхода: глаза тренера, но не его голос.
 
-Три пути, выбор — config.video_analysis_backend():
+Два пути, выбор — config.video_analysis_backend():
 
 - "openai" (по умолчанию): кадры из ролика режем сами (extract_frames —
   ffmpeg из imageio-ffmpeg, ~2 кадра в секунду, 768×512) и шлём их
@@ -13,8 +13,6 @@
   известный размер и номера, на которые модель обязана ссылаться
   (_check_frame_evidence).
 - "novita": прежний путь — видео целиком в Qwen на Novita (запасной).
-- "astra": видео целиком в GPT-6.3 Astra (OpenAI), она читает его сама
-  инструментом video_read — проба против Qwen (_analyze_astra).
 
 Возвращается структура наблюдений — не текст для человека. Говорить с атлетом
 будет тренер (см. ai_trainer.ask, параметр video_context): у него характер,
@@ -39,7 +37,6 @@ import re
 import subprocess
 import tempfile
 from dataclasses import dataclass
-from types import SimpleNamespace
 from typing import Any, Optional
 
 from openai import AsyncOpenAI, NotFoundError
@@ -1393,7 +1390,7 @@ async def analyze(
     None означает ровно «наблюдений нет»: тренер в этом случае отвечает без
     видео, а не извиняется за чужую поломку.
 
-    backend — "openai" | "novita" | "astra"; по умолчанию config.video_analysis_backend()
+    backend — "openai" | "novita"; по умолчанию config.video_analysis_backend()
     (явный выбор нужен скрипту сравнения, scripts/video_eval.py).
 
     Квоту видео списывает сам (_count_attempt) — за каждый состоявшийся
@@ -1403,22 +1400,9 @@ async def analyze(
         return await _analyze_frames(video_bytes, user_id, exercise_hint, pose_summary)
     if backend == "novita":
         return await _analyze_novita(video_bytes, user_id, mime_type, exercise_hint, pose_summary)
-    if backend == "astra":
-        return await _analyze_astra(video_bytes, user_id, mime_type, exercise_hint, pose_summary)
     chosen = config.video_analysis_backend()
     if chosen == "openai":
         return await _analyze_frames(video_bytes, user_id, exercise_hint, pose_summary)
-    if chosen == "astra":
-        # Проба Astra на проде: не ответила — тот же ролик кадрами в модель
-        # тренера (ключ тот же, так что запасной есть всегда), неудачу Astra в
-        # счётчик неудач не пишем — попытку решает запасной, как у Qwen.
-        result = await _analyze_astra(
-            video_bytes, user_id, mime_type, exercise_hint, pose_summary, count_failure=False
-        )
-        if result is None:
-            logger.warning("video analysis: astra gave nothing for user %s, falling back to frames", user_id)
-            return await _analyze_frames(video_bytes, user_id, exercise_hint, pose_summary)
-        return result
     # Основной — Qwen (владелец, 2026-11-02: «вернём разбор от квен, а фолбек
     # оставим на схему с кадрами и основной моделью»). Qwen не ответил, ответил
     # не JSON или нечего разбирать — тот же ролик идёт кадрами в модель тренера.
@@ -1814,124 +1798,6 @@ async def _analyze_novita(
         logger.exception("failed to log video analysis cost event")
     return await _finish(
         response, user_id, frame_count=None, exercise_hint=exercise_hint, count_failure=count_failure
-    )
-
-
-_ASTRA_EXTENSIONS = {"video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm"}
-
-
-async def _analyze_astra(
-    video_bytes: bytes,
-    user_id: Optional[int],
-    mime_type: str,
-    exercise_hint: Optional[str],
-    pose_summary: Optional[str],
-    *,
-    count_failure: bool = True,
-) -> Optional[dict[str, Any]]:
-    """Путь "astra": ролик целиком в GPT-6.3 Astra через её инструмент video_read.
-
-    По доке OpenAI (guides/tools-video-understanding, 12.12.2026): видео
-    загружается в Files API с purpose=user_data, в запрос /responses идёт
-    ссылкой input_video_reference (execution=server) вместе с инструментом
-    {"type": "video_read", "execution": "server"}. Модель сама читает нужные
-    отрезки — частоту кадров и разрешение выбирает она, — и всё это вместе с
-    ответом приходит одним ответом. Платим за кадры и звук, которые она
-    прочитала (они в usage.input_tokens), отдельной платы за чтение нет.
-
-    Промпт — тот же, что у Qwen (ролик целиком, без наших номеров кадров),
-    поэтому и чистка та же: frame_count=None, как у _analyze_novita.
-
-    SDK в проекте (openai 1.57) не знает ни Responses, ни этих типов — тело
-    уходит низкоуровневым client.post, как у веб-поиска тренера. Файл
-    удаляется сразу после ответа (хранить ролик атлета у OpenAI незачем).
-    """
-    import ai_trainer  # тяжёлый модуль; клиент OpenAI и учёт цены — там
-
-    client = ai_trainer._get_client()
-    model = config.ASTRA_VIDEO_MODEL
-    ext = _ASTRA_EXTENSIONS.get(mime_type, "mp4")
-    try:
-        uploaded = await client.files.create(
-            file=(f"set.{ext}", video_bytes, mime_type), purpose="user_data",
-            timeout=config.VIDEO_ANALYSIS_TIMEOUT_SECONDS,
-        )
-    except Exception as exc:
-        # Денег не ушло (загрузка бесплатна) — квоту не трогаем.
-        log = logger.exception if count_failure else logger.warning
-        log("video analysis: astra upload failed for user %s: %s", user_id, exc)
-        return None
-    file_id = getattr(uploaded, "id", None)
-    user_prompt = _user_prompt(NOVITA_USER_PROMPT, exercise_hint, pose_summary)
-    body: dict[str, Any] = {
-        "model": model,
-        "instructions": NOVITA_SYSTEM_PROMPT,
-        "tools": [{"type": "video_read", "execution": "server"}],
-        "input": [{
-            "role": "user",
-            "content": [
-                {"type": "input_video_reference", "execution": "server", "file_id": file_id},
-                {"type": "input_text", "text": user_prompt},
-            ],
-        }],
-        "reasoning": {"effort": config.ASTRA_VIDEO_REASONING_EFFORT},
-        "max_output_tokens": config.ASTRA_VIDEO_MAX_OUTPUT_TOKENS,
-        "store": False,
-    }
-    started = asyncio.get_running_loop().time()
-    try:
-        async with ai_trainer._bill_if_aborted(
-            user_id, model, prompt_tokens=config.ASTRA_VIDEO_ABORT_PROMPT_TOKENS, completion_tokens=0,
-        ):
-            response = await client.post(
-                "/responses", body=body, cast_to=object,
-                options={"timeout": config.VIDEO_ANALYSIS_TIMEOUT_SECONDS},
-            )
-    except Exception as exc:
-        log = logger.exception if count_failure else logger.warning
-        log("video analysis: astra call failed for user %s: %s", user_id, exc)
-        return None  # как у Qwen: сбой вызова квоту не списывает
-    finally:
-        try:
-            await client.files.delete(file_id)
-        except Exception:
-            logger.warning("video analysis: could not delete astra upload %s", file_id)
-    response = response if isinstance(response, dict) else {}
-    usage = ai_trainer._responses_usage(response.get("usage"))
-    reads = [
-        item for item in response.get("output") or []
-        if isinstance(item, dict) and item.get("type") == "video_read_call"
-    ]
-    # Что Astra прочитала — ради этого и проба: сколько отрезков, с какой
-    # частотой и в каком разрешении. Мало кадров низкого разрешения — та же
-    # беда, что у Qwen на жиме лёжа.
-    logger.info(
-        "video analysis usage: prompt=%s (cached=%s) completion=%s (reasoning=%s) model=%s "
-        "status=%s %.1fs reads=%s",
-        usage.prompt_tokens, usage.prompt_tokens_details.cached_tokens, usage.completion_tokens,
-        usage.completion_tokens_details.reasoning_tokens, model, response.get("status"),
-        asyncio.get_running_loop().time() - started,
-        json.dumps(
-            [
-                {
-                    "t": [r.get("start_seconds"), r.get("end_seconds")],
-                    "fps": (r.get("frames") or {}).get("fps"),
-                    "size": (r.get("frames") or {}).get("size"),
-                    "mod": r.get("modalities"),
-                }
-                for r in reads
-            ],
-            ensure_ascii=False,
-        )[:800],
-    )
-    await ai_trainer._log_llm_cost(user_id, model, usage)
-    # _parse ждёт форму chat completion — отдаём текст ответа в ней.
-    shim = SimpleNamespace(
-        usage=usage,
-        choices=[SimpleNamespace(message=SimpleNamespace(content=ai_trainer._responses_text(response)))],
-    )
-    return await _finish(
-        shim, user_id, frame_count=None, exercise_hint=exercise_hint, count_failure=count_failure
     )
 
 

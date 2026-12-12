@@ -3,8 +3,7 @@
 Зачем. Разбор техники проверяется только живыми роликами: юнит-тесты держат
 чистку и протокол, но не глаза модели. Этот скрипт гоняет один и тот же набор
 роликов через оба пути (`openai` — свои кадры в модель зрения тренера,
-`novita` — ролик целиком в Qwen, `astra` — ролик целиком в GPT-6.3 Astra
-через её video_read) и сверяет с тем, что человек знает про ролик
+`novita` — ролик целиком в Qwen) и сверяет с тем, что человек знает про ролик
 наверняка: упражнение, число повторов, какие точки обязаны быть «норма» или
 «отклонение», каких слов в разборе быть не должно.
 
@@ -36,7 +35,7 @@ NOVITA_API_KEY) и никуда не печатаются — печатаетс
     fly ssh console -a training-log-bot
     cd /app && python scripts/video_eval.py /data/video_eval /data/video_eval/expect.json
 
-Флаги: --backends openai,novita,astra (по умолчанию все, что настроены),
+Флаги: --backends openai,novita (по умолчанию оба, что настроены),
 --verbose — сырые строки модели и чистки из лога, --json-out файл — всё
 разобранное целиком для разбора глазами.
 """
@@ -132,7 +131,6 @@ def available_backends() -> list[str]:
     have = []
     if config.OPENAI_API_KEY:
         have.append("openai")
-        have.append("astra")  # тот же ключ OpenAI, модель config.ASTRA_VIDEO_MODEL
     if config.NOVITA_API_KEY:
         have.append("novita")
     return have
@@ -198,7 +196,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("clips_dir", type=pathlib.Path)
     parser.add_argument("expectations", type=pathlib.Path)
-    parser.add_argument("--backends", default="", help="openai,novita,astra (по умолчанию — все настроенные)")
+    parser.add_argument("--backends", default="", help="openai,novita (по умолчанию — все настроенные)")
     parser.add_argument("--json-out", type=pathlib.Path)
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
@@ -208,7 +206,7 @@ def main() -> int:
     )
     have = available_backends()
     print("ключи в окружении: " + ", ".join(
-        f"{name} {'есть' if name in have else 'нет'}" for name in ("openai", "novita", "astra")
+        f"{name} {'есть' if name in have else 'нет'}" for name in ("openai", "novita")
     ))
     wanted = [b.strip() for b in args.backends.split(",") if b.strip()] or have
     missing = [b for b in wanted if b not in have]
