@@ -20,7 +20,8 @@
 Сторона тренера:
 - «Я тренер»: имя, код и ссылка, «Новый код»;
 - «Мои клиенты» с сигналами → карточка клиента (программы и сделанные дни,
-  рекорды, тренировки, «📈 Прогресс» — частота, тоннаж по неделям, рекорды и
+  рекорды, тренировки, «📊 Оценка» — число с изменением за неделю в шапке и
+  разбор по частям тем же ответом, что у приложения, «📈 Прогресс» — частота, тоннаж по неделям, рекорды и
   графики основных движений, а под ними «Все упражнения» → прогресс любого
   упражнения тем же экраном, что у атлета (история прогресса, без правки), вес тела — только открытый атлетом) → тренировка на
   чтение с комментариями → «Написать комментарий»; «Назначить программу»,
@@ -52,6 +53,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 import acquisition
 import ai_limits
 import ai_trainer
+import api_v1_progress_score
 import busy_lock
 import charts
 import coach_notify
@@ -63,6 +65,7 @@ import formatting
 import i18n
 import keyboards
 import progress_data
+import progress_score
 import seed_data
 import timeutil
 import ui
@@ -800,6 +803,87 @@ def _activity_block(activity: dict[str, Any], client: Any) -> Optional[str]:
     return "\n".join(rows)
 
 
+def _signed(value: float) -> str:
+    """«+0.4», «−1.2» (минус — типографский), «0»."""
+    if value > 0:
+        return f"+{formatting.format_weight(value)}"
+    if value < 0:
+        return f"\u2212{formatting.format_weight(-value)}"
+    return "0"
+
+
+def score_line(rep: progress_score.ScoreReport) -> Optional[str]:
+    """«📊 Оценка: 7.2 из 10 · +0.4 за неделю» в шапке карточки — только когда
+    оценка есть: калибровка, пауза и пустой дневник числа не дают."""
+    s = rep.today
+    if s.score is None:
+        return None
+    line = i18n.t("coach.client.score_line", score=formatting.format_weight(s.score))
+    if rep.delta_7d is not None:
+        line += " · " + i18n.t("coach.client.score_week", delta=_signed(rep.delta_7d))
+    return line
+
+
+async def _client_score(client: Any) -> progress_score.ScoreReport:
+    return await progress_score.collect(client["telegram_id"], client, timeutil.user_today(client))
+
+
+def _score_json(rep: progress_score.ScoreReport, client: Any) -> dict[str, Any]:
+    """Тот же разбор, что `GET /v1/coach/clients/{id}/progress/score`: подписи
+    — тренеру, имена упражнений и групп — на языке атлета."""
+    return api_v1_progress_score.report_json(
+        rep, client["unit"], data_lang=coach_service.client_lang(client),
+        shown_name=lambda name: coach_service.client_exercise_name(client, name), for_coach=True,
+    )
+
+
+def _score_view(link: Any, client: Any, data: dict[str, Any]) -> tuple[str, InlineKeyboardMarkup]:
+    """«📊 Оценка» клиента: итог с изменением за неделю, три части с баллами и
+    разбором и совет атлету — реплика тренера с его экрана оценки."""
+    client_id = link["client_id"]
+    head = i18n.t("coach.score.title", name=escape(link["client_name"]))
+    blocks = [head]
+    if data["score"] is not None:
+        line = f"<b>{formatting.format_weight(data['score'])}</b> / 10"
+        if data["delta_7d"] is not None:
+            line += " · " + i18n.t("coach.client.score_week", delta=_signed(data["delta_7d"]))
+        blocks.append(line)
+    if data["status"] not in ("empty", "paused"):
+        rows = []
+        for part in data["parts"]:
+            label = escape(part["label"])
+            row = (
+                i18n.t(
+                    "coach.score.part", label=label, points=formatting.format_weight(part["points"]),
+                    max=formatting.format_weight(part["max"]),
+                )
+                if part["points"] is not None else f"<b>{label}</b>"
+            )
+            if part["detail"]:
+                row += "\n" + escape(part["detail"][:1].upper() + part["detail"][1:], quote=False)
+            rows.append(row)
+        blocks.append("\n\n".join(rows))
+    blocks.append(i18n.t("coach.score.advice", line=escape(data["coach_line"], quote=False)))
+    kb = InlineKeyboardBuilder()
+    kb.row(InlineKeyboardButton(text=i18n.t("coach.btn.progress"), callback_data=f"coach:pg:{client_id}"))
+    kb.row(*_back_row(f"coach:cl:{client_id}"))
+    return "\n\n".join(blocks), kb.as_markup()
+
+
+@router.callback_query(F.data.startswith("coach:sc:"))
+async def coach_client_score(callback: CallbackQuery, state: FSMContext):
+    args = await _int_args(callback, 1)
+    if args is None:
+        return
+    await _leave_input(state)
+    link, client = await _linked(callback, args[0])
+    if link is None:
+        return
+    text, kb = _score_view(link, client, _score_json(await _client_score(client), client))
+    await _show(callback, text, kb)
+    await callback.answer()
+
+
 async def _client_view(coach_id: int, link: Any, client: Any) -> tuple[str, InlineKeyboardMarkup]:
     """Карточка клиента в порядке приложения (шапка + список разделов): кто
     и как у него неделя → тренировки по неделям → программы
@@ -815,6 +899,9 @@ async def _client_view(coach_id: int, link: Any, client: Any) -> tuple[str, Inli
             dt.date.fromisoformat(signals["last_workout_at"]), timeutil.user_today(client)
         )
         lines.append(i18n.t("coach.last_workout", date=when))
+    score = await _client_score(client)
+    if (line := score_line(score)) is not None:
+        lines.append(line)
     blocks = ["\n".join(lines)]
 
     activity = _activity_block(await coach_service.client_activity(client), client)
@@ -852,6 +939,10 @@ async def _client_view(coach_id: int, link: Any, client: Any) -> tuple[str, Inli
     kb.row(InlineKeyboardButton(text=i18n.t("coach.btn.assign"), callback_data=f"coach:asg:{client_id}"))
     kb.row(InlineKeyboardButton(text=i18n.t("coach.btn.ai_summary"), callback_data=f"coach:ai:{client_id}"))
     kb.row(InlineKeyboardButton(text=i18n.t("coach.btn.progress"), callback_data=f"coach:pg:{client_id}"))
+    # Разбор оценки — как только есть хоть одна тренировка: и в калибровке
+    # он скажет, что уже считается и когда будет число.
+    if score.today.status != "empty":
+        kb.row(InlineKeyboardButton(text=i18n.t("coach.btn.score"), callback_data=f"coach:sc:{client_id}"))
     if link["show_bodyweight"]:
         kb.row(InlineKeyboardButton(text=i18n.t("coach.btn.bodyweight"), callback_data=f"coach:bw:{client_id}"))
     ids = [w["id"] for w in workouts]

@@ -1425,3 +1425,85 @@ async def test_english_coach_sees_russian_athletes_exercise_in_russian(fresh_db)
     texts = [text.replace("Жим штанги лёжа", "") for text in texts]
     for text in texts:
         assert not i18n_coverage.has_cyrillic(text), text
+
+
+# ---------- «📊 Оценка» клиента ----------
+
+
+async def test_client_card_score_line_button_and_breakdown(fresh_db):
+    """Шесть недель по две тренировки: в шапке карточки — оценка из 10 и
+    кнопка «📊 Оценка», за ней — три части с баллами и разбором (об атлете,
+    а не «ты») и совет атлету. Числа — те же, что атлет видит у себя."""
+    import api_v1_progress_score
+    import progress_score
+    import timeutil
+
+    await _linked(fresh_db)
+    for n in range(42, -1, -3):
+        await _finished_workout(fresh_db, ATHLETE, weight=60.0 + (42 - n) / 3, started_at=_days_ago(n))
+    athlete = await fresh_db.get_user(ATHLETE)
+    rep = await progress_score.collect(ATHLETE, athlete, timeutil.user_today(athlete))
+    assert rep.today.score is not None
+
+    card = await _tap(COACH, f"coach:cl:{ATHLETE}")
+    text = _screen(card)
+    assert coach.score_line(rep) in text
+    assert f"📊 Оценка: <b>{rep.today.score:g}</b> из 10" in text
+    assert ("📊 Оценка", f"coach:sc:{ATHLETE}") in _buttons(_kb(card))
+
+    screen = await _tap(COACH, f"coach:sc:{ATHLETE}")
+    text = _screen(screen)
+    own = api_v1_progress_score.report_json(rep, athlete["unit"])
+    assert "ОЦЕНКА — Маша" in text and f"<b>{rep.today.score:g}</b> / 10" in text
+    for part in own["parts"]:
+        assert f"<b>{part['label']}</b>" in text
+    assert "Совет атлету: " in text
+    assert "прибавляешь" not in text
+    assert ("📈 Прогресс", f"coach:pg:{ATHLETE}") in _buttons(_kb(screen))
+    assert ("⬅️ Назад", f"coach:cl:{ATHLETE}") in _buttons(_kb(screen))
+
+
+async def test_score_button_needs_a_workout_and_number_needs_calibration(fresh_db):
+    """Пустой дневник — ни строки, ни кнопки; одна тренировка — калибровка:
+    числа в шапке нет, а разбор уже есть — что считаю и когда будет оценка."""
+    await _linked(fresh_db)
+    card = await _tap(COACH, f"coach:cl:{ATHLETE}")
+    assert "📊" not in _screen(card)
+    assert f"coach:sc:{ATHLETE}" not in [cb for _t, cb in _buttons(_kb(card))]
+
+    await _finished_workout(fresh_db, ATHLETE)
+    card = await _tap(COACH, f"coach:cl:{ATHLETE}")
+    assert "📊 Оценка:" not in _screen(card)
+    assert ("📊 Оценка", f"coach:sc:{ATHLETE}") in _buttons(_kb(card))
+    text = _screen(await _tap(COACH, f"coach:sc:{ATHLETE}"))
+    assert "ОЦЕНКА — Маша" in text and "/ 10" not in text
+    assert "Совет атлету: Первую оценку поставлю" in text
+
+
+async def test_score_refused_to_stranger_and_former_coach(fresh_db):
+    await _linked(fresh_db)
+    await _finished_workout(fresh_db, ATHLETE)
+    await _user(fresh_db, STRANGER)
+    await fresh_db.upsert_coach_profile(STRANGER, "Чужой")
+    callback = await _tap(STRANGER, f"coach:sc:{ATHLETE}")
+    assert "не открыл тебе дневник" in _alert(callback)
+    callback.message.answer.assert_not_awaited()
+    await fresh_db.delete_coach_link(COACH, ATHLETE)
+    callback = await _tap(COACH, f"coach:sc:{ATHLETE}")
+    assert "не открыл тебе дневник" in _alert(callback)
+    callback.message.answer.assert_not_awaited()
+
+
+async def test_english_coach_sees_russian_athlete_score_in_english(fresh_db):
+    await _linked(fresh_db)
+    await fresh_db.set_user_lang(COACH, "en")
+    for n in range(42, -1, -3):
+        await _finished_workout(fresh_db, ATHLETE, weight=60.0 + (42 - n) / 3, started_at=_days_ago(n))
+    with i18n.use_lang("en"):
+        card = _screen(await _tap(COACH, f"coach:cl:{ATHLETE}"))
+        text = _screen(await _tap(COACH, f"coach:sc:{ATHLETE}"))
+    assert "📊 Score: <b>" in card
+    assert "SCORE — Маша" in text and "Tip for the athlete: " in text
+    # Кириллица — только данные атлета: его имя, упражнение и группа.
+    rest = text.replace("Маша", "").replace("Жим лёжа", "").replace("Грудь", "")
+    assert not i18n_coverage.has_cyrillic(rest), rest

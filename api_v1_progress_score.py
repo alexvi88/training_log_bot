@@ -24,7 +24,7 @@ JSON, подписи частей и реплика тренера. Тексты
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from starlette.requests import Request
 from starlette.routing import Route
@@ -45,21 +45,25 @@ def _reps(value: Optional[float]) -> Optional[int]:
     return None if value is None else int(value)
 
 
-def _group_name(group: str) -> str:
-    return seed_data.localized_muscle_group_name(group, i18n.get_lang())
+def _group_name(group: str, lang: Optional[str] = None) -> str:
+    """Группа каталога на языке `lang` — у тренера это язык атлета (его
+    данные), у самого атлета — язык запроса."""
+    return seed_data.localized_muscle_group_name(group, lang or i18n.get_lang())
 
 
 def _date_text(day: dt.date, today: dt.date) -> str:
     return formatting.format_day_month_ru(day, today)
 
 
-def _detail(s: progress_score.DayScore, part: progress_score.Part, today: dt.date) -> str:
+def _detail(s: progress_score.DayScore, part: progress_score.Part, today: dt.date, for_coach: bool = False) -> str:
     if s.status in ("empty", "paused"):
         return ""
     d = part.detail
     if part.key == "progression":
         if part.points is not None:
-            return i18n.t("progress_score.detail.progression", up=d["up"], n=d["n"])
+            # Тренеру — об атлете в третьем лице («прибавляет»), а не «прибавляешь».
+            key = "progress_score.detail.progression_client" if for_coach else "progress_score.detail.progression"
+            return i18n.t(key, up=d["up"], n=d["n"])
         if s.progression_from is not None:
             return i18n.t("progress_score.detail.progression_from", date=_date_text(s.progression_from, today))
         return i18n.t("progress_score.detail.progression_none")
@@ -106,12 +110,17 @@ def widget_line(lever: Optional[progress_score.Lever]) -> str:
     return i18n.t(f"progress_score.widget.{_WIDGET_KEY[lever.kind if lever else None]}")
 
 
-def coach_line(lever: Optional[progress_score.Lever], unit: str, today: dt.date) -> str:
+def coach_line(
+    lever: Optional[progress_score.Lever], unit: str, today: dt.date,
+    data_lang: Optional[str] = None, shown_name: Optional[Callable[[str], str]] = None,
+) -> str:
     if lever is None:
         return i18n.t("progress_score.coach.all_good")
     params = dict(lever.params)
     if "group" in params:
-        params["group"] = _group_name(params["group"])
+        params["group"] = _group_name(params["group"], data_lang)
+    if "exercise" in params and shown_name is not None:
+        params["exercise"] = shown_name(params["exercise"])
     if "date" in params:
         params["date"] = _date_text(params["date"], today)
     if "step" in params:
@@ -128,7 +137,23 @@ def _history_point(h: progress_score.DayScore, delta: Optional[float]) -> dict[s
     return point
 
 
-def report_json(rep: progress_score.ScoreReport, unit: str) -> dict[str, Any]:
+def summary_json(rep: progress_score.ScoreReport) -> dict[str, Any]:
+    """Оценка одной строкой — в списке клиентов у тренера: статус, число и
+    изменение за неделю. `score` — `null`, пока оценки нет (пусто,
+    калибровка, пауза): число без данных не показываем."""
+    s = rep.today
+    return {"status": s.status, "score": s.score, "delta_7d": rep.delta_7d}
+
+
+def report_json(
+    rep: progress_score.ScoreReport, unit: str, *,
+    data_lang: Optional[str] = None, shown_name: Optional[Callable[[str], str]] = None, for_coach: bool = False,
+) -> dict[str, Any]:
+    """Весь разбор оценки. У атлета — всё на языке запроса. У живого тренера
+    (`for_coach`, api_v1_coach) подписи и реплика — на языке тренера, а данные
+    атлета — группы на его языке `data_lang`, имена упражнений через
+    `shown_name` (coach_service.client_exercise_name)."""
+    name = shown_name or (lambda n: n)
     s = rep.today
     today = s.day
     best = rep.best
@@ -152,7 +177,7 @@ def report_json(rep: progress_score.ScoreReport, unit: str) -> dict[str, Any]:
         "score": s.score,
         "delta_7d": rep.delta_7d,
         "title": i18n.t("progress_score.title"),
-        "coach_line": coach_line(s.lever, unit, today),
+        "coach_line": coach_line(s.lever, unit, today, data_lang, shown_name),
         "widget_line": widget_line(s.lever),
         "parts": [
             {
@@ -160,7 +185,7 @@ def report_json(rep: progress_score.ScoreReport, unit: str) -> dict[str, Any]:
                 "points": _r(p.points),
                 "max": p.max,
                 "label": i18n.t(f"progress_score.part.{p.key}"),
-                "detail": _detail(s, p, today),
+                "detail": _detail(s, p, today, for_coach),
             }
             for p in s.parts
         ],
@@ -170,7 +195,7 @@ def report_json(rep: progress_score.ScoreReport, unit: str) -> dict[str, Any]:
         "lifts": [
             {
                 "exercise_id": lift.exercise_id,
-                "name": lift.name,
+                "name": name(lift.name),
                 # Упражнение своим весом меряется повторами: e1RM у него нет.
                 "baseline_e1rm": None if lift.by_reps else _r(lift.baseline),
                 "current_e1rm": None if lift.by_reps else _r(lift.current),
@@ -184,7 +209,7 @@ def report_json(rep: progress_score.ScoreReport, unit: str) -> dict[str, Any]:
         ],
         "groups": [
             {
-                "name": _group_name(g.group),
+                "name": _group_name(g.group, data_lang),
                 "sets_7d": g.sets_7d,
                 "sets_28d": g.sets_28d,
                 # Карточка объёма рисует это: среднее за неделю по тем же
@@ -235,9 +260,9 @@ def _as_of(raw: str, today: dt.date) -> dt.date:
     return day
 
 
-async def get_progress_score(request: Request) -> JSONResponse:
-    """Оценка на сегодня (местный день атлета), её разбор и ряд за `?days=`."""
-    user_id, user = await authed_user(request)
+async def report_for(request: Request, user_id: int, user: Any) -> progress_score.ScoreReport:
+    """Отчёт атлета `user` по `?days=` и `?as_of=` запроса — одна разборка
+    параметров у своей оценки и у оценки клиента тренером."""
     raw = request.query_params.get("days")
     period = progress_score.HISTORY_DAYS
     if raw is not None:
@@ -248,7 +273,13 @@ async def get_progress_score(request: Request) -> JSONResponse:
     as_of = request.query_params.get("as_of")
     if as_of is not None:
         today = _as_of(as_of, today)
-    rep = await progress_score.collect(user_id, user, today, period)
+    return await progress_score.collect(user_id, user, today, period)
+
+
+async def get_progress_score(request: Request) -> JSONResponse:
+    """Оценка на сегодня (местный день атлета), её разбор и ряд за `?days=`."""
+    user_id, user = await authed_user(request)
+    rep = await report_for(request, user_id, user)
     return JSONResponse(report_json(rep, user["unit"]))
 
 

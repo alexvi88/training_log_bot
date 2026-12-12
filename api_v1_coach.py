@@ -3,7 +3,7 @@
 Две стороны одной связки:
 
 - тренер: `/coach` (стать тренером, имя, код приглашения), `/coach/clients…`
-  (список с сигналами, дневник атлета только на чтение, прогресс — недели,
+  (список с сигналами и «Оценкой», её разбор, дневник атлета только на чтение, прогресс — недели,
   движения и рекорды, «Все упражнения» и прогресс любого из них тем же
   ответом, что у атлета, тренировки по дням для «Тренировок по месяцам», назначить программу,
   комментарий к тренировке, убрать клиента; кто сам закрыл доступ за неделю —
@@ -34,12 +34,15 @@ import api_v1_ai
 import api_v1_common as common
 import api_v1_history
 import api_v1_progress
+import api_v1_progress_score
 import coach_notify
 import coach_service
 import config
 import db
 import i18n
 import keyboards
+import progress_score
+import timeutil
 from api_v1_common import JSONResponse
 
 logger = logging.getLogger(__name__)
@@ -136,6 +139,12 @@ async def _client_json(coach_id: int, link, client) -> dict[str, Any]:
         "unit": client["unit"],
         "visibility": coach_service.visibility_json(link),
         "signals": await coach_service.client_signals(client, link, coach_id),
+        # «Оценка» атлета одной строкой: число и изменение за неделю, `score`
+        # — null, пока её нет (пусто, калибровка, пауза). Разбор —
+        # `/coach/clients/{id}/progress/score`.
+        "progress_score": api_v1_progress_score.summary_json(
+            await progress_score.collect(link["client_id"], client, timeutil.user_today(client))
+        ),
     }
 
 
@@ -267,6 +276,21 @@ async def client_exercise_progress(request: Request) -> JSONResponse:
         request, "limit", keyboards.DEFAULT_PROGRESS_LIMIT, minimum=1, maximum=api_v1_progress.MAX_LIMIT
     )
     return JSONResponse(await api_v1_progress.series_payload(exercise_id, client, limit))
+
+
+async def client_progress_score(request: Request) -> JSONResponse:
+    """«Оценка» клиента целиком — тот же ответ, что `GET /progress/score` у
+    самого атлета (`?days=`, `?as_of=` те же): его день, его единица. Подписи,
+    разбор и реплика — на языке тренера (реплика обращена к атлету — это
+    совет, который тренер может передать), имена упражнений и групп — на
+    языке атлета. Чужой или бывший клиент — 404 `not_linked`."""
+    user_id = await common.authed_user_id(request)
+    link, client = await _linked_client(user_id, _client_id(request))
+    rep = await api_v1_progress_score.report_for(request, link["client_id"], client)
+    return JSONResponse(api_v1_progress_score.report_json(
+        rep, client["unit"], data_lang=coach_service.client_lang(client),
+        shown_name=lambda name: coach_service.client_exercise_name(client, name), for_coach=True,
+    ))
 
 
 async def remove_client(request: Request) -> JSONResponse:
@@ -587,6 +611,7 @@ routes = [
     Route("/coach/clients/{client_id:user_id}/workouts", client_workouts, methods=["GET"]),
     Route("/coach/clients/{client_id:user_id}/visits", client_visits, methods=["GET"]),
     Route("/coach/clients/{client_id:user_id}/progress", client_progress, methods=["GET"]),
+    Route("/coach/clients/{client_id:user_id}/progress/score", client_progress_score, methods=["GET"]),
     Route("/coach/clients/{client_id:user_id}/workouts/{workout_id:int}", client_workout, methods=["GET"]),
     Route("/coach/clients/{client_id:user_id}/exercises", client_exercises, methods=["GET"]),
     Route(
