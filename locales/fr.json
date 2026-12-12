@@ -1914,6 +1914,8 @@
   "ai.screen.not_configured_short": "Le coach IA n’est pas en place.",
   "ai.screen.busy": "Une seconde, je bosse encore sur ta dernière demande. Réessaie dans une minute",
   "ai.screen.comment_failed": "⚠️ Je n’ai pas pu sortir de commentaire — réessaie.",
+  "ai.refused.other": "Je n’ai pas réussi à répondre à celle-là. Reformule — plus court ou avec d’autres mots — et redemande-moi.",
+  "ai.refused.pain": "Douleur et engourdissement : d’abord le médecin — un neurologue ou un orthopédiste doit regarder ça. D’ici là, ne charge pas cette zone et ne t’entraîne pas dans la douleur. Si ça empire, n’attends pas le rendez-vous. Reviens avec l’avis du médecin et on prépare ensemble ton retour à la salle.",
   "ai.screen.empty_answer": "Je n’ai pas réussi à formuler de réponse — redemande-moi.",
   "ai.screen.answer_failed": "⚠️ Je n’ai pas pu sortir de réponse — réessaie.",
   "ai.screen.retry_prefix": "Désolé pour l’attente — c’était ma faute. Voici ma réponse :",

@@ -103,11 +103,13 @@ def _summary_table(result: dict[str, Any]) -> str:
         s = result["summary"][v["name"]]
         jm = s.get("judge_mean") or {}
         overall = s.get("judge_overall")
+        refused = s.get("provider_refusals") or 0
+        refused_html = f"<div class=small>блок провайдера: {refused}</div>" if refused else ""
         rows.append(
             f"<tr><td><b>{_e(v['name'])}</b><div class=small>{_e(_variant_label(v))}</div></td>"
             f"<td class=num>{s['passed']}/{s['runs']} ({_pct(s['pass_rate'])})"
             f"{_delta(s['pass_rate'], base.get('pass_rate', 0), pct=True) if v['name'] != variants[0] else ''}</td>"
-            f"<td class=num>{s['errors']}</td>"
+            f"<td class=num>{s['errors']}{refused_html}</td>"
             f"<td class=num>{'—' if overall is None else f'{overall:.2f}'}"
             f"{_delta(overall, base.get('judge_overall') or 0) if overall is not None and base.get('judge_overall') is not None and v['name'] != variants[0] else ''}</td>"
             + "".join(f"<td class=num>{jm[d]:.2f}</td>" if d in jm else "<td class=num>—</td>" for d in DIMENSIONS)
@@ -174,6 +176,10 @@ def _turn_html(turn: dict[str, Any]) -> str:
             for day in d.get("days") or []
         )
         parts.append(f'<div class=small>🗂 черновик «{_e(d.get("name"))}»<br>{days}</div>')
+    refusal = turn.get("provider_refusal")
+    if refusal:
+        how = "повтор ответил" if refusal.get("outcome") == "retried" else "запасной ответ"
+        parts.append(f'<div class="badge err">⚠️ заблокировано провайдером ({_e(refusal.get("code"))}) — {how}</div>')
     cost = turn.get("cost") or {}
     parts.append(f'<div class=who>Тренер · {turn.get("seconds", 0)} с · {_usd(cost.get("usd", 0))} · '
                  f'{len(turn.get("answer") or "")} зн.</div><div class=answer>{_e(turn.get("answer"))}</div></div>')

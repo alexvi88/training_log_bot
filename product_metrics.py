@@ -31,6 +31,11 @@
   через 2 года» (future_you.py, `POST /v1/future`), `future_failed` (`mode`,
   `reason` unfit|minor|refused|failed|timeout) — не вышло; фото и текст в
   события не кладутся;
+  `ai_provider_refused` (`code` invalid_prompt|request_blocked|content_policy,
+  `outcome` retried|fallback) — OpenAI не пустил запрос тренера (400 модерации),
+  ai_trainer повторил попроще; fallback — и повтор не прошёл, атлет получил
+  запасной ответ. В сводке — `ai_refused` и `ai_refused_fallback`; текста
+  вопроса в событии нет;
 - события жизненного цикла пишет сама база, той же транзакцией, что и
   действие (`lifecycle_events.py`; клиент tg|ios — из входа: middleware бота
   и `api_v1_common.authed_user_id`), — поэтому одинаково для бота и приложения:

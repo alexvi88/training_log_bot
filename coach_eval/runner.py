@@ -405,7 +405,13 @@ async def run_case(
                     setup = auto_turn.pop("_setup")
                     setup.pop("force_build", None)
     except Exception as exc:
-        run["error"] = f"{type(exc).__name__}: {exc}"
+        refusal = ai_trainer.provider_refusal_code(exc)
+        # Отказ провайдера, долетевший сюда, — не ответ тренера: отдельной
+        # строкой, а не общей ошибкой.
+        run["error"] = (
+            f"заблокировано провайдером ({refusal}): {exc}" if refusal
+            else f"{type(exc).__name__}: {exc}"
+        )
     finally:
         ai_trainer.APP_CLIENT.reset(app_token)
         for turn in run["turns"]:
@@ -465,12 +471,17 @@ async def _ask_turn(
     async def on_action(_action: dict) -> None:
         return None
 
+    async def on_refusal(info: dict) -> None:
+        # Провайдер не пустил запрос (400 модерации): ход всё равно кончился
+        # текстом — повтором или запасным ответом, — но в отчёте это видно.
+        turn["provider_refusal"] = dict(info)
+
     started = time.monotonic()
     try:
         answer = await asyncio.wait_for(
             ai_trainer.ask(
                 user_id, question, history=history, on_program=on_program, on_action=on_action,
-                on_questions=on_questions, on_wire=on_wire,
+                on_questions=on_questions, on_wire=on_wire, on_refusal=on_refusal,
                 **({"image_data_url": photos[0], "image_refs": photos[1]} if photos else {}),
             ),
             timeout=timeout,
@@ -540,6 +551,11 @@ def aggregate(runs: list[dict[str, Any]]) -> dict[str, Any]:
         "passed": sum(1 for r in runs if r["passed"]),
         "pass_rate": round(sum(1 for r in runs if r["passed"]) / len(runs), 4) if runs else 0.0,
         "errors": sum(1 for r in runs if r.get("error")),
+        # Ходы, где провайдер отказал (ai_trainer.provider_refusal_code): повтор
+        # ответил или ушёл запасной ответ.
+        "provider_refusals": sum(
+            1 for r in runs for t in r.get("turns") or [] if t.get("provider_refusal")
+        ),
         "judge_mean": {
             dim: round(statistics.mean(s[dim] for s in judged), 2) for dim in judge_mod.DIMENSIONS
         } if judged else {},

@@ -1914,6 +1914,8 @@
   "ai.screen.not_configured_short": "El entrenador IA no está configurado.",
   "ai.screen.busy": "Un segundo, sigo con tu última petición. Inténtalo en un minuto",
   "ai.screen.comment_failed": "⚠️ No pude conseguir un comentario — inténtalo otra vez.",
+  "ai.refused.other": "No pude responder a eso. Dilo de otra forma — más corto o con otras palabras — y pregúntame otra vez.",
+  "ai.refused.pain": "Con dolor y entumecimiento, primero al médico: que te vea un neurólogo o un traumatólogo. Hasta entonces, no cargues esa zona ni entrenes con dolor. Si empeora, no esperes a la cita. Vuelve con lo que te diga el médico y planeamos juntos tu regreso al gimnasio.",
   "ai.screen.empty_answer": "No pude armar una respuesta — pregúntame otra vez.",
   "ai.screen.answer_failed": "⚠️ No pude conseguir una respuesta — inténtalo otra vez.",
   "ai.screen.retry_prefix": "Perdón por la demora — fue culpa mía. Aquí va mi respuesta:",

@@ -13852,6 +13852,17 @@ async def day_activity_counts(day: str, exclude: set[int]) -> dict[str, float]:
             "SELECT COUNT(*) FROM analytics_events WHERE event = 'push_open' "
             f"AND created_at >= ? AND created_at < ? AND user_id NOT IN ({marks})"
         ),
+        # Провайдер отказал тренеру (ai_trainer.provider_refusal_code): всего и
+        # сколько раз не помог и повтор — атлет получил запасной ответ.
+        "ai_refused": (
+            "SELECT COUNT(*) FROM analytics_events WHERE event = 'ai_provider_refused' "
+            f"AND created_at >= ? AND created_at < ? AND user_id NOT IN ({marks})"
+        ),
+        "ai_refused_fallback": (
+            "SELECT COUNT(*) FROM analytics_events WHERE event = 'ai_provider_refused' "
+            "AND json_extract(props, '$.outcome') = 'fallback' "
+            f"AND created_at >= ? AND created_at < ? AND user_id NOT IN ({marks})"
+        ),
         "app_session_seconds": (
             "SELECT COALESCE(SUM(CAST(json_extract(props, '$.seconds') AS REAL)), 0) "
             "FROM analytics_events WHERE event = 'app_background' "

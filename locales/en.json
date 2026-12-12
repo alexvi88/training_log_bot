@@ -1914,6 +1914,8 @@
   "ai.screen.not_configured_short": "The AI coach isn't set up.",
   "ai.screen.busy": "One sec, still working on your last request. Try again in a minute",
   "ai.screen.comment_failed": "⚠️ Couldn't get a comment — try again.",
+  "ai.refused.other": "Couldn't answer that one. Rephrase it — shorter or in other words — and ask me again.",
+  "ai.refused.pain": "Pain and numbness mean a doctor sees it first — a neurologist or an orthopedist. Until then, don't load that area and don't train through the pain. If it gets worse, don't wait for a scheduled visit. Come back with what the doctor says, and we'll plan your way back to the gym together.",
   "ai.screen.empty_answer": "Couldn't put an answer together — ask me again.",
   "ai.screen.answer_failed": "⚠️ Couldn't get an answer — try again.",
   "ai.screen.retry_prefix": "Sorry for the delay — that one was on me. Here's my answer:",

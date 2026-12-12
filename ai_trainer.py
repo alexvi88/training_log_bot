@@ -38,7 +38,7 @@ import uuid
 from types import SimpleNamespace
 from typing import Any, Awaitable, Callable, NamedTuple, Optional
 
-from openai import APITimeoutError, AsyncOpenAI, AsyncStream
+from openai import APITimeoutError, AsyncOpenAI, AsyncStream, BadRequestError
 
 import activity_log
 import ai_limits
@@ -3645,6 +3645,11 @@ QuestionsCallback = Optional[Callable[[list[dict[str, Any]]], Awaitable[None]]]
 # Накопленный текст ответа по мере генерации — см. _completion_round.
 ChunkCallback = Optional[Callable[[str], Awaitable[None]]]
 
+# Колбэк о том, что провайдер отказал на этом ходе: {"code", "outcome"}
+# (retried — повтор ответил, fallback — запасной ответ). Его ставит евал
+# тренера, чтобы отличить отказ провайдера от обычной ошибки.
+RefusalCallback = Optional[Callable[[dict[str, Any]], Awaitable[None]]]
+
 # Человеко-читаемый статус для каждого инструмента — во что реально идёт вызов,
 # а не абстрактное "думаю". Несколько вариантов на инструмент (см. использование
 # ниже, через random.choice) — чтобы серия из нескольких tool-calls подряд к
@@ -7165,6 +7170,7 @@ async def ask(
     subject: Any = None,
     image_refs: Optional[list[dict[str, Any]]] = None,
     photo_loader: "Optional[PhotoLoader]" = None,
+    on_refusal: RefusalCallback = None,
 ) -> str:
     """Один вопрос пользователя → готовый текст ответа.
 
@@ -7224,6 +7230,10 @@ async def ask(
     on_action — то же самое для действия, которое тренер предложил, но не
     выполнил (удалить программу, объединить две, поделиться, заархивировать
     упражнение): колбэк получает подпись и callback_data будущей кнопки.
+
+    on_refusal — колбэк об отказе провайдера на этом ходе ({"code", "outcome"},
+    см. «отказ провайдера» у provider_refusal_code): ход при этом всё равно
+    кончается текстом — повтором или запасным ответом.
 
     on_questions — опросник перед сборкой программы (см. ask_setup_questions):
     весь список вопросов приезжает разом, а показывает их по одному и копит
@@ -7335,6 +7345,7 @@ async def ask(
         on_action, on_chunk, video_context, with_tools=with_tools,
         on_reasoning=on_reasoning, on_questions=on_questions, on_wire=on_wire,
         subject=subject, backend=backend, image_refs=image_refs, photo_loader=photo_loader,
+        on_refusal=on_refusal,
     )
 
 
@@ -7688,8 +7699,10 @@ def _responses_body(
         "max_output_tokens": 2048 + _reasoning_headroom(effort),
         "reasoning": {"effort": effort},
         "store": False,
-        "include": ["reasoning.encrypted_content"],
     }
+    if effort != "none":
+        # Без рассуждения (повтор после отказа провайдера) переносить нечего.
+        body["include"] = ["reasoning.encrypted_content"]
     if user_id is not None:
         body["prompt_cache_key"] = f"{cache_scope}-{user_id}"
     if include_tools:
@@ -7726,7 +7739,153 @@ def _responses_event(raw: Any) -> dict[str, Any]:
 
 
 class ResponsesStreamError(RuntimeError):
-    """Responses API оборвал стрим событием error / response.failed."""
+    """Responses API оборвал стрим событием error / response.failed.
+
+    error — что прислал провайдер (обычно dict с code и message): по нему
+    provider_refusal_code узнаёт отказ модерации и посреди стрима."""
+
+    def __init__(self, message: str, error: Any = None) -> None:
+        super().__init__(message)
+        self.error = error
+
+
+# ---------- отказ провайдера: повтор попроще и запасной ответ ----------
+#
+# OpenAI иногда не пускает запрос тренера к модели вовсе — HTTP 400 до
+# генерации: `invalid_prompt` («your prompt was flagged as potentially
+# violating our usage policy», фильтр запросов к рассуждающим моделям) или
+# голое «Request blocked.» с кодом invalid_request_error. Живой евал: ровно на
+# «после становой стреляет в поясницу и немеет нога» и на «Подтверждаю
+# программу» посреди сборки программы, причём перемежающимся образом — тот же
+# кейс в прошлом прогоне прошёл. Атлет с болью получал ошибку вместо ответа.
+#
+# Что делаем (_ask_plain): один повтор в упрощённом виде — без рассуждения
+# (effort none, шифрованных элементов в истории нет) и с урезанной историей
+# (_refusal_retry_history: только видимые реплики, без вызовов инструментов и
+# их результатов). Инструменты в запросе остаются: без них тренер отвечал бы
+# про дневник по памяти, а утверждение о данных атлета — только по данным.
+# Второй отказ — запасной ответ голосом тренера из каталогов
+# (refusal_fallback_text): про боль — к врачу, иначе — переформулируй. Сырая
+# ошибка наружу не уходит никогда.
+#
+# Деньги. 400 до генерации OpenAI не биллит — и мы не пишем cost-событие
+# (_bill_if_aborted ловит только таймаут и отмену). Повтор — обычный платный
+# раунд со своим cost-событием. Квота вопроса — та же, одна на ход.
+#
+# Видно в проде: warning в лог (запасной ответ — error, то есть тревога
+# админу, ops_alerts), событие `ai_provider_refused` (`code`, `outcome`
+# retried|fallback; текст вопроса не кладётся) и строки сводки ai_refused /
+# ai_refused_fallback (db.day_activity_counts).
+
+# Коды отказа, как их отдаём в лог и событие.
+REFUSAL_INVALID_PROMPT = "invalid_prompt"
+REFUSAL_REQUEST_BLOCKED = "request_blocked"
+REFUSAL_CONTENT_POLICY = "content_policy"
+
+_REFUSAL_CODES = {
+    "invalid_prompt": REFUSAL_INVALID_PROMPT,
+    "content_policy_violation": REFUSAL_CONTENT_POLICY,
+    "content_filter": REFUSAL_CONTENT_POLICY,
+}
+# Отказ, у которого код общий (invalid_request_error), узнаём по тексту.
+_REFUSAL_MESSAGES = (
+    ("request blocked", REFUSAL_REQUEST_BLOCKED),
+    ("flagged as potentially violating", REFUSAL_INVALID_PROMPT),
+    ("content policy", REFUSAL_CONTENT_POLICY),
+)
+
+
+def _refusal_of(code: Any, message: Any) -> Optional[str]:
+    if isinstance(code, str) and code in _REFUSAL_CODES:
+        return _REFUSAL_CODES[code]
+    text = message.casefold() if isinstance(message, str) else ""
+    for needle, kind in _REFUSAL_MESSAGES:
+        if needle in text:
+            return kind
+    return None
+
+
+def provider_refusal_code(exc: BaseException) -> Optional[str]:
+    """Код отказа провайдера (REFUSAL_*) или None — это другая ошибка.
+
+    Отказ — только 400 OpenAI (BadRequestError) или событие error посреди
+    стрима (ResponsesStreamError) с кодом модерации или текстом «Request
+    blocked» / «flagged as potentially violating». Прочие 400 (битая схема,
+    лишний параметр) — наш баг, их повтор не лечит, и они летят дальше."""
+    if isinstance(exc, BadRequestError):
+        body = exc.body if isinstance(exc.body, dict) else {}
+        body = body.get("error") if isinstance(body.get("error"), dict) else body
+        return _refusal_of(exc.code or body.get("code"), body.get("message") or exc.message)
+    if isinstance(exc, ResponsesStreamError):
+        error = exc.error if isinstance(exc.error, dict) else {}
+        return _refusal_of(error.get("code"), error.get("message") or str(exc))
+    return None
+
+
+def _refusal_retry_history(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """История для повтора после отказа: видимые реплики (как у _light_history)
+    и заметка о сжатом начале разговора (системное сообщение) — без вызовов
+    инструментов, их результатов и шифрованного рассуждения."""
+    out: list[dict[str, Any]] = []
+    for m in history:
+        if m.get("role") == "system" and m.get("content"):
+            out.append({"role": "system", "content": m["content"]})
+        elif m.get("role") in ("user", "assistant") and not m.get("tool_calls") and (m.get("content") or ""):
+            out.append({k: v for k, v in m.items() if k != OPENAI_OUTPUT_KEY})
+    return out
+
+
+# Боль, травма, онемение — на семи языках продукта. Совпало — запасной ответ
+# про врача, иначе — нейтральный «переформулируй». Грубо нарочно: ошибиться в
+# сторону «покажись врачу» на вопросе о боли дешевле, чем наоборот. Основы
+# слов с границей только слева: «онемел», «онемение», «немеет».
+_PAIN_RE = re.compile(
+    r"(?<!\w)(?:"
+    # ru
+    r"бол(?:ь(?!ш)|и[тм]|ят|ел|ью|езн)|травм|онеме|немее|немею|прострел|стреля|но[её]т|ноют|"
+    r"защем|грыж|растяж|надрыв|вывих|перелом|от[её]к|покалыв|"
+    # en
+    r"pain(?!t)|hurt|injur|numb(?:ness|ed|s)?(?!\w)|tingl|sprain|strained|herniat|sciatic|swollen|swelling|torn(?!\w)|"
+    # es
+    r"dolor|duele|lesi[oó]n|lesionad|entumec|hormigue|adormec|esguince|hernia|desgarr|ci[aá]tic|"
+    # pt, pt-PT
+    r"dor(?:es)?(?!\w)|d[oó]i(?!\w)|doem|les[aã]o|dorm[eê]ncia|formigam|entorse|h[eé]rnia|machuc|"
+    # de
+    r"schmerz|tut\s+weh|verletz|taub|kribbel|eingeschlafen|zerrung|bandscheib|hexenschuss|ischias|verstauch|"
+    # fr
+    r"douleur|mal\s+(?:au|à|aux)(?!\w)|bless|engourd|fourmill|hernie|sciatique|d[ée]chir|"
+    # tr
+    r"ağrı|acıyor|sakat|yaralan|uyuş|karıncalan|burkul|fıtık|siyatik|yırtı"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def mentions_pain(question: str) -> bool:
+    """Вопрос про боль, травму или онемение (любой из языков продукта)."""
+    return bool(_PAIN_RE.search(question or ""))
+
+
+def refusal_fallback_text(question: str) -> str:
+    """Запасной ответ тренера, когда провайдер отказал и повтор тоже."""
+    key = "ai.refused.pain" if mentions_pain(question) else "ai.refused.other"
+    return i18n.t(key)
+
+
+async def _note_refusal(user_id: Optional[int], code: str, outcome: str) -> None:
+    """Событие ai_provider_refused в аналитику (без текста вопроса). Без
+    контекста входа (фон, евал) — не пишется, как прочие серверные события."""
+    import lifecycle_events  # локально: аналитика тренеру нужна только тут
+    import product_metrics
+
+    platform = lifecycle_events.platform()
+    if user_id is None or platform is None:
+        return
+    await product_metrics.track(
+        user_id, "ai_provider_refused", {"code": code, "outcome": outcome},
+        platform=platform, app_version=lifecycle_events.app_version(),
+    )
+
 
 
 async def _responses_round(
@@ -7808,7 +7967,7 @@ async def _responses_round(
                 response = event.get("response") or {}
                 usage = _responses_usage(response.get("usage")) if response.get("usage") else usage
                 error = response.get("error") or event.get("error") or event
-                raise ResponsesStreamError(f"Luna stream failed: {error}")
+                raise ResponsesStreamError(f"Luna stream failed: {error}", error)
             # response.function_call_arguments.delta и прочие промежуточные
             # события не нужны: вызов целиком приезжает в output_item.done и в
             # response.completed.
@@ -7967,6 +8126,7 @@ async def _ask_plain(
     backend: Optional[ChatBackend] = None,
     image_refs: Optional[list[dict[str, Any]]] = None,
     photo_loader: "Optional[PhotoLoader]" = None,
+    on_refusal: RefusalCallback = None,
 ) -> str:
     # Один бэкенд на весь ход: все раунды и объяснение программы — им (см. ask).
     client = backend if backend is not None else await chat_backend(user_id)
@@ -7989,7 +8149,8 @@ async def _ask_plain(
     if subject is not None:
         round_kwargs = {"tools": subject.tools, "cache_scope": subject.cache_scope}
     # В запрос — с картинками, в сохранённую историю (on_wire) — со ссылками.
-    messages: list[dict[str, Any]] = [*head, *await _materialize_photos(history, photo_loader)]
+    materialized = await _materialize_photos(history, photo_loader)
+    messages: list[dict[str, Any]] = [*head, *materialized]
     if video_context:
         messages.append({"role": "system", "content": video_context})
     if search_context:
@@ -8034,6 +8195,136 @@ async def _ask_plain(
                 await on_status(random.choice(_tool_status_variants(first)))
             messages.extend(prefetched)
 
+    # Начало хода в messages: от конца истории до вопроса и предзагрузки
+    # включительно. Повтор после отказа провайдера берёт его как есть, а
+    # раунды модели этого хода выбрасывает (см. provider_refusal_code).
+    opening = messages[len(head) + len(materialized):]
+    # Сколько сообщений истории стоит в messages за шапкой: на повторе после
+    # отказа история урезана, и сохранять ход (on_wire) надо от этой точки.
+    turn: dict[str, Any] = {"client": client, "refused": None, "hist_len": len(materialized)}
+
+    async def round_(include_tools: bool) -> tuple[str, list[Any], Any]:
+        """Раунд хода; отказ провайдера — один повтор попроще (см. выше)."""
+        try:
+            return await _completion_round(
+                turn["client"], messages, user_id, on_chunk, include_tools=include_tools, **round_kwargs
+            )
+        except Exception as exc:
+            code = provider_refusal_code(exc)
+            if code is None or turn["refused"] is not None:
+                raise
+        turn["refused"] = code
+        logger.warning(
+            "AI trainer: provider refused the request for user %s (%s), retrying without reasoning "
+            "and with a trimmed history",
+            user_id, code,
+        )
+        light = _refusal_retry_history(materialized)
+        messages[:] = [*head, *light, *opening]
+        turn["hist_len"] = len(light)
+        turn["client"] = _without_reasoning(turn["client"])
+        return await _completion_round(
+            turn["client"], messages, user_id, on_chunk, include_tools=include_tools, **round_kwargs
+        )
+
+    try:
+        return await _ask_rounds(
+            user_id, question, history, messages, head, turn, round_, image_data_url, image_refs,
+            question_with_date, current_question, on_status=on_status, on_program=on_program,
+            on_action=on_action, on_chunk=on_chunk, with_tools=with_tools, on_reasoning=on_reasoning,
+            on_questions=on_questions, on_wire=on_wire, subject=subject, round_kwargs=round_kwargs,
+            on_refusal=on_refusal,
+        )
+    except Exception as exc:
+        code = turn["refused"]
+        if code is None or provider_refusal_code(exc) is None:
+            raise
+    # Повтор тоже получил отказ: запасной ответ голосом тренера, без сырой ошибки.
+    logger.error(
+        "AI trainer: provider refused the request for user %s twice (%s), answered with the fallback",
+        user_id, code,
+    )
+    text = refusal_fallback_text(question)
+    await _note_refusal(user_id, code, "fallback")
+    if on_refusal:
+        await on_refusal({"code": code, "outcome": "fallback"})
+    if on_wire:
+        # В историю — вопрос и запасной ответ, без раундов этого хода: следующий
+        # ход спросит заново поверх той же истории.
+        del messages[len(head) + turn["hist_len"] + len(opening):]
+        await on_wire(_turn_wire(
+            history, messages, head, turn["hist_len"], {"role": "assistant", "content": text},
+            image_data_url, image_refs, question_with_date, current_question,
+        ))
+    return text
+
+
+def _without_reasoning(client: "AsyncOpenAI | ChatBackend") -> ChatBackend:
+    """Бэкенд хода без рассуждения — для повтора после отказа провайдера."""
+    backend = client if isinstance(client, ChatBackend) else luna_backend()._replace(client=client)
+    return backend._replace(effort="none")
+
+
+def _turn_wire(
+    history: list[dict[str, Any]],
+    messages: list[dict[str, Any]],
+    head: list[dict[str, Any]],
+    hist_len: int,
+    final: dict[str, Any],
+    image_data_url: Optional[str | list[str]],
+    image_refs: Optional[list[dict[str, Any]]],
+    question_with_date: str,
+    current_question: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Что сохранить историей после хода (on_wire): без шапки, история — в
+    сохранённом виде (ссылки на фото, не base64), дальше — этот ход и ответ."""
+    wire = history + messages[len(head) + hist_len:] + [final]
+    # Фото этого хода — ссылкой (PHOTO_REFS_KEY): следующий вопрос «а тут
+    # хип флексоры не больше работают?» снова его увидит. Ссылок нет (не
+    # сохранилось, другой вызывающий) — сразу пометка: молча терять фото
+    # нельзя, иначе следующий ход видит свой ответ про снимок без снимка и
+    # достраивает детали (живой случай: атлет без майки, а тренер на
+    # «а грудь?» ответил «майка закрывает»).
+    if image_data_url:
+        urls = [image_data_url] if isinstance(image_data_url, str) else list(image_data_url)
+        saved: dict[str, Any] = {"role": "user", "content": question_with_date}
+        if image_refs and len(image_refs) == len(urls):
+            saved[PHOTO_REFS_KEY] = [dict(ref) for ref in image_refs]
+        else:
+            saved = _photo_gone(saved)
+        wire = [saved if m is current_question else m for m in wire]
+    return wire
+
+
+async def _ask_rounds(
+    user_id: int,
+    question: str,
+    history: list[dict[str, Any]],
+    messages: list[dict[str, Any]],
+    head: list[dict[str, Any]],
+    turn: dict[str, Any],
+    round_: Callable[[bool], Awaitable[tuple[str, list[Any], Any]]],
+    image_data_url: Optional[str | list[str]],
+    image_refs: Optional[list[dict[str, Any]]],
+    question_with_date: str,
+    current_question: dict[str, Any],
+    *,
+    on_status: StatusCallback,
+    on_program: ProgramCallback,
+    on_action: ActionCallback,
+    on_chunk: ChunkCallback,
+    with_tools: bool,
+    on_reasoning: Optional[Callable[[str], Awaitable[None]]],
+    on_questions: QuestionsCallback,
+    on_wire: Optional[Callable[[list[dict[str, Any]]], Awaitable[None]]],
+    subject: Any,
+    round_kwargs: dict[str, Any],
+    on_refusal: RefusalCallback,
+) -> str:
+    """Раунды хода с инструментами и финальный ответ (часть _ask_plain).
+
+    round_ — раунд с повтором после отказа провайдера; turn — бэкенд хода
+    (меняется на повторе), код отказа и длина истории в messages."""
     content = ""
     reasoning = ""
     # Реплики раундов с инструментами (см. _explained_final_program): то, что
@@ -8051,9 +8342,7 @@ async def _ask_plain(
         # (общее знание вроде «креатин работает?»), и тогда схемы 27 инструментов
         # не уезжают вовсе: это около 6900 токенов из каждого раунда. Раунд тут
         # заведомо один — вызвать модели нечего, она отвечает текстом.
-        content, tool_calls, reasoning = await _completion_round(
-            client, messages, user_id, on_chunk, include_tools=with_tools, **round_kwargs
-        )
+        content, tool_calls, reasoning = await round_(with_tools)
         if not tool_calls:
             # Размышления ФИНАЛЬНОГО раунда — то, что должно уехать назад вместе
             # с ответом в истории (см. _reasoning_of и on_reasoning).
@@ -8127,9 +8416,7 @@ async def _ask_plain(
         # tools здесь физически не передаются: без них отвечать нечем, кроме
         # текста.
         last_round_tools = False
-        content, _, reasoning = await _completion_round(
-            client, messages, user_id, on_chunk, include_tools=False, **round_kwargs
-        )
+        content, _, reasoning = await round_(False)
         # Это тоже финальный ответ — значит и его размышления должны уехать в
         # историю, иначе следующий вопрос промахнётся мимо кэша.
         if on_reasoning and isinstance(reasoning, str) and reasoning:
@@ -8138,7 +8425,7 @@ async def _ask_plain(
     text = (content or "").strip()
     if proposed_program:
         text, reasoning = await _explained_final_program(
-            client, messages, user_id, text, reasoning, stale_fragments,
+            turn["client"], messages, user_id, text, reasoning, stale_fragments,
             on_chunk=on_chunk, on_reasoning=on_reasoning, include_tools=last_round_tools,
             round_kwargs=round_kwargs,
         )
@@ -8154,27 +8441,18 @@ async def _ask_plain(
         # префикс, что закэширован.
         final: dict[str, Any] = {"role": "assistant", "content": text}
         final.update(_reasoning_fields(reasoning))
-        # Без шапки: она собирается заново на каждый ход. История — в
-        # сохранённом виде (ссылки на фото, не base64), дальше — этот ход.
-        wire = history + messages[len(head) + len(history):] + [final]
-        # Фото этого хода — ссылкой (PHOTO_REFS_KEY): следующий вопрос «а тут
-        # хип флексоры не больше работают?» снова его увидит. Ссылок нет (не
-        # сохранилось, другой вызывающий) — сразу пометка: молча терять фото
-        # нельзя, иначе следующий ход видит свой ответ про снимок без снимка и
-        # достраивает детали (живой случай: атлет без майки, а тренер на
-        # «а грудь?» ответил «майка закрывает»).
-        if image_data_url:
-            urls = [image_data_url] if isinstance(image_data_url, str) else list(image_data_url)
-            saved: dict[str, Any] = {"role": "user", "content": question_with_date}
-            if image_refs and len(image_refs) == len(urls):
-                saved[PHOTO_REFS_KEY] = [dict(ref) for ref in image_refs]
-            else:
-                saved = _photo_gone(saved)
-            wire = [saved if m is current_question else m for m in wire]
         # Окно уже нарезано в начале хода (_step_trimmed_history): здесь
         # сохраняем ровно то, что уехало, — следующий ход допишет к нему.
-        await on_wire(wire)
+        await on_wire(_turn_wire(
+            history, messages, head, turn["hist_len"], final,
+            image_data_url, image_refs, question_with_date, current_question,
+        ))
 
+    if turn["refused"] is not None:
+        logger.warning("AI trainer: retry after the provider refusal answered for user %s", user_id)
+        await _note_refusal(user_id, turn["refused"], "retried")
+        if on_refusal:
+            await on_refusal({"code": turn["refused"], "outcome": "retried"})
     return text or i18n.t("ai.screen.empty_answer")
 
 
