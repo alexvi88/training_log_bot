@@ -282,11 +282,38 @@ async def test_connector_guide_carries_the_code_on_the_same_screen(fresh_db, use
     kb = callback.message.answer.call_args.kwargs["reply_markup"]
     # «Новый код» перерисовывает эту же инструкцию, а не уводит на третий экран.
     assert _nav_buttons(kb) == [f"mcp:how:{kind}:new", "mcp:open"]
-    # Копии — тем же значениям, что показаны в <pre>: адрес есть у всех, кроме
-    # Claude Code (там он только внутри команды для терминала), код — у всех.
-    expected_copies = [] if kind == "claude_code" else ["https://training-log.example.com/mcp"]
-    expected_copies.append(code)
+    # Копии — тем же значениям, что показаны в <pre>, в порядке текста: адрес
+    # есть у всех, кроме Claude Code (там он только внутри команды для
+    # терминала), код — у всех. У Claude адрес — запасной путь после кода.
+    address = "https://training-log.example.com/mcp"
+    expected_copies = {
+        "claude": [code, address],
+        "chatgpt": [address, code],
+        "claude_code": [code],
+    }[kind]
     assert _copy_values(kb) == expected_copies
+
+
+async def test_claude_guide_leads_with_the_directory(fresh_db, user_id):
+    """Claude подключается из своего каталога коннекторов кнопкой Connect —
+    первым шагом идёт ссылка на страницу коннектора, и та же ссылка стоит
+    первой кнопкой. Адрес остаётся запасным путём ниже кода."""
+    callback = _callback(user_id, "mcp:how:claude")
+    await mcp_access.mcp_guide(callback, await _state(user_id))
+
+    text = _sent_text(callback)
+    directory = config.MCP_CLAUDE_DIRECTORY_URL
+    assert f'<a href="{directory}">' in text
+    assert text.index(directory) < text.index("https://training-log.example.com/mcp")
+    kb = callback.message.answer.call_args.kwargs["reply_markup"]
+    assert kb.inline_keyboard[0][0].url == directory
+
+    # У остальных клиентов ссылки на каталог Claude нет.
+    other = _callback(user_id, "mcp:how:chatgpt")
+    await mcp_access.mcp_guide(other, await _state(user_id))
+    assert directory not in _sent_text(other)
+    other_kb = other.message.answer.call_args.kwargs["reply_markup"]
+    assert all(b.url is None for row in other_kb.inline_keyboard for b in row)
 
 
 @pytest.mark.parametrize("kind", sorted(mcp_access.OAUTH_GUIDES))

@@ -3,9 +3,9 @@
 Экран открывается командой /mcp и из настроек. Он ведёт два способа доступа к
 одним и тем же данным:
 
-* коннектор по OAuth — вставить адрес и подтвердить шестизначным кодом из бота;
-  так подключаются claude.ai, Claude Desktop и ChatGPT, и ничего копировать в
-  файлы не нужно;
+* коннектор по OAuth — подтвердить шестизначным кодом из бота; Claude (claude.ai,
+  Desktop, телефон) находит его в своём каталоге коннекторов, ChatGPT — по
+  адресу, и ничего копировать в файлы не нужно;
 * статический bearer-токен — для клиентов, где заголовок вписывают руками
   (Claude Code, Cursor, VS Code).
 
@@ -105,14 +105,19 @@ def _when(value: str | None, user=None) -> str:
 
 
 def _claude_guide(token: str | None, code: str | None) -> str:
-    """Браузер и приложение — одна инструкция, потому что путь и правда один.
+    """Браузер, компьютер и телефон — одна инструкция, потому что путь и правда один.
 
     Разводить их по экранам было ошибкой: разделы называются одинаково, шаги
     совпадают до последнего, различается только где искать настройки. Два экрана
     с одинаковым текстом человек читает как «я, наверное, открыл не тот».
+
+    Первым идёт каталог коннекторов Claude: там подключаются кнопкой Connect,
+    без адреса. Свой коннектор по адресу — запасной путь последней строкой, для
+    тех, у кого каталога не видно (рабочий аккаунт с выключенным каталогом).
     """
     return i18n.t(
         "mcp.guide.claude",
+        directory=escape(config.MCP_CLAUDE_DIRECTORY_URL),
         address=_copyable(_server_url()), code=_copyable(code or ""), ttl=_code_ttl(),
     )
 
@@ -281,10 +286,15 @@ async def mcp_guide(callback: CallbackQuery, state: FSMContext):
     # спрятан внутри команды для терминала: у Claude Code адрес есть только
     # внутри `claude mcp add ...` (см. keyboards.mcp_guide_keyboard).
     address = _server_url() if kind != "claude_code" else None
+    # У Claude первый шаг — страница коннектора в каталоге: кнопка-ссылка на неё
+    # надёжнее ссылки в тексте, которую на телефоне легко промахнуть.
+    directory = config.MCP_CLAUDE_DIRECTORY_URL if kind == "claude" else None
     await ui.safe_edit(
         callback,
         guide[1](token, code),
-        reply_markup=keyboards.mcp_guide_keyboard(kind if code else None, address=address, code=code),
+        reply_markup=keyboards.mcp_guide_keyboard(
+            kind if code else None, address=address, code=code, directory=directory
+        ),
         parse_mode="HTML",
     )
     await callback.answer()
@@ -305,6 +315,7 @@ async def mcp_code(callback: CallbackQuery, state: FSMContext):
         i18n.t(
             "mcp.code_screen",
             code=_copyable(code), ttl=_code_ttl(), address=_copyable(_server_url()),
+            directory=escape(config.MCP_CLAUDE_DIRECTORY_URL),
         ),
         reply_markup=keyboards.mcp_code_keyboard(address=_server_url(), code=code),
         parse_mode="HTML",
