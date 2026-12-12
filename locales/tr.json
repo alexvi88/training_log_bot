@@ -6433,6 +6433,8 @@
   "future.step.24": "2 yıl",
   "future.muscle": "+{w} {unit} kas",
   "future.fat": "−{w} {unit} yağ",
+  "future.fat_gain": "+{w} {unit} yağ",
+  "future.muscle_and_fat": "{muscle}, {fat}",
   "future.fat_pct": "{fat} (%{before} → %{after})",
   "future.line.pace_fast": "En hızlı gelişim ilk yılda olur. Sonra yavaşlar, herkeste böyle.",
   "future.line.pace_half": "Bu noktada kazanım ilk aylara göre yarı hızda: vücudun yüke alışıyor.",

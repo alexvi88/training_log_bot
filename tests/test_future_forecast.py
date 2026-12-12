@@ -203,3 +203,12 @@ def test_face_gets_leaner_with_fat_loss_but_stays_the_same_person():
     assert "keep identical: face" not in prompt
     # Нет сушки — про лицо ничего не меняется.
     assert "jawline" not in ff.photo_prompt(_p())
+
+
+def test_bulk_brings_some_fat_with_muscle_cut_and_recomp_do_not():
+    # Набор на профиците: жир — половина мышц (Garthe 2013, Iraki 2019).
+    bulk = _step(_p(), 12)
+    assert bulk.fat_gain_kg == pytest.approx(bulk.muscle_kg * 0.5, abs=0.1)
+    assert bulk.fat_kg == 0
+    for goal in (ff.GOAL_RECOMP, ff.GOAL_FAT_LOSS):
+        assert all(s.fat_gain_kg == 0 for s in _p(goal=goal, build="soft").steps)

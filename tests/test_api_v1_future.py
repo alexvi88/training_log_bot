@@ -197,6 +197,8 @@ async def test_avatar_mode_generates_without_a_photo(fresh_db, monkeypatch):
     assert body["steps"][3]["label"] == "2 года"
     assert body["steps"][1]["fat"] is None  # цель «мышцы» — жир не трогаем
     assert "мышц" in body["steps"][1]["muscle"]
+    # Набор: немного жира приходит вместе с мышцами — той же строкой.
+    assert body["steps"][1]["muscle"].endswith("жира")
     fakes.vision.assert_not_awaited()
     fakes.edit.assert_not_awaited()
     prompt = fakes.generate.await_args.kwargs["prompt"]
@@ -209,7 +211,7 @@ async def test_lb_athlete_sees_pounds(fresh_db, monkeypatch):
     await fresh_db.conn().execute("UPDATE users SET unit = 'lb' WHERE telegram_id = 111")
     await fresh_db.conn().commit()
     body = (await client.post("/future", json=_avatar_body(gender="male"))).json()
-    assert body["steps"][3]["muscle"].endswith("lb muscle")
+    assert "lb muscle" in body["steps"][3]["muscle"]
 
 
 async def test_fat_loss_shows_fat_and_no_muscle(fresh_db, monkeypatch):

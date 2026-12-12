@@ -6434,6 +6434,8 @@
   "future.step.24": "2 года",
   "future.muscle": "+{w} {unit} мышц",
   "future.fat": "−{w} {unit} жира",
+  "future.fat_gain": "+{w} {unit} жира",
+  "future.muscle_and_fat": "{muscle}, {fat}",
   "future.fat_pct": "{fat} ({before}% → {after}%)",
   "future.line.pace_fast": "Первый год — самый быстрый рост. Дальше будет медленнее, так у всех.",
   "future.line.pace_half": "К этому сроку прирост уже вдвое медленнее, чем в первые месяцы: тело привыкает к нагрузке.",

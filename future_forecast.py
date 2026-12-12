@@ -60,6 +60,14 @@ Nuckols и др. (PeerJ, 2025; 29 исследований, 18–45 лет) — 
 считается от телосложения (`build`, на фото его оценивает модель зрения) до
 спортивной нижней границы (`_FAT_FLOOR_PCT`) — худому «похудеть» не рисуем.
 
+Набор мышц идёт на небольшом профиците, и вместе с мышцами приходит жир
+(владелец: «надо прибавлять немного жира»). Garthe 2013 (элитные атлеты,
+профицит с диетологом): +1,7 кг сухой массы и +1,1 кг жира; Iraki 2019
+(обзор по набору у натуралов): медленный набор 0,25–0,5% веса в неделю
+держит жир, но не обнуляет. Берём жир = половина набранных мышц
+(`_BULK_FAT_PER_MUSCLE`) — аккуратный набор; на рекомпозиции и сушке жир
+только уходит.
+
 ## Картинка
 
 Ручная проба (gpt-image-2.5-sunburst, 8.12.2026): килограммы модель мерой не
@@ -125,6 +133,8 @@ _FAT_RATE_PCT_WEEK = {
     GOAL_FAT_LOSS: (0.3, 0.1, 0.05),
 }
 _WEEKS_PER_MONTH = 4.33
+# Набор мышц: сколько кг жира приходит на кг мышц (Garthe 2013, Iraki 2019).
+_BULK_FAT_PER_MUSCLE = 0.5
 
 # Примерный % жира по телосложению и нижняя граница «спортивной формы».
 _BUILD_FAT_PCT = {
@@ -158,6 +168,8 @@ class Step:
     # самый быстрый рост) и упёрся ли жир в нижнюю границу.
     pace: float
     fat_capped: bool
+    # Сколько жира придёт вместе с мышцами на наборе (у рекомпозиции и сушки 0).
+    fat_gain_kg: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -250,6 +262,7 @@ def plan(
                 fat_tier=3 if capped else _tier(fat / weight * 100, _FAT_TIER_FROM),
                 pace=round(_monthly_potential(start + months - 1) / first_month, 2),
                 fat_capped=capped,
+                fat_gain_kg=round(muscle * _BULK_FAT_PER_MUSCLE, 1) if goal == GOAL_MUSCLE else 0.0,
             )
         )
     return Plan(goal=goal, gender=sex, build=body, weight_kg=weight, steps=tuple(steps))
