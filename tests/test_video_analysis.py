@@ -883,3 +883,15 @@ async def test_last_model_without_json_still_returns_none(monkeypatch):
     ))
     monkeypatch.setattr(video_analysis, "_get_client", lambda: client)
     assert await video_analysis.analyze(b"x", 42, backend="novita") is None
+
+
+async def test_answer_shows_what_was_seen_not_two_sentences():
+    """Владелец 12.12.2026: «анализ оч короткий, будто по тексту выдаёт» —
+    на чистую тягу ушло два предложения. Тренер обязан показать, что смотрел:
+    блок «что получается» по точкам «норма» с конкретикой, а у подсказки —
+    что в кадре её требует."""
+    block = video_analysis.to_context_block(_analysis())
+    assert "«что получается»" in block
+    assert "что в кадре её требует" in block
+    clean = video_analysis.to_context_block(_analysis(observations=[], checklist=[]))
+    assert "два-три предложения" not in clean
