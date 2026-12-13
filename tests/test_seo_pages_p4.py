@@ -356,6 +356,10 @@ _LATIN_OK = {
     # Словарь одной страницей: расшифровки e1RM и RPE и обозначения формулы
     # тоннажа (F × N) из первых двенадцати терминов.
     "estimated", "one-rep", "max", "rating", "of", "perceived", "exertion", "F", "N",
+    # Сравнения приложений: платформы, интеграции и имена функций соперников.
+    "iOS", "Watch", "Wear", "OS", "Play", "Claude", "Connect", "Fitbit", "Coach", "Level", "Levels", "Strength",
+    "Score", "Lyfta", "Alpha", "Progression", "Symmetry", "Intelligence", "Iron", "Champion", "Mode", "FitNotes",
+    "Fleek", "StrengthLog", "Liftoff", "Premium", "e1RM",
 }
 
 
