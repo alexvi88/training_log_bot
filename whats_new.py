@@ -128,7 +128,10 @@ def resolve_image(image: str, lang: Optional[str]) -> str:
 ANNOUNCEMENTS: tuple[Announcement, ...] = (
     Announcement(
         id="2026_12_future_physique",
-        starts=dt.date(2026, 12, 14),
+        # Сразу с выходом сборки со сторис (владелец, 13.12: «при первом
+        # заходе с новой сборкой»): окно открыто с 12.12, старые сборки
+        # ручку не зовут — первый показ и есть первый заход на 192+.
+        starts=dt.date(2026, 12, 12),
         ends=dt.date(2027, 1, 31),
         slides=(
             # Тренер с дневником — «смотри, что я завёл»; кнопки нет.
