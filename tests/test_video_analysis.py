@@ -897,9 +897,10 @@ async def test_answer_shows_what_was_seen_not_two_sentences():
     assert "два-три предложения" not in clean
 
 
-async def test_video_answer_blocks_are_bold_not_headings():
-    """12.12.2026: «What's working» пришёл заголовком ###. Владелец: «заголовки
-    тока неверно» — подпись блока жирным словом."""
+async def test_video_answer_has_good_then_fix_sections():
+    """13.12.2026, владелец: «почему нет разделения разделов — сначала что
+    хорошо, потом что плохо». Поправка ехала одной строкой под похвалой."""
     block = video_analysis.to_context_block(_analysis())
-    assert "НЕ оформляй заголовками Markdown" in block
-    assert "**Что получается:**" in block
+    assert block.index("### Что хорошо") < block.index("### Что поправить")
+    assert "Других заголовков нет" in block
+    assert "Отклонений нет — этого раздела нет вовсе" in block
