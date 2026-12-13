@@ -106,8 +106,8 @@ BUILD_F = {
                "slim thighs, slender arms",
     "soft": "above-average body fat: fuller hips, thighs and upper arms, soft lower belly",
     "heavy": "high body fat, clearly overweight, much heavier than a soft build: much wider hips, heavy thick "
-             "thighs, a large soft round belly over the waistband, full soft upper arms, fuller face and neck, no "
-             "muscle definition visible anywhere",
+             "thighs, a large soft round belly (not hanging over the waistband like an apron), full upper arms, "
+             "fuller face and neck; same height and leg length as the reference",
 }
 MUSCLE_F = {
     "low": "little muscle tone: thin arms, soft shoulders",
@@ -120,7 +120,7 @@ TRAINED_TAIL_F = {
     "lean": ", light ab definition",
     "average": "",
     "soft": ", the tone sits under a layer of fat, no visible abs",
-    "heavy": ", the tone sits under a thick layer of fat, the body looks soft and heavy, not muscular, no visible abs",
+    "heavy": ", visibly stronger under the fat: solid firm shoulders, thick strong arms and powerful legs, no visible abs",
 }
 # Дописывается к телу каждой женской фигуры — и эталона, и правок. Без «not a
 # fitness model» и повторов «hips»: вместе они тянули эталон average в полноту
@@ -134,6 +134,17 @@ MUSCLE = {"male": MUSCLE_M, "female": MUSCLE_F}
 TRAINED_TAIL = {"male": TRAINED_TAIL_M, "female": TRAINED_TAIL_F}
 
 REFERENCE = {"male": "m_average_some", "female": "f_average_some"}
+
+# Строка heavy у женщин: от стройного эталона модель не может сразу и сильно
+# добавить жир, и развести мышцы — все три кадра выходили одинаковыми
+# (2026-12-13). Поэтому some/trained правятся от готового f_heavy_low: жир
+# тот же, меняются только мышцы.
+CHAIN = {"f_heavy_some": "f_heavy_low", "f_heavy_trained": "f_heavy_low"}
+CHAIN_PROMPT = (
+    "Same person, same face, same hair, same height, same pose, same {clothes}, same scene, camera, lighting and "
+    "framing as the reference image. Keep exactly the same amount of body fat, the same belly, hips and thighs. "
+    "Change ONLY the muscles to: {muscle}."
+)
 
 
 def hero_id(gender: str, build: str, muscle: str) -> str:
@@ -154,7 +165,8 @@ def muscle_text(gender: str, build: str, muscle: str) -> str:
     else:
         text = MUSCLE[gender][muscle] + (UNTRAINED_LEAN_TAIL if build == "lean" else "")
     if gender == "female":
-        text += "; " + FEMALE_PROPORTIONS
+        # «slim waist» спорит с heavy — там остаётся только про плечи.
+        text += "; " + (FEMALE_PROPORTIONS if build != "heavy" else "shoulders not wider than the hips")
     return text
 
 
@@ -164,6 +176,8 @@ def prompt_for(h) -> str:
     if hid == REFERENCE[gender]:
         return BASE_PROMPT.format(person=PERSON[gender], outfit=OUTFIT[gender], build=body,
                                   muscle=muscle_text(gender, build, muscle))
+    if hid in CHAIN:
+        return CHAIN_PROMPT.format(clothes=CLOTHES[gender], muscle=muscle_text(gender, build, muscle))
     return EDIT_PROMPT.format(clothes=CLOTHES[gender], build=body, muscle=muscle_text(gender, build, muscle))
 
 
@@ -188,7 +202,7 @@ def draw(client, h) -> bytes:
                 r = client.images.generate(model=MODEL, prompt=prompt_for(h), size="1024x1536", n=1,
                                            extra_body={"quality": QUALITY}, timeout=400)
             else:
-                ref = REFERENCE[gender]
+                ref = CHAIN.get(hid, REFERENCE[gender])
                 raw = (OUT / f"{ref}.jpg").read_bytes()
                 r = client.images.edit(model=MODEL, image=(f"{ref}.jpg", raw, "image/jpeg"), prompt=prompt_for(h),
                                        size="1024x1536", n=1, extra_body={"quality": QUALITY}, timeout=400)

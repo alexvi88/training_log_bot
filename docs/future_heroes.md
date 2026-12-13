@@ -100,3 +100,14 @@ firmer, fuller arms than an occasional trainee», мужским lean/average tr
 дописано «noticeably broader shoulders and thicker arms than someone who trains
 occasionally». После этого обе оси монотонны у обоих полов (бёдра женщины по
 столбцу low: 123 → 134 → 155 → 201 px, плечи по строке lean: 228 → 232 → 241 px).
+
+### Строка heavy у женщин (2026-12-13)
+
+Все три кадра heavy выходили одинаково мягкими: «no muscle definition visible
+anywhere» в описании heavy глушило ось мышц, а живот ложился «фартуком».
+Теперь heavy описан без этой фразы, а `f_heavy_some` и `f_heavy_trained`
+правятся не от эталона, а от готового `f_heavy_low` (`CHAIN` в скрипте,
+промпт `CHAIN_PROMPT`: «Keep exactly the same amount of body fat… Change ONLY the
+muscles»): от стройного эталона модель не может сразу и сильно добавить жир, и
+развести мышцы. По ширине силуэта мышцы в этой строке не растут (жир тот же) —
+разница видна по форме и плотности плеч, рук и ног.
