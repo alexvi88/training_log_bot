@@ -133,7 +133,7 @@ def test_json_ld_of_new_pages_parses_and_has_crumbs():
 # ---------- ссылки ----------
 
 _STATIC_PREFIXES = ("/go/", "/site/", "/v1/media/", "/og/", "/embed/")
-_STATIC_PATHS = ("/privacy", "/terms", "/support", "/favicon.ico", "/apple-touch-icon.png", "/site.webmanifest")
+_STATIC_PATHS = ("/privacy", "/terms", "/support", "/connect", "/favicon.ico", "/apple-touch-icon.png", "/site.webmanifest")
 
 
 def test_every_internal_link_points_to_a_real_page():
