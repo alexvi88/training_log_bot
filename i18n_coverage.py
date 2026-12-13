@@ -268,6 +268,9 @@ LOCALIZED: list[str] = [
     "seo_plans.py",
     "seo_swaps.py",
     "seo_strength_bw.py",
+    # Пятая часть сайта: страницы фич и гайды по сплитам. Тексты — seo.feature.*
+    # и seo.guide.split_*; упражнения — идентичности каталога из программ.
+    "seo_features.py",
     # Экран прогресса упражнения: подпись метрики и строка дельты («e1RM: ↑12.5кг
     # с первой тренировки») собираются через i18n.t внутри use_lang(users.lang).
     "api_v1_progress.py",

@@ -929,6 +929,7 @@ def _render_guides(lang: str, page: Page, request) -> str:
         f"<h1>{sp._e(t('seo.guides.h1'))}</h1><p class=lead>{sp._e(t('seo.guides.lead'))}</p>"
         + f"<h2 class=group-title>{sp._e(t('seo.guides.training.h'))}</h2>"
         + cards(g for g in GUIDES if g not in NUTRITION_GUIDES)
+        + sp.seo_features.guides_hub_section(lang)
         + f"<h2 class=group-title>{sp._e(t('seo.guides.nutrition.h'))}</h2>" + cards(NUTRITION_GUIDES)
         + f'<p><a href="{sp.url_for(Page("glossary"), lang)}">{sp._e(t("seo.guides.glossary_link"))} →</a></p>'
         + sp._cta(lang, page.block, sp._e(t("seo.guides.cta")), request)

@@ -373,6 +373,19 @@ _BLOCKS = {
     "tool:calories": "kcal",
     "log:protein": "prot_log",
     "log:calories": "kcal_log",
+    # Страницы фич (`/features/…`) и гайды по сплитам — seo_features.py.
+    "features": "feats",
+    "feature:ai-program-builder": "f_prog",
+    "feature:workout-import": "f_imp",
+    "feature:physique-check": "f_phys",
+    "feature:body-forecast": "f_futr",
+    "feature:progress-score": "f_score",
+    "feature:gym-standing": "f_stand",
+    "feature:achievements": "f_ach",
+    "feature:custom-exercises": "f_exer",
+    "feature:for-coaches": "f_coach",
+    "feature:claude-chatgpt": "f_mcp",
+    "split_guide": "guide",
 }
 # Метка для ссылки из llms.txt: страницы у неё нет.
 LLMS_BLOCK = "llms"
@@ -465,15 +478,16 @@ _APP_ID_RE = re.compile(r"/id(\d+)")
 _PATH_FIXED = {
     "tools": "/tools", "strength": "/strength", "programs": "/programs", "exercises": "/exercises",
     "muscles": "/muscles", "compare": "/compare", "glossary": "/glossary", "guides": "/guides", "about": "/about",
-    "splits": "/splits",
+    "splits": "/splits", "features": "/features",
 }
 _PATH_PREFIX = {
     "import": "/import/", "tool": "/tools/", "program": "/programs/", "exercise": "/exercises/", "vs": "/vs/",
     "alternatives": "/alternatives/", "muscle": "/muscles/", "pair": "/compare/",
     "guide": "/guides/", "template": "/templates/", "split": "/splits/", "workout": "/workouts/", "apps": "/compare/",
+    "feature": "/features/", "split_guide": "/guides/",
 }
 # Метка блока зависит от аргумента (`vs:hevy`), а не только от раздела.
-_BLOCK_BY_ARG = ("import", "tool", "vs", "alternatives")
+_BLOCK_BY_ARG = ("import", "tool", "vs", "alternatives", "feature")
 
 
 @dataclass(frozen=True)
@@ -543,6 +557,7 @@ def pages() -> list[Page]:
     result += seo_library.pages()
     result += seo_swaps.pages()
     result += seo_plans.pages()
+    result += seo_features.pages()
     return result
 
 
@@ -801,7 +816,7 @@ def _nav_pages() -> tuple[tuple[Page, str], ...]:
 # Раздел шапки, к которому относится страница (подсветка и хлебные крошки).
 _SECTION = {
     "tools": "tools", "tool": "tools", "strength": "tools", "strength_lift": "tools", "strength_bw": "tools", "template": "tools",
-    "guides": "guides", "guide": "guides", "glossary": "guides",
+    "guides": "guides", "guide": "guides", "glossary": "guides", "split_guide": "guides",
     "muscles": "muscles", "muscle": "muscles", "muscle_equip": "muscles",
     "exercises": "exercises", "exercise": "exercises", "exercise_alt": "exercises",
     "programs": "programs", "program": "programs", "splits": "programs", "split": "programs", "workout": "programs",
@@ -863,7 +878,7 @@ def _parents(page: Page) -> list[Page]:
         return [Page("programs"), Page("splits")]
     single = {"program": "programs", "exercise": "exercises", "muscle": "muscles", "pair": "compare",
               "vs": "compare", "alternatives": "compare", "guide": "guides", "splits": "programs",
-              "apps": "compare"}
+              "apps": "compare", "feature": "features", "split_guide": "guides"}
     return [Page(single[k])] if k in single else []
 
 
@@ -958,6 +973,7 @@ def _footer(lang: str, page: Page, request: Optional[Request]) -> str:
         return "<ul>" + "".join(f'<li><a href="{url_for(p, lang)}">{_e(label)}</a></li>' for p, label in items) + "</ul>"
 
     product = [(Page(f), _strip_emoji(t(f"seo.{f}.card.title"))) for f in FEATURES]
+    product.append((Page("features"), t("seo.feature.hub.short")))
     product.append((Page("about"), t("seo.about.short")))
     tools = [(Page("tool", s), t(f"seo.tool.{s}.short")) for s in TOOLS] + [(Page("strength"), t("seo.strength.short"))]
     library = [(Page("guides"), t("seo.nav.guides")), (Page("glossary"), t("seo.glossary.short")),
@@ -1262,6 +1278,8 @@ def page_h1(page: Page, lang: str) -> str:
         import seo_strength_bw
 
         return seo_strength_bw.page_h1(page, lang)
+    if page.kind in seo_features.KINDS:
+        return seo_features.page_h1(page, lang)
     import seo_library
 
     return seo_library.page_h1(page, lang)
@@ -2635,7 +2653,7 @@ _RENDERERS["strength_bw"] = _strength_bw_renderer
 
 
 def render(page: Page, lang: str, request: Optional[Request] = None) -> str:
-    renderer = _RENDERERS.get(page.kind)
+    renderer = _RENDERERS.get(page.kind) or seo_features.RENDERERS.get(page.kind)
     if renderer is None:
         import seo_library
 
@@ -2708,6 +2726,8 @@ def page_images(page: Page, lang: str) -> list[str]:
         import seo_library
 
         return [_media_url(exercise_media.frame_name(_EXERCISE_BY_URL[u], 1)) for u in seo_library.pair_exercises(page.arg)]
+    if page.kind in seo_features.KINDS:
+        return seo_features.page_images(page, lang)
     if page.kind == "exercise_alt":
         import seo_catalog
         import seo_swaps
@@ -2770,7 +2790,7 @@ def llms_txt(request: Optional[Request] = None) -> str:
         if store:
             out.append(f"- [{t('seo.cta.app_store')}]({store})")
         out.append(f"- [{t('seo.cta.bot')}](https://t.me/{bot_username()}?start={bot_payload(LLMS_BLOCK)})")
-        main = [Page("home"), *[Page(f) for f in FEATURES], *[Page("import", s) for s in IMPORT_SOURCES], Page("tools"),
+        main = [Page("home"), *[Page(f) for f in FEATURES], Page("features"), *[Page("import", s) for s in IMPORT_SOURCES], Page("tools"),
                 *[Page("tool", s) for s in TOOLS], Page("strength"), Page("programs"), Page("splits"), Page("exercises"),
                 Page("muscles"), Page("guides"), Page("glossary"), Page("compare"),
                 *[Page("template", s) for s in TEMPLATES],
@@ -3131,3 +3151,8 @@ def register_routes(server: Any) -> None:
     # Последними: любой другой адрес под языком сайта (/ru/, /pt-pt/…) — своя страница 404.
     for lang in LANGS:
         server.custom_route(f"/{lang_segment(lang)}/{{rest:path}}", methods=["GET"])(_not_found_route(lang))
+
+
+# Пятая часть сайта — страницы фич и гайды по сплитам. Импорт в конце: модуль
+# сам берёт Page и общие куски отсюда.
+import seo_features  # noqa: E402
