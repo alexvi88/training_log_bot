@@ -6486,5 +6486,12 @@
   "physique.error.minor": "Auf dem Foto bin ich nicht sicher, dass du 18 bist. Formchecks mache ich erst ab 18.",
   "physique.error.timeout": "Ich habe zu lange gebraucht. Tipp nochmal — dieser Versuch zählt nicht.",
   "physique.error.failed": "Ich konnte das Foto nicht auswerten. Tipp nochmal — dieser Versuch zählt nicht.",
-  "physique.error.not_found": "Diesen Check gibt es nicht mehr. Aktualisiere den Bildschirm."
+  "physique.error.not_found": "Diesen Check gibt es nicht mehr. Aktualisiere den Bildschirm.",
+  "whats_new.cta.try": "Ausprobieren",
+  "whats_new.2026_12_future_physique.intro.title": "HEY ATHLET!",
+  "whats_new.2026_12_future_physique.intro.text": "Ich hab zwei neue Sachen gelernt. Beide findest du unter Werkzeuge im Menü – ich zeig sie dir.",
+  "whats_new.2026_12_future_physique.future_you.title": "Du in einem Jahr",
+  "whats_new.2026_12_future_physique.future_you.text": "Ich zeig dir, wie du nach sechs Monaten, einem Jahr und zwei Jahren richtigem Training aussiehst – nach deinem Foto oder als Zeichnung.",
+  "whats_new.2026_12_future_physique.physique_check.title": "Form-Check",
+  "whats_new.2026_12_future_physique.physique_check.text": "Schick mir ein Foto – ich schätze deinen Körperfettanteil, welche Muskeln hinterherhinken und worauf du dich konzentrieren solltest. Beim nächsten Mal zeig ich dir, was sich verändert hat."
 }

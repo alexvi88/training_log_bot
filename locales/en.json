@@ -6486,5 +6486,12 @@
   "physique.error.minor": "From the photo I'm not sure you're 18. I only check physiques from 18 up.",
   "physique.error.timeout": "I took too long and ran out of time. Tap again — this try doesn't count.",
   "physique.error.failed": "Couldn't read the photo. Tap again — this try doesn't count.",
-  "physique.error.not_found": "That check is gone. Refresh the screen."
+  "physique.error.not_found": "That check is gone. Refresh the screen.",
+  "whats_new.cta.try": "Try it",
+  "whats_new.2026_12_future_physique.intro.title": "HEY ATHLETE!",
+  "whats_new.2026_12_future_physique.intro.text": "I've learned two new tricks. Both are in Menu → Tools — let me show you.",
+  "whats_new.2026_12_future_physique.future_you.title": "You in a year",
+  "whats_new.2026_12_future_physique.future_you.text": "I'll show you what you'll look like after six months, a year and two years of training right — from your photo or as a drawing.",
+  "whats_new.2026_12_future_physique.physique_check.title": "Physique check",
+  "whats_new.2026_12_future_physique.physique_check.text": "Send me a photo — I'll eyeball your body fat, which muscles lag and what to focus on. Next time I'll show you what changed."
 }

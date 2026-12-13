@@ -1140,6 +1140,17 @@ CREATE TABLE IF NOT EXISTS physique_checks (
 );
 CREATE INDEX IF NOT EXISTS idx_physique_checks_user ON physique_checks (user_id, created_at);
 
+-- «Что нового» (whats_new.py, `/v1/app/whats-new`): какие анонсы атлет уже
+-- видел (досмотрел или закрыл сторис) — отметка на аккаунт, а не на телефон,
+-- чтобы второе устройство анонс не повторило. Служебное: уходит с аккаунтом,
+-- при слиянии строка приёмника побеждает (OR IGNORE по ключу).
+CREATE TABLE IF NOT EXISTS whats_new_seen (
+    user_id INTEGER NOT NULL,
+    announcement_id TEXT NOT NULL,
+    seen_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, announcement_id)
+);
+
 -- «Ты через год» (future_history.py, `/v1/future/history`): каждая
 -- генерация — режим, анкета и прогноз числами (data — JSON). has_image = 1 —
 -- у героя и рисунка сетка лежит файлом `<id>.img` в FUTURE_HISTORY_DIR; у
@@ -14760,6 +14771,24 @@ async def delete_physique_check(user_id: int, check_id: int) -> bool:
         )
         await conn().commit()
         return cur.rowcount > 0
+
+
+async def whats_new_seen_ids(user_id: int) -> set[str]:
+    """Id анонсов «Что нового», которые атлет уже видел."""
+    cur = await conn().execute(
+        "SELECT announcement_id FROM whats_new_seen WHERE user_id = ?", (user_id,),
+    )
+    return {row[0] for row in await cur.fetchall()}
+
+
+async def mark_whats_new_seen(user_id: int, announcement_id: str) -> None:
+    """Отметить анонс увиденным; повтор ничего не меняет (первая дата остаётся)."""
+    async with _write_lock:
+        await conn().execute(
+            "INSERT OR IGNORE INTO whats_new_seen (user_id, announcement_id, seen_at) VALUES (?, ?, ?)",
+            (user_id, announcement_id, now_iso()),
+        )
+        await conn().commit()
 
 
 async def add_future_generation(user_id: int, mode: str, data: dict[str, Any], has_image: bool) -> int:
