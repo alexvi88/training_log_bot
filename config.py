@@ -690,19 +690,30 @@ NOVITA_VIDEO_EXTRA_BODY = _video_extra_body()
 # на разборе видео Max прорассуждала весь потолок без ответа — рассуждение у
 # них выключено (параметр Alibaba enable_thinking). Не примет параметр — 400,
 # и цепочка идёт к следующей модели. NOVITA_VIDEO_EXTRA_BODY поверх.
+#
+# 13.12 вечером: без рассуждения Max на становой дважды выдала «спина круглая»
+# и «таз раньше плеч», которых в кадре нет. Владелец: «рассуждения с лимитом в
+# пару тысяч токенов». thinking_budget — потолок рассуждения у Qwen (Alibaba):
+# дошла до него — рассуждение обрывается и модель печатает ответ, так что
+# пустого ответа, как с 8000 токенов 12.12, не будет. Не примет параметр — 400 и
+# следующая модель; проигнорирует и уйдёт думать дальше — снимет
+# VIDEO_NOVITA_MODEL_SECONDS, и разбор сделает Flash без рассуждения.
 NOVITA_VIDEO_MODEL_EXTRA: dict[str, dict] = {
-    "qwen/qwen4-max": {"enable_thinking": False},
+    "qwen/qwen4-max": {"enable_thinking": True, "thinking_budget": 2000},
     "qwen/qwen3.8-flash": {"enable_thinking": False},
 }
 
 # Сколько ждём одну модель, если за ней в цепочке есть следующая: не дождались
 # — идём к следующей, а не сразу в кадры (13.12: первая модель съедала все
 # 75 с цепочки, вторая не получала ни секунды).
-VIDEO_NOVITA_MODEL_SECONDS = float(os.getenv("VIDEO_NOVITA_MODEL_SECONDS", "40"))
+# 60, а не 40: рассуждение 2000 токенов у Max — ~30 с (12.12: 8000 за ~130 с) плюс
+# сам ответ ~1000 токенов.
+VIDEO_NOVITA_MODEL_SECONDS = float(os.getenv("VIDEO_NOVITA_MODEL_SECONDS", "60"))
 
 # Время на всю цепочку моделей Novita: после него следующую модель не
 # начинаем, ролик идёт в запасной разбор кадрами (человек стоит в зале и ждёт).
-VIDEO_NOVITA_CHAIN_SECONDS = float(os.getenv("VIDEO_NOVITA_CHAIN_SECONDS", "75"))
+# 90: Max с рассуждением берёт до 60 с, и Flash после неё нужно ~25 с своих.
+VIDEO_NOVITA_CHAIN_SECONDS = float(os.getenv("VIDEO_NOVITA_CHAIN_SECONDS", "90"))
 
 # Своё время: разбор видео идёт до основного ответа тренера, и человек всё это
 # ждёт. Thinking думает дольше instruct, поэтому три минуты, а не две: обрыв по

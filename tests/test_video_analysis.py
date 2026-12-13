@@ -863,7 +863,8 @@ async def test_chain_moves_on_after_empty_reasoning_and_400(monkeypatch):
     assert [c.kwargs["model"] for c in calls] == [
         "qwen/qwen4-max", "qwen/qwen3.8-flash", "qwen/qwen3.5-122b-a10b",
     ]
-    assert calls[0].kwargs["extra_body"] == {"enable_thinking": False}
+    assert calls[0].kwargs["extra_body"] == config.NOVITA_VIDEO_MODEL_EXTRA["qwen/qwen4-max"]
+    assert calls[1].kwargs["extra_body"] == {"enable_thinking": False}
     assert "extra_body" not in calls[2].kwargs
     assert logged == ["qwen/qwen4-max", "qwen/qwen3.5-122b-a10b"]
     # 400 модель не снимает — следующий ролик снова начнёт с неё
@@ -936,7 +937,11 @@ async def test_slow_model_times_out_to_the_next_one(monkeypatch):
     assert [c.kwargs["model"] for c in client.chat.completions.create.call_args_list] == ["slow/model", "fast/model"]
 
 
-def test_video_chain_defaults_max_without_thinking():
+def test_video_chain_defaults_max_thinking_with_budget():
     assert config.NOVITA_VIDEO_MODEL == "qwen/qwen4-max" or "NOVITA_VIDEO_MODEL" in __import__("os").environ
-    assert config.NOVITA_VIDEO_MODEL_EXTRA["qwen/qwen4-max"] == {"enable_thinking": False}
+    # Max думает, но с потолком: без потолка 12.12 ушла в 8000 токенов без ответа.
+    assert config.NOVITA_VIDEO_MODEL_EXTRA["qwen/qwen4-max"] == {
+        "enable_thinking": True, "thinking_budget": 2000,
+    }
+    assert config.VIDEO_NOVITA_MODEL_SECONDS < config.VIDEO_NOVITA_CHAIN_SECONDS
     assert config.NOVITA_VIDEO_MODEL_EXTRA["qwen/qwen3.8-flash"] == {"enable_thinking": False}
