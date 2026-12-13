@@ -1,13 +1,16 @@
 """REST `/v1` для «Что нового» — реестр анонсов в whats_new.py, только приложение.
 
 - `GET /app/whats-new` → `{announcement: {id, slides: [{id, title, text, image,
-  cta: {target, label} | null}]} | null, new_features: [target]}`.
+  cta: {target, label} | null}]} | null, new_features: [target],
+  can_preview_whats_new: bool}`.
   `announcement` — анонс, который этому атлету показать один раз сейчас
   (`null` — уже видел, нет активного, аккаунт новее анонса, сборка ниже
   нужной). `new_features` — цели, у плиток которых висит «NEW» (14 дней со
   старта анонса). `?preview=1` у своих аккаунтов (`db.own_account_ids`) —
   самый свежий анонс без проверок «видел», возраста и окна (прогон
-  скриншотов), у остальных молча игнорируется.
+  скриншотов), у остальных молча игнорируется. `can_preview_whats_new` —
+  тот же признак своего аккаунта: приложение показывает в настройках кнопку
+  «Показать «Что нового»», которая зовёт `?preview=1` и отметку не ставит.
 - `POST /app/whats-new/{id}/seen` → `{ok: true}`: досмотрел или закрыл —
   отметка на аккаунт, второе устройство анонс не повторит. Повтор — тот же
   ответ; неизвестный id — 404.
@@ -40,8 +43,8 @@ async def current(request: Request) -> JSONResponse:
     is_coach = await db.get_coach_profile(user_id) is not None
     build = whats_new.app_build(request.headers.get("x-app-version"))
     today = _today()
-    wants_preview = request.query_params.get("preview") == "1"
-    if wants_preview and user_id in await db.own_account_ids():
+    can_preview = user_id in await db.own_account_ids()
+    if can_preview and request.query_params.get("preview") == "1":
         picked = whats_new.preview(is_coach=is_coach)
         features = [s.cta for s in picked[1] if s.cta] if picked else []
     else:
@@ -56,6 +59,7 @@ async def current(request: Request) -> JSONResponse:
     return JSONResponse({
         "announcement": whats_new.announcement_json(*picked) if picked else None,
         "new_features": features,
+        "can_preview_whats_new": can_preview,
     })
 
 

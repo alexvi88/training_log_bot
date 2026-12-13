@@ -5949,6 +5949,11 @@
     "newFeatures": {
      "type": "[String]",
      "optional": false
+    },
+    "canPreviewWhatsNew": {
+     "type": "Bool",
+     "optional": false,
+     "default": true
     }
    }
   },
