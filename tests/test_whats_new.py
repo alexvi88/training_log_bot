@@ -219,7 +219,8 @@ def test_events_are_whitelisted():
 
 
 def test_screen_image_falls_back_to_english():
-    """Кадры витрины сняты на ru и en; немцу — английский экран, не русский."""
-    assert whats_new.resolve_image("screen:future_you", "de") == "/media/whats-new/future_you.en.jpg"
+    """Кадр есть на каждом языке сайта; языку без своего кадра — английский, не русский."""
+    assert whats_new.resolve_image("screen:future_you", "de") == "/media/whats-new/future_you.de.jpg"
+    assert whats_new.resolve_image("screen:future_you", "xx") == "/media/whats-new/future_you.en.jpg"
     assert whats_new.resolve_image("screen:future_you", "ru") == "/media/whats-new/future_you.ru.jpg"
     assert whats_new.resolve_image("/media/guides/x.jpg", "ru") == "/media/guides/x.jpg"

@@ -100,8 +100,8 @@ def _guide_image(slug: str) -> str:
 
 # Скрины самих фич (владелец, 13.12.2026: «в сторис надо бы скрины») — кадры
 # витрины App Store (`StoreScreenshotsTests`), по файлу на язык:
-# `media/whats_new/<слаг>.<язык>.jpg`, раздаёт `/v1/media/whats-new/…`. Языка
-# без своего кадра (сняты ru и en) — английский.
+# `media/whats_new/<слаг>.<язык>.jpg`, раздаёт `/v1/media/whats-new/…`. Сняты все
+# восемь языков; языка без своего кадра — английский.
 WHATS_NEW_MEDIA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "media", "whats_new")
 _SCREEN_PREFIX = "screen:"
 _SCREEN_FALLBACK_LANG = "en"
