@@ -163,12 +163,20 @@ def is_live(announcement: Announcement, today: dt.date) -> bool:
     return announcement.starts <= today <= announcement.ends
 
 
-def _account_predates(announcement: Announcement, created_at: Optional[str]) -> bool:
-    """Аккаунт заведён до старта анонса. Даты нет (битая строка) — считаем
-    старым: анонс лучше показать лишний раз, чем потерять."""
+# Новичок видит анонс не в день регистрации, а со следующего дня: в первый
+# день у него онбординг, и сторис поверх него — шум (владелец: «хотя бы через
+# день»). Аккаунт, заведённый после старта анонса, тоже его получает — фичи
+# для него такие же новые.
+MIN_ACCOUNT_AGE_DAYS = 1
+
+
+def _account_old_enough(created_at: Optional[str], today: dt.date) -> bool:
+    """Аккаунту не меньше `MIN_ACCOUNT_AGE_DAYS` календарных дней. Даты нет
+    (битая строка) — считаем старым: анонс лучше показать лишний раз, чем
+    потерять."""
     if not created_at:
         return True
-    return created_at[:10] < announcement.starts.isoformat()
+    return created_at[:10] <= (today - dt.timedelta(days=MIN_ACCOUNT_AGE_DAYS)).isoformat()
 
 
 def _visible_slides(announcement: Announcement, *, is_coach: bool) -> list[Slide]:
@@ -188,7 +196,7 @@ def pick(
     for announcement in sorted(ANNOUNCEMENTS, key=lambda a: a.starts, reverse=True):
         if announcement.id in seen or not is_live(announcement, today):
             continue
-        if not _account_predates(announcement, created_at):
+        if not _account_old_enough(created_at, today):
             continue
         if announcement.min_build is not None and (build is None or build < announcement.min_build):
             continue
