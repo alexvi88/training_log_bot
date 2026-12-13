@@ -671,6 +671,14 @@ body.embed .tool { margin-top: 0; }
 .mark.yes { color: #0f2914; background: var(--ok); }
 .mark.part { color: #2a1d06; background: var(--warn); }
 .mark.no { color: var(--fg); background: rgba(255,236,220,.14); }
+/* vs: winner column — us in accent, the rival plain, tie and "depends on you" muted */
+.vs td.win { font-weight: 700; white-space: nowrap; }
+.vs td.win.us { color: var(--accent2); }
+.vs td.win.rival { color: var(--fg); }
+.vs td.win.tie, .vs td.win.you { color: var(--muted); font-weight: 600; }
+.vs.pricing th.us, .vs.pricing td.us { background: rgba(255,138,61,.07); }
+#method { scroll-margin-top: 140px; }
+@media (max-width: 640px) { .vs td.win { white-space: normal; } }
 @media (max-width: 640px) {
   .cards-mobile table, .cards-mobile tbody, .cards-mobile tr, .cards-mobile th, .cards-mobile td { display: block; width: 100%; }
   .cards-mobile thead { display: none; }

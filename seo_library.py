@@ -13,8 +13,9 @@
   старые `/glossary/<термин>` — 301 на якорь.
 - `/guides`, `/guides/<тема>` — статьи голосом тренера, со ссылками на
   исследования, где названо число (`GUIDE_SOURCES`).
-- `/alternatives/<hevy|strong>` — честный список «чем заменить»: мы первые,
-  остальные — факты по данным на октябрь 2026 со ссылками.
+- `/alternatives/<приложение>` — честный список «чем заменить»: мы первые,
+  остальные — факты по данным на декабрь 2026 со ссылками. Сравнения
+  `/vs/*`, цены `/compare/pricing` и «Как я сравниваю» — seo_compare.py.
 - `/templates/workout-log` — шаблон дневника (файлы — seo_template.py).
 - `/about` — о проекте.
 
@@ -373,6 +374,10 @@ ALT_APPS = {
     "strong": ("us", "hevy", "fitbod", "jefit", "boostcamp", "sheet"),
     "fitbod": ("us", "hevy", "strong", "jefit", "boostcamp", "sheet"),
     "jefit": ("us", "hevy", "strong", "fitbod", "boostcamp", "sheet"),
+    "lyfta": ("us", "hevy", "strong", "boostcamp", "alpha-progression", "sheet"),
+    "alpha-progression": ("us", "hevy", "fitbod", "symmetry", "boostcamp", "sheet"),
+    "boostcamp": ("us", "hevy", "strong", "jefit", "lyfta", "sheet"),
+    "symmetry": ("us", "hevy", "fitbod", "alpha-progression", "lyfta", "sheet"),
 }
 # Приложение против приложения (без нас в заголовке): факты — те же строки и
 # источники, что у страниц /vs/<приложение>.
@@ -391,7 +396,7 @@ ABOUT_SECTIONS = 7
 
 def pages() -> list[Page]:
     out = [Page("muscles")] + [Page("muscle", url) for url, _g, _t in MUSCLES]
-    out += [Page("compare")] + [Page("pair", pair_slug(a, b)) for a, b in PAIRS]
+    out += [Page("compare"), Page("pricing")] + [Page("pair", pair_slug(a, b)) for a, b in PAIRS]
     # Термины — разделы одной страницы словаря, а не свои страницы (term_href).
     out += [Page("glossary")]
     out += [Page("guides")] + [Page("guide", g) for g in GUIDES]
@@ -478,7 +483,7 @@ def link_params(lang: str) -> dict[str, str]:
     out["vol"] = u(Page("tool", "weekly-volume"))
     out["strength_total"] = u(Page("strength_lift", "total"))
     for app in sp.ALTERNATIVES:
-        out[f"alt_{app}"] = u(Page("alternatives", app))
+        out[f"alt_{_ph(app)}"] = u(Page("alternatives", app))
     for a, b in APP_PAIRS:
         out[f"apps_{_ph(a)}__{_ph(b)}"] = u(Page("apps", pair_slug(a, b)))
     for url, _slug in sp.EXERCISES:
@@ -576,7 +581,7 @@ def _ex_name(url: str, lang: str) -> str:
 def page_h1(page: Page, lang: str) -> str:
     t = sp._t(lang)
     k = page.kind
-    if k in ("muscles", "compare", "glossary", "guides", "about"):
+    if k in ("muscles", "compare", "glossary", "guides", "about", "pricing"):
         return t(f"seo.{k}.h1")
     if k == "muscle":
         return t("seo.muscle.h1", name=muscle_name(page.arg, lang))
@@ -840,7 +845,8 @@ def _render_compare(lang: str, page: Page, request) -> str:
     t = sp._t(lang)
     pair_cards = [(sp.url_for(Page("pair", pair_slug(a, b)), lang), t("seo.pair.h1", a=_ex_name(a, lang), b=_second(_ex_name(b, lang), lang)),
                    t(f"seo.pair.{pair_slug(a, b)}.card")) for a, b in PAIRS]
-    apps = [(sp.url_for(Page("vs", c), lang), t(f"seo.vs.{c}.h1"), t(f"seo.vs.{c}.card")) for c in sp.COMPETITORS]
+    apps = [(sp.url_for(Page("pricing"), lang), t("seo.pricing.h1"), t("seo.pricing.card"))]
+    apps += [(sp.url_for(Page("vs", c), lang), t(f"seo.vs.{c}.h1"), t(f"seo.vs.{c}.card")) for c in sp.COMPETITORS]
     apps += [(sp.url_for(Page("alternatives", c), lang), t(f"seo.alt.{c}.h1"), t(f"seo.alt.{c}.card")) for c in sp.ALTERNATIVES]
     apps += [(sp.url_for(Page("apps", pair_slug(a, b)), lang), t(f"seo.apps.{pair_slug(a, b)}.h1"),
               t(f"seo.apps.{pair_slug(a, b)}.card")) for a, b in APP_PAIRS]
@@ -853,6 +859,7 @@ def _render_compare(lang: str, page: Page, request) -> str:
         f"<h2 class=group-title>{sp._e(t('seo.compare.exercises.h'))}</h2>" + sp._cards(pair_cards)
         + f"<h2 class=group-title>{sp._e(t('seo.compare.plans.h'))}</h2>" + sp._cards(plans)
         + f"<h2 class=group-title>{sp._e(t('seo.compare.apps.h'))}</h2>" + sp._cards(apps)
+        + _compare().method_html(lang)
         + sp._cta(lang, page.block, sp._e(t("seo.compare.cta")), request)
     )
     return sp._layout(lang, page, request, title=title, description=description, body=body, wide=True,
@@ -929,6 +936,7 @@ def _render_guides(lang: str, page: Page, request) -> str:
         f"<h1>{sp._e(t('seo.guides.h1'))}</h1><p class=lead>{sp._e(t('seo.guides.lead'))}</p>"
         + f"<h2 class=group-title>{sp._e(t('seo.guides.training.h'))}</h2>"
         + cards(g for g in GUIDES if g not in NUTRITION_GUIDES)
+        + sp.seo_features.guides_hub_section(lang)
         + f"<h2 class=group-title>{sp._e(t('seo.guides.nutrition.h'))}</h2>" + cards(NUTRITION_GUIDES)
         + f'<p><a href="{sp.url_for(Page("glossary"), lang)}">{sp._e(t("seo.guides.glossary_link"))} →</a></p>'
         + sp._cta(lang, page.block, sp._e(t("seo.guides.cta")), request)
@@ -1030,11 +1038,6 @@ def _render_apps(lang: str, page: Page, request) -> str:
     a, b = next((x, y) for x, y in APP_PAIRS if pair_slug(x, y) == page.arg)
     params = link_params(lang)
     names = {app: t(f"seo.vs.{app}.name") for app in (a, b)}
-    rows = "".join(
-        f"<tr><th scope=row>{sp._e(t(f'seo.vs.row.{row}'))}</th>"
-        + "".join(f"<td data-label=\"{sp._e(names[app])}\">{sp._mark(lang, sp._VS_MARKS[app][row])}{t(f'seo.vs.{app}.{row}_html')}</td>"
-                  for app in (a, b)) + "</tr>"
-        for row in sp._VS_ROWS)
     sources = "".join(f'<li><a href="{sp._e(u)}" rel=nofollow>{sp._e(u)}</a></li>'
                       for u in dict.fromkeys(list(sp._VS_SOURCES[a]) + list(sp._VS_SOURCES[b])))
     key = f"seo.apps.{page.arg}"
@@ -1042,10 +1045,8 @@ def _render_apps(lang: str, page: Page, request) -> str:
     body = (
         f"<span class=eyebrow>{sp._e(t('seo.eyebrow.vs'))}</span>"
         f"<h1>{sp._e(page_h1(page, lang))}</h1><p class=lead>{sp._e(t(f'{key}.lead'))}</p>"
-        f"<p class=muted>{sp._e(t('seo.vs.asof'))}</p>"
-        f"<div class='table-card vs cards-mobile'><table><thead><tr><th></th><th>{sp._e(names[a])}</th>"
-        f"<th>{sp._e(names[b])}</th></tr></thead><tbody>{rows}</tbody></table></div>"
-        f"<section class='reveal sub'><h2>{sp._e(t('seo.vs.choose.h'))}</h2>{t(f'{key}.choose_html', **params)}</section>"
+        + _compare().apps_table(lang, a, b)
+        + f"<section class='reveal sub'><h2>{sp._e(t('seo.vs.choose.h'))}</h2>{t(f'{key}.choose_html', **params)}</section>"
         f"<section class='reveal sub'><h2>{sp._e(t(f'{key}.move.h'))}</h2>{t(f'{key}.move_html', **params)}</section>"
         f"<section class='reveal sub'><h2>{sp._e(t(f'{key}.us.h'))}</h2>{t(f'{key}.us_html', **params)}</section>"
         + sp._cta(lang, page.block, sp._e(t("seo.vs.cta")), request)
@@ -1149,7 +1150,14 @@ RENDERERS = {
     "guides": _render_guides, "guide": _render_guide,
     "alternatives": _render_alternatives, "template": _render_template, "about": _render_about,
     "apps": _render_apps,
+    "pricing": lambda lang, page, request: _compare().render_pricing(lang, page, request),
 }
+
+
+def _compare():
+    import seo_compare
+
+    return seo_compare
 
 
 def register_routes(server) -> None:

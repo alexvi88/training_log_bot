@@ -237,8 +237,9 @@ ChatGPT и Perplexity. Страницы отдаёт сам сервер бот�
 | Нормативы силы | `/strength`, `/strength/<bench-press\|squat\|deadlift>/<men\|women>` | `src_seo_str` |
 | Программы | `/programs`, `/programs/<key>` (весь `seed_data.WORKOUT_PROGRAMS`) | `src_seo_progs`, `_prog` |
 | Техника | `/exercises`, `/exercises/<адрес>` (`seo_pages.EXERCISES`, 72 упражнения) | `src_seo_exs`, `_ex` |
-| Сравнения с приложениями | `/vs/hevy`, `/vs/strong`, `/vs/fitbod`, `/vs/jefit` | `src_seo_vs_hevy`, `_vs_strng`, `_vs_fitbod`, `_vs_jefit` |
-| Альтернативы | `/alternatives/hevy`, `/alternatives/strong` | `src_seo_alt_hevy`, `_alt_strng` |
+| Сравнения с приложениями | `/vs/hevy`, `/vs/strong`, `/vs/fitbod`, `/vs/jefit`, `/vs/lyfta`, `/vs/alpha-progression`, `/vs/boostcamp`, `/vs/symmetry` (группы с «Победителем», `seo_compare.py`) | `src_seo_vs_hevy`, `_vs_strng`, `_vs_fitbod`, `_vs_jefit`, `_vs_lyft`, `_vs_alph`, `_vs_bcmp`, `_vs_symm` |
+| Альтернативы | `/alternatives/<те же восемь>` | `src_seo_alt_hevy`, `_alt_strng`, `_alt_fbod`, `_alt_jfit`, `_alt_lft`, `_alt_alp`, `_alt_bcp`, `_alt_sym` |
+| Цены трекеров | `/compare/pricing` (методика — `/compare#method`) | `src_seo_prices` |
 | Дневник тренировок | `/workout-log-app` | `src_seo_app` |
 | Шаблон дневника | `/templates/workout-log` (+ `.xlsx`, `.csv`, `-example.csv` — импортируются без вопросов, тест туда-обратно) | `src_seo_tpl` |
 | Мышцы | `/muscles`, `/muscles/<12 групп>` | `src_seo_mus` |

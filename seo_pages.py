@@ -290,9 +290,9 @@ EMBEDS = ("1rm",)
 # снят — раскладку на сторону показывает разминка).
 REMOVED_TOOLS = {"plates": "/tools"}
 REMOVED_EMBEDS = {"plates": "1rm"}
-COMPETITORS = ("hevy", "strong", "fitbod", "jefit")
+COMPETITORS = ("hevy", "strong", "fitbod", "jefit", "lyfta", "alpha-progression", "boostcamp", "symmetry")
 # Списки альтернатив: «чем заменить Hevy/Strong» — мы первые, остальные факты.
-ALTERNATIVES = ("hevy", "strong", "fitbod", "jefit")
+ALTERNATIVES = ("hevy", "strong", "fitbod", "jefit", "lyfta", "alpha-progression", "boostcamp", "symmetry")
 FEATURES = ("ai-coach", "video-review", "telegram", "workout-log-app")
 TEMPLATES = ("workout-log",)
 # Нормативы: адрес → ключ упражнения в seo_tools.LIFT_SHARE и адрес техники.
@@ -341,6 +341,15 @@ _BLOCKS = {
     "alternatives:strong": "alt_strng",
     "alternatives:fitbod": "alt_fbod",
     "alternatives:jefit": "alt_jfit",
+    "vs:lyfta": "vs_lyft",
+    "vs:alpha-progression": "vs_alph",
+    "vs:boostcamp": "vs_bcmp",
+    "vs:symmetry": "vs_symm",
+    "alternatives:lyfta": "alt_lft",
+    "alternatives:alpha-progression": "alt_alp",
+    "alternatives:boostcamp": "alt_bcp",
+    "alternatives:symmetry": "alt_sym",
+    "pricing": "prices",
     "exercise_alt": "ex_alt",
     "splits": "split",
     "split": "split",
@@ -373,6 +382,19 @@ _BLOCKS = {
     "tool:calories": "kcal",
     "log:protein": "prot_log",
     "log:calories": "kcal_log",
+    # Страницы фич (`/features/…`) и гайды по сплитам — seo_features.py.
+    "features": "feats",
+    "feature:ai-program-builder": "f_prog",
+    "feature:workout-import": "f_imp",
+    "feature:physique-check": "f_phys",
+    "feature:body-forecast": "f_futr",
+    "feature:progress-score": "f_score",
+    "feature:gym-standing": "f_stand",
+    "feature:achievements": "f_ach",
+    "feature:custom-exercises": "f_exer",
+    "feature:for-coaches": "f_coach",
+    "feature:claude-chatgpt": "f_mcp",
+    "split_guide": "guide",
 }
 # Метка для ссылки из llms.txt: страницы у неё нет.
 LLMS_BLOCK = "llms"
@@ -412,10 +434,14 @@ FAQ = {
     "home": ("what", "free", "alt_hevy", "move", "video", "platforms"),
     "ai-coach": ("what", "history", "free", "video", "platforms"),
     "import": ("move", "dupes", "undo", "free"),
-    "vs:hevy": ("alt_hevy", "move", "free", "video"),
-    "vs:strong": ("move", "free", "video", "platforms"),
-    "vs:fitbod": ("what", "free", "history", "platforms"),
-    "vs:jefit": ("what", "free", "move", "video"),
+    "vs:hevy": ("alt_hevy", "move", "free", "video", "vs_method"),
+    "vs:strong": ("move", "free", "video", "platforms", "vs_method"),
+    "vs:fitbod": ("what", "free", "history", "platforms", "vs_method"),
+    "vs:jefit": ("what", "free", "move", "video", "vs_method"),
+    "vs:lyfta": ("move", "undo", "free", "platforms", "vs_method"),
+    "vs:alpha-progression": ("what", "free", "history", "platforms", "vs_method"),
+    "vs:boostcamp": ("what", "free", "move", "platforms", "vs_method"),
+    "vs:symmetry": ("what", "free", "video", "history", "vs_method"),
     "telegram": ("tg_install", "tg_voice", "free", "platforms"),
     "workout-log-app": ("what", "free", "platforms", "move", "tg_install"),
     "template": ("tpl_why_csv", "tpl_lb", "tpl_names", "dupes", "undo"),
@@ -428,10 +454,13 @@ _VS_SOURCES = {
         "https://help.hevyapp.com/hc/en-us/articles/38385724273047-Hevy-Trainer-Explained-How-It-Builds-Your-Workout-Program",
         "https://www.hevyapp.com/features/hevy-gpt/",
         "https://help.hevyapp.com/hc/en-us/articles/38001424401943-How-to-Import-Strong-App-CSV-Files-and-Export-Your-Data-in-Hevy",
+        "https://www.hevyapp.com/compare/",
+        "https://www.hevyapp.com/compare/strong/",
     ),
     "strong": (
         "https://apps.apple.com/app/id464254577",
         "https://www.strong.app/",
+        "https://www.hevyapp.com/compare/strong/",
     ),
     "fitbod": (
         "https://apps.apple.com/us/app/fitbod-gym-fitness-planner/id1041517543",
@@ -439,15 +468,26 @@ _VS_SOURCES = {
         "https://help.fitbod.me/hc/en-us/articles/30542136101527-How-the-Trial-Works",
         "https://fitbod.me/blog/fitbod-algorithm/",
         "https://help.fitbod.me/hc/en-us/sections/35305345636375-Integrations",
+        "https://www.hevyapp.com/compare/fitbod/",
     ),
     "jefit": (
         "https://apps.apple.com/us/app/jefit-workout-plan-gym-tracker/id449810000",
         "https://www.jefit.com/elite",
         "https://www.jefit.com/ai-workout-tracker",
         "https://play.google.com/store/apps/details?id=je.fit",
+        "https://www.hevyapp.com/compare/jefit/",
     ),
+    # Ниже — по сравнительным страницам Hevy (обновлены 13.11.2026, сверено
+    # 13.12.2026): официальные сайты этих приложений из сборки недоступны.
+    "lyfta": ("https://www.hevyapp.com/compare/lyfta/",),
+    "alpha-progression": ("https://www.hevyapp.com/compare/alpha-progression/",),
+    "boostcamp": (
+        "https://www.hevyapp.com/compare/boostcamp/",
+        "https://www.boostcamp.app/pro",
+        "https://www.boostcamp.app/features",
+    ),
+    "symmetry": ("https://www.hevyapp.com/compare/symmetry/",),
 }
-_VS_ROWS = ("price", "free", "ai", "import", "video")
 
 # Источники методики нормативов и GL — открытые страницы, по которым сверены числа.
 STRENGTH_SOURCES = (
@@ -464,16 +504,17 @@ _APP_ID_RE = re.compile(r"/id(\d+)")
 # Адрес страницы без языка: разделы без аргумента и с одним (`/tools/1rm`).
 _PATH_FIXED = {
     "tools": "/tools", "strength": "/strength", "programs": "/programs", "exercises": "/exercises",
-    "muscles": "/muscles", "compare": "/compare", "glossary": "/glossary", "guides": "/guides", "about": "/about",
-    "splits": "/splits",
+    "muscles": "/muscles", "compare": "/compare", "pricing": "/compare/pricing", "glossary": "/glossary", "guides": "/guides", "about": "/about",
+    "splits": "/splits", "features": "/features",
 }
 _PATH_PREFIX = {
     "import": "/import/", "tool": "/tools/", "program": "/programs/", "exercise": "/exercises/", "vs": "/vs/",
     "alternatives": "/alternatives/", "muscle": "/muscles/", "pair": "/compare/",
     "guide": "/guides/", "template": "/templates/", "split": "/splits/", "workout": "/workouts/", "apps": "/compare/",
+    "feature": "/features/", "split_guide": "/guides/",
 }
 # Метка блока зависит от аргумента (`vs:hevy`), а не только от раздела.
-_BLOCK_BY_ARG = ("import", "tool", "vs", "alternatives")
+_BLOCK_BY_ARG = ("import", "tool", "vs", "alternatives", "feature")
 
 
 @dataclass(frozen=True)
@@ -543,6 +584,7 @@ def pages() -> list[Page]:
     result += seo_library.pages()
     result += seo_swaps.pages()
     result += seo_plans.pages()
+    result += seo_features.pages()
     return result
 
 
@@ -801,11 +843,11 @@ def _nav_pages() -> tuple[tuple[Page, str], ...]:
 # Раздел шапки, к которому относится страница (подсветка и хлебные крошки).
 _SECTION = {
     "tools": "tools", "tool": "tools", "strength": "tools", "strength_lift": "tools", "strength_bw": "tools", "template": "tools",
-    "guides": "guides", "guide": "guides", "glossary": "guides",
+    "guides": "guides", "guide": "guides", "glossary": "guides", "split_guide": "guides",
     "muscles": "muscles", "muscle": "muscles", "muscle_equip": "muscles",
     "exercises": "exercises", "exercise": "exercises", "exercise_alt": "exercises",
     "programs": "programs", "program": "programs", "splits": "programs", "split": "programs", "workout": "programs",
-    "compare": "compare", "pair": "compare", "vs": "compare", "alternatives": "compare", "apps": "compare",
+    "compare": "compare", "pair": "compare", "vs": "compare", "alternatives": "compare", "apps": "compare", "pricing": "compare",
 }
 
 
@@ -863,7 +905,7 @@ def _parents(page: Page) -> list[Page]:
         return [Page("programs"), Page("splits")]
     single = {"program": "programs", "exercise": "exercises", "muscle": "muscles", "pair": "compare",
               "vs": "compare", "alternatives": "compare", "guide": "guides", "splits": "programs",
-              "apps": "compare"}
+              "apps": "compare", "pricing": "compare", "feature": "features", "split_guide": "guides"}
     return [Page(single[k])] if k in single else []
 
 
@@ -958,6 +1000,7 @@ def _footer(lang: str, page: Page, request: Optional[Request]) -> str:
         return "<ul>" + "".join(f'<li><a href="{url_for(p, lang)}">{_e(label)}</a></li>' for p, label in items) + "</ul>"
 
     product = [(Page(f), _strip_emoji(t(f"seo.{f}.card.title"))) for f in FEATURES]
+    product.append((Page("features"), t("seo.feature.hub.short")))
     product.append((Page("about"), t("seo.about.short")))
     tools = [(Page("tool", s), t(f"seo.tool.{s}.short")) for s in TOOLS] + [(Page("strength"), t("seo.strength.short"))]
     library = [(Page("guides"), t("seo.nav.guides")), (Page("glossary"), t("seo.glossary.short")),
@@ -1189,6 +1232,7 @@ def _faq_items(lang: str, ids: tuple[str, ...]) -> list[tuple[str, str]]:
     params["lyfta_href"] = url_for(Page("import", "lyfta"), lang)
     params["video_href"] = url_for(Page("video-review"), lang)
     params["vs_href"] = url_for(Page("vs", "hevy"), lang)
+    params["method_href"] = url_for(Page("compare"), lang) + "#method"
     return [(t(f"seo.faq.{i}.q"), t(f"seo.faq.{i}.a_html", **params)) for i in ids]
 
 
@@ -1262,6 +1306,8 @@ def page_h1(page: Page, lang: str) -> str:
         import seo_strength_bw
 
         return seo_strength_bw.page_h1(page, lang)
+    if page.kind in seo_features.KINDS:
+        return seo_features.page_h1(page, lang)
     import seo_library
 
     return seo_library.page_h1(page, lang)
@@ -2556,16 +2602,8 @@ def _render_exercise(lang: str, page: Page, request) -> str:
                    ld=[article], wide=True)
 
 
-# Отметка в таблице сравнения: yes — есть (или бесплатно), part — частично
-# или за деньги, no — нет. Наша колонка — всегда по
-# коду: всё бесплатно, тренер, импорт, видео.
-_VS_MARKS = {
-    "us": {"price": "yes", "free": "yes", "ai": "yes", "import": "yes", "video": "yes"},
-    "hevy": {"price": "part", "free": "part", "ai": "part", "import": "yes", "video": "no"},
-    "strong": {"price": "part", "free": "part", "ai": "no", "import": "no", "video": "no"},
-    "fitbod": {"price": "no", "free": "no", "ai": "yes", "import": "part", "video": "no"},
-    "jefit": {"price": "part", "free": "part", "ai": "yes", "import": "no", "video": "no"},
-}
+# Отметка в таблице «бесплатный Hevy/Strong против дневника» (переезд): yes —
+# есть (или бесплатно), part — частично или за деньги, no — нет.
 _MARK_GLYPH = {"yes": "✓", "part": "≈", "no": "✕"}
 
 
@@ -2574,36 +2612,9 @@ def _mark(lang: str, kind: str) -> str:
 
 
 def _render_vs(lang: str, page: Page, request) -> str:
-    t = _t(lang)
-    rival = page.arg
-    params = _article_params(lang)
-    us_name, rival_name = t("seo.brand"), t(f"seo.vs.{rival}.name")
-    rows = "".join(
-        f"<tr><th scope=row>{_e(t(f'seo.vs.row.{row}'))}</th>"
-        f"<td class=us data-label=\"{_e(us_name)}\">{_mark(lang, _VS_MARKS['us'][row])}{t(f'seo.vs.us.{row}_html', **params)}</td>"
-        f"<td data-label=\"{_e(rival_name)}\">{_mark(lang, _VS_MARKS[rival][row])}{t(f'seo.vs.{rival}.{row}_html')}</td></tr>"
-        for row in _VS_ROWS
-    )
-    sources = "".join(f'<li><a href="{_e(u)}" rel=nofollow>{_e(u)}</a></li>' for u in _VS_SOURCES[rival])
-    faq = _faq_items(lang, FAQ[f"vs:{rival}"])
-    move_href = url_for(Page("import", rival if rival in IMPORT_SOURCES else "csv"), lang)
-    title, description = t(f"seo.vs.{rival}.title"), t(f"seo.vs.{rival}.description")
-    body = (
-        f"<span class=eyebrow>{_e(t('seo.eyebrow.vs'))}</span>"
-        f"<h1>{_e(t(f'seo.vs.{rival}.h1'))}</h1><p class=lead>{_e(t(f'seo.vs.{rival}.lead'))}</p>"
-        f"<p class=muted>{_e(t('seo.vs.asof'))}</p>"
-        f"<div class='table-card vs cards-mobile'><table><thead><tr><th></th><th class=us>{_e(us_name)}</th>"
-        f"<th>{_e(rival_name)}</th></tr></thead><tbody>{rows}</tbody></table></div>"
-        f"<section class=reveal><h2>{_e(t('seo.vs.choose.h'))}</h2>{t(f'seo.vs.{rival}.choose_html')}</section>"
-        f"<section class=reveal><h2>{_e(t('seo.vs.move.h'))}</h2>"
-        f'<p>{t(f"seo.vs.{rival}.move_html" if rival not in IMPORT_SOURCES else "seo.vs.move_html", href=move_href, name=_e(rival_name))}</p></section>'
-        + _faq_html(lang, faq)
-        + _cta(lang, page.block, _e(t("seo.vs.cta")), request)
-        + f"<section><h2>{_e(t('seo.vs.sources.h'))}</h2><ul class=muted>{sources}</ul>"
-        f"<p class=muted>{_e(t('seo.vs.disclaimer_one', name=rival_name))}</p></section>"
-    )
-    ld = [_webpage_ld(lang, page, request, title, description), _faq_ld(faq)]
-    return _layout(lang, page, request, title=title, description=description, body=body, ld=ld)
+    import seo_compare
+
+    return seo_compare.render_vs(lang, page, request)
 
 
 _RENDERERS: dict[str, Callable[[str, Page, Optional[Request]], str]] = {
@@ -2635,7 +2646,7 @@ _RENDERERS["strength_bw"] = _strength_bw_renderer
 
 
 def render(page: Page, lang: str, request: Optional[Request] = None) -> str:
-    renderer = _RENDERERS.get(page.kind)
+    renderer = _RENDERERS.get(page.kind) or seo_features.RENDERERS.get(page.kind)
     if renderer is None:
         import seo_library
 
@@ -2708,6 +2719,8 @@ def page_images(page: Page, lang: str) -> list[str]:
         import seo_library
 
         return [_media_url(exercise_media.frame_name(_EXERCISE_BY_URL[u], 1)) for u in seo_library.pair_exercises(page.arg)]
+    if page.kind in seo_features.KINDS:
+        return seo_features.page_images(page, lang)
     if page.kind == "exercise_alt":
         import seo_catalog
         import seo_swaps
@@ -2770,7 +2783,7 @@ def llms_txt(request: Optional[Request] = None) -> str:
         if store:
             out.append(f"- [{t('seo.cta.app_store')}]({store})")
         out.append(f"- [{t('seo.cta.bot')}](https://t.me/{bot_username()}?start={bot_payload(LLMS_BLOCK)})")
-        main = [Page("home"), *[Page(f) for f in FEATURES], *[Page("import", s) for s in IMPORT_SOURCES], Page("tools"),
+        main = [Page("home"), *[Page(f) for f in FEATURES], Page("features"), *[Page("import", s) for s in IMPORT_SOURCES], Page("tools"),
                 *[Page("tool", s) for s in TOOLS], Page("strength"), Page("programs"), Page("splits"), Page("exercises"),
                 Page("muscles"), Page("guides"), Page("glossary"), Page("compare"),
                 *[Page("template", s) for s in TEMPLATES],
@@ -3131,3 +3144,8 @@ def register_routes(server: Any) -> None:
     # Последними: любой другой адрес под языком сайта (/ru/, /pt-pt/…) — своя страница 404.
     for lang in LANGS:
         server.custom_route(f"/{lang_segment(lang)}/{{rest:path}}", methods=["GET"])(_not_found_route(lang))
+
+
+# Пятая часть сайта — страницы фич и гайды по сплитам. Импорт в конце: модуль
+# сам берёт Page и общие куски отсюда.
+import seo_features  # noqa: E402
