@@ -2009,6 +2009,146 @@ EXERCISE_DESCRIPTIONS: dict[str, str] = {
         "2. Иди не держась за поручни: корпус чуть вперёд, шаг полный, толкайся всей стопой.\n"
         "3. Записывай время и дистанцию с табло — в конце убери наклон и пройди пару минут по ровному."
     ),
+    "Подтягивания в гравитроне": (
+        "1. Выставь противовес, встань коленями на платформу, возьмись за верхние рукояти чуть шире плеч.\n"
+        "2. На выдохе подтянись, сводя лопатки, пока подбородок не окажется над рукоятями.\n"
+        "3. На вдохе медленно опустись до прямых рук. Чем больше противовес, тем легче — убавляй его со временем."
+    ),
+    "Отжимания на брусьях в гравитроне": (
+        "1. Выставь противовес, встань коленями на платформу и возьмись за нижние рукояти, руки прямые.\n"
+        "2. На вдохе опустись, сгибая локти, пока плечо не станет параллельно полу; корпус чуть наклонён вперёд.\n"
+        "3. На выдохе выжми себя вверх до прямых рук. Противовес убавляй по мере силы."
+    ),
+    "Отведение ноги назад в тренажёре": (
+        "1. Встань в тренажёр, упрись грудью или предплечьями в подушку, стопа рабочей ноги на платформе или валике.\n"
+        "2. На выдохе отведи ногу назад и вверх за счёт ягодицы, поясница не прогибается.\n"
+        "3. На вдохе медленно верни ногу. Сделай все повторы и смени ногу."
+    ),
+    "Махи в стороны в тренажёре": (
+        "1. Сядь так, чтобы плечо было на оси вращения, руки сбоку, внешняя сторона плеча или предплечья — у подушек.\n"
+        "2. На выдохе подними руки в стороны до уровня плеч, локтями вперёд, плечи не тянутся к ушам.\n"
+        "3. На вдохе медленно опусти, не бросая вес на стопку."
+    ),
+    "Горизонтальный жим ногами": (
+        "1. Сядь в тренажёр, спина и таз прижаты к спинке, стопы на платформе на ширине плеч.\n"
+        "2. На вдохе согни ноги, подводя колени к груди, пока таз не начнёт отрываться от сиденья.\n"
+        "3. На выдохе выжми платформу, не выпрямляя колени до щелчка."
+    ),
+    "Разгибание спины в тренажёре": (
+        "1. Сядь, упрись верхней частью спины в подушку, стопы на подставке, пристегнись, корпус чуть наклонён вперёд.\n"
+        "2. На выдохе отклонись назад, разгибая спину, до прямой линии корпуса.\n"
+        "3. На вдохе медленно вернись вперёд. Не дёргай и не отклоняйся за вертикаль сильно."
+    ),
+    "Жим ногами одной ногой": (
+        "1. Сядь в жим ногами, поставь одну стопу в центр платформы, вторую — на пол или подставку.\n"
+        "2. Сними фиксаторы и на вдохе опусти платформу, сгибая колено, пока таз не начнёт отрываться.\n"
+        "3. На выдохе выжми платформу. Сделай все повторы и смени ногу."
+    ),
+    "Выпады в ходьбе с гантелями": (
+        "1. Встань прямо с гантелями в опущенных руках, корпус ровный, взгляд вперёд.\n"
+        "2. Шагни вперёд и опустись, пока заднее колено почти не коснётся пола, переднее — над стопой.\n"
+        "3. Оттолкнись передней ногой, подтяни заднюю и сразу шагни ею вперёд. Чередуй ноги на ходу."
+    ),
+    "Боковые выпады с гантелями": (
+        "1. Встань прямо, стопы вместе, гантели в опущенных руках.\n"
+        "2. Сделай широкий шаг в сторону и сядь на эту ногу, отводя таз назад; вторая нога прямая, пятки на полу.\n"
+        "3. Оттолкнись согнутой ногой и вернись в стойку. Гантели опускаются по обе стороны от согнутой ноги. Чередуй стороны."
+    ),
+    "Y-подъём на наклонной скамье": (
+        "1. Ляг грудью на скамью с наклоном 30–45°, лёгкие гантели в опущенных руках, большие пальцы вверх.\n"
+        "2. На выдохе подними прямые руки вперёд-вверх буквой Y до линии корпуса, лопатки опускаются вниз.\n"
+        "3. На вдохе медленно опусти. Вес лёгкий: работают средняя дельта и низ трапеции."
+    ),
+    "Тяга Пендли": (
+        "1. Наклонись над штангой на полу почти параллельно полу, спина прямая, хват чуть шире плеч.\n"
+        "2. На выдохе резко подтяни штангу к низу груди, сводя лопатки; корпус не поднимается.\n"
+        "3. Опусти штангу на пол и замри. Каждый повтор — с пола, с полной остановки."
+    ),
+    "Сисси-присед": (
+        "1. Встань прямо, придерживайся одной рукой за опору, стопы на ширине таза, поднимись на носки.\n"
+        "2. На вдохе отклони корпус назад и уведи колени вперёд и вниз, держа прямую линию от колен до плеч.\n"
+        "3. Опустись, насколько позволяют колени, и на выдохе вернись, разгибая ноги. Нужно больше — возьми блин к груди."
+    ),
+    "Нордические сгибания": (
+        "1. Встань на колени на мягкий коврик, пятки зафиксируй под валиком, напарником или грифом, корпус прямой.\n"
+        "2. На вдохе медленно наклоняйся вперёд всем телом, сопротивляясь задней поверхностью бедра, таз не сгибается.\n"
+        "3. У пола поймай себя руками, оттолкнись и на выдохе вернись усилием бёдер."
+    ),
+    "Становая тяга с гантелями": (
+        "1. Встань, стопы на ширине таза, гантели на полу у внешней стороны стоп или в руках у бёдер.\n"
+        "2. Отведи таз назад и согни колени, опуская гантели вдоль ног к полу; спина прямая, взгляд вперёд.\n"
+        "3. На выдохе встань, толкаясь ногами и разгибая таз, гантели идут вдоль ног."
+    ),
+    "Берпи": (
+        "1. Встань прямо, присядь и поставь ладони на пол перед стопами.\n"
+        "2. Прыжком отбрось ноги назад в упор лёжа, отожмись, коснувшись грудью пола.\n"
+        "3. Прыжком подтяни ноги к рукам, выпрыгни вверх с хлопком над головой и сразу начинай следующий."
+    ),
+    "Мёртвый вис": (
+        "1. Возьмись за турник хватом сверху на ширине плеч и повисни на прямых руках, стопы не касаются пола.\n"
+        "2. Расслабь плечи и спину, тело вытянуто, дыши ровно.\n"
+        "3. Держи вис на время. Подход — это секунды, а не повторы."
+    ),
+    "Стульчик у стены": (
+        "1. Встань спиной к стене, стопы на шаг впереди на ширине плеч.\n"
+        "2. Сползи по стене, пока бёдра не станут параллельны полу, колени над пятками, спина прижата.\n"
+        "3. Держи позицию на время, руки не на бёдрах. Подход — это секунды."
+    ),
+    "Ноги к перекладине": (
+        "1. Повисни на турнике хватом сверху чуть шире плеч, руки прямые.\n"
+        "2. На выдохе подними прямые или чуть согнутые ноги, пока носки не коснутся перекладины; плечи давят перекладину вниз.\n"
+        "3. На вдохе опусти ноги под контролем, без раскачки."
+    ),
+    "Уголок": (
+        "1. Сядь на пол, ноги прямые, упрись ладонями в пол у бёдер (или в параллетсы), руки прямые, плечи опущены.\n"
+        "2. Оторви таз и прямые ноги от пола, ноги параллельно полу, тело — буква L.\n"
+        "3. Держи позицию на время. Тяжело — согни колени."
+    ),
+    "Пистолетик": (
+        "1. Встань на одну ногу, вторую вытяни вперёд, руки перед собой для баланса.\n"
+        "2. На вдохе присядь на опорной ноге как можно глубже, пятка на полу, вытянутая нога не касается пола.\n"
+        "3. На выдохе встань. Не выходит — садись на скамью или держись за опору."
+    ),
+    "Шаги в сторону с резинкой": (
+        "1. Надень мини-резинку над коленями или на щиколотки, встань в полуприсед, стопы на ширине таза.\n"
+        "2. Шагни в сторону, держа натяжение резинки, и подставь вторую ногу, не сводя стопы вместе.\n"
+        "3. Пройди нужное число шагов и вернись в другую сторону. Корпус не раскачивается."
+    ),
+    "Скалолаз": (
+        "1. Встань в упор лёжа: ладони под плечами, тело — прямая линия от головы до пяток.\n"
+        "2. Подтяни одно колено к груди и тут же верни, одновременно подтягивая другое.\n"
+        "3. Чередуй ноги в быстром темпе, таз не задирается. Считай повторы или секунды."
+    ),
+    "Ходьба фермера": (
+        "1. Возьми тяжёлые гантели или рукояти фермера по бокам, встань прямо, плечи отведены назад.\n"
+        "2. Иди короткими быстрыми шагами, корпус ровный, снаряды не бьют по ногам.\n"
+        "3. Пройди дистанцию или время и поставь вес, присев. Вес в подходе — одна рука."
+    ),
+    "Свинги с гирей двумя руками": (
+        "1. Встань, стопы чуть шире плеч, гиря на полу перед тобой, возьмись за рукоять двумя руками.\n"
+        "2. Отведи таз назад и закинь гирю между ног, затем резко разогни таз — гиря взлетает до уровня груди на прямых руках.\n"
+        "3. Дай гире упасть обратно между ног, снова отведя таз. Работают таз и ягодицы, не руки."
+    ),
+    "Трастер со штангой": (
+        "1. Держи штангу на груди у ключиц, локти вперёд, стопы на ширине плеч.\n"
+        "2. На вдохе сделай фронтальный присед до параллели, корпус вертикально.\n"
+        "3. На выдохе мощно встань и тем же движением выжми штангу над головой до прямых рук. Опусти на грудь и повтори."
+    ),
+    "Степпер": (
+        "1. Встань на ступени тренажёра, задай темп, держись за поручни легко, не повисая на них.\n"
+        "2. Шагай всей стопой, корпус прямо, колени по линии носков.\n"
+        "3. Записывай время и, если тренажёр показывает, дистанцию или этажи."
+    ),
+    "Лыжный тренажёр": (
+        "1. Встань лицом к тренажёру, возьмись за рукояти над головой, колени слегка согнуты.\n"
+        "2. Мощно потяни рукояти вниз до бёдер, сгибаясь в тазу и коленях, как при толчке палками на лыжах.\n"
+        "3. Выпрямись, поднимая руки обратно, и повтори в ритме. Записывай время и дистанцию с экрана."
+    ),
+    "Канаты": (
+        "1. Возьми концы каната в руки, встань в полуприсед, стопы на ширине плеч, корпус чуть вперёд.\n"
+        "2. Поочерёдно или одновременно быстро поднимай и опускай руки, посылая волны до самого крепления.\n"
+        "3. Держи темп отрезками и записывай время."
+    ),
 }
 
 
@@ -3997,6 +4137,146 @@ EXERCISE_DESCRIPTIONS_EN: dict[str, str] = {
         "1. Set the incline to 8–12% and the speed to a brisk walk, around 3–3.5 mph.\n"
         "2. Walk without holding the rails: lean slightly forward, take full steps and push through the whole foot.\n"
         "3. Log the time and distance from the display — drop the incline at the end and walk flat for a couple of minutes."
+    ),
+    "Подтягивания в гравитроне": (
+        "1. Set the counterweight, kneel on the pad and grab the top handles slightly wider than your shoulders.\n"
+        "2. Exhale and pull yourself up, squeezing your shoulder blades, until your chin clears the handles.\n"
+        "3. Inhale and lower slowly to straight arms. More counterweight makes it easier, so cut it down over time."
+    ),
+    "Отжимания на брусьях в гравитроне": (
+        "1. Set the counterweight, kneel on the pad and grab the low handles with straight arms.\n"
+        "2. Inhale and lower yourself by bending your elbows until your upper arms are parallel to the floor; lean slightly forward.\n"
+        "3. Exhale and press back up to straight arms. Cut the counterweight as you get stronger."
+    ),
+    "Отведение ноги назад в тренажёре": (
+        "1. Step into the machine, brace your chest or forearms on the pad and set your working foot on the plate or roller.\n"
+        "2. Exhale and push the leg back and up with your glute; keep your lower back from arching.\n"
+        "3. Inhale and bring the leg back slowly. Finish all reps, then switch legs."
+    ),
+    "Махи в стороны в тренажёре": (
+        "1. Sit so your shoulder lines up with the pivot, arms at your sides, the outside of your upper arms or forearms against the pads.\n"
+        "2. Exhale and raise your arms out to shoulder height, leading with the elbows; keep your shoulders away from your ears.\n"
+        "3. Inhale and lower slowly without letting the stack slam."
+    ),
+    "Горизонтальный жим ногами": (
+        "1. Sit in the machine with your back and hips against the pad, feet on the plate shoulder-width apart.\n"
+        "2. Inhale and bend your knees toward your chest, stopping before your hips start to lift off the seat.\n"
+        "3. Exhale and press the plate away without snapping your knees straight."
+    ),
+    "Разгибание спины в тренажёре": (
+        "1. Sit with your upper back against the pad, feet on the footrest, belt fastened, torso leaning slightly forward.\n"
+        "2. Exhale and extend back by straightening your spine until your torso is upright.\n"
+        "3. Inhale and return forward slowly. No jerking, and don't lean far past vertical."
+    ),
+    "Жим ногами одной ногой": (
+        "1. Sit in the leg press with one foot in the middle of the plate and the other on the floor or footrest.\n"
+        "2. Release the safeties and inhale as you lower the plate by bending your knee, stopping before your hips lift.\n"
+        "3. Exhale and press it back up. Finish all reps, then switch legs."
+    ),
+    "Выпады в ходьбе с гантелями": (
+        "1. Stand tall with dumbbells hanging at your sides, torso upright, eyes forward.\n"
+        "2. Step forward and lower until your back knee nearly touches the floor, front knee over the foot.\n"
+        "3. Push through the front leg, bring the back leg through and step straight into the next lunge. Alternate legs as you walk."
+    ),
+    "Боковые выпады с гантелями": (
+        "1. Stand tall, feet together, dumbbells hanging at your sides.\n"
+        "2. Take a wide step to the side and sit back onto that leg; the other leg stays straight, both heels down.\n"
+        "3. Push off the bent leg back to standing. Alternate sides."
+    ),
+    "Y-подъём на наклонной скамье": (
+        "1. Lie chest-down on a 30–45° incline bench, light dumbbells hanging, thumbs up.\n"
+        "2. Exhale and raise your straight arms up and out in a Y until they line up with your torso; keep your shoulder blades down.\n"
+        "3. Inhale and lower slowly. Go light: this hits the side delts and lower traps."
+    ),
+    "Тяга Пендли": (
+        "1. Hinge over the bar on the floor until your torso is nearly parallel to it, back flat, grip slightly wider than shoulders.\n"
+        "2. Exhale and row the bar explosively to your lower chest, squeezing your shoulder blades; your torso doesn't rise.\n"
+        "3. Set the bar back on the floor and pause. Every rep starts from a dead stop."
+    ),
+    "Сисси-присед": (
+        "1. Stand tall holding a support with one hand, feet hip-width apart, up on your toes.\n"
+        "2. Inhale and lean back while driving your knees forward and down, keeping a straight line from knees to shoulders.\n"
+        "3. Go as low as your knees allow, then exhale and straighten your legs. Need more? Hold a plate at your chest."
+    ),
+    "Нордические сгибания": (
+        "1. Kneel on a soft pad with your heels anchored under a roller, a partner or a bar, body straight.\n"
+        "2. Inhale and lower your whole body forward as slowly as you can, resisting with your hamstrings; don't bend at the hips.\n"
+        "3. Catch yourself with your hands near the floor, push off and exhale as you pull back up with your hamstrings."
+    ),
+    "Становая тяга с гантелями": (
+        "1. Stand with feet hip-width apart, dumbbells on the floor beside your feet or in your hands at your thighs.\n"
+        "2. Push your hips back and bend your knees, lowering the dumbbells along your legs to the floor; back flat, eyes forward.\n"
+        "3. Exhale and stand up by driving through your legs and extending your hips, dumbbells close to your legs."
+    ),
+    "Берпи": (
+        "1. Stand tall, then squat down and put your palms on the floor in front of your feet.\n"
+        "2. Jump your feet back into a plank and do a push-up, touching your chest to the floor.\n"
+        "3. Jump your feet back to your hands, leap up with a clap overhead and go straight into the next rep."
+    ),
+    "Мёртвый вис": (
+        "1. Grab a pull-up bar overhand at shoulder width and hang from straight arms, feet off the floor.\n"
+        "2. Relax your shoulders and back, body long, breathe evenly.\n"
+        "3. Hold the hang for time. A set is counted in seconds, not reps."
+    ),
+    "Стульчик у стены": (
+        "1. Stand with your back against a wall, feet a step out in front, shoulder-width apart.\n"
+        "2. Slide down until your thighs are parallel to the floor, knees over your heels, back flat on the wall.\n"
+        "3. Hold for time without resting your hands on your thighs. A set is counted in seconds."
+    ),
+    "Ноги к перекладине": (
+        "1. Hang from a pull-up bar overhand, slightly wider than shoulders, arms straight.\n"
+        "2. Exhale and lift straight or slightly bent legs until your toes touch the bar, pushing the bar down with your arms.\n"
+        "3. Inhale and lower your legs under control without swinging."
+    ),
+    "Уголок": (
+        "1. Sit on the floor with straight legs and press your palms into the floor beside your hips (or onto parallettes), arms straight, shoulders down.\n"
+        "2. Lift your hips and straight legs off the floor, legs parallel to it, body in an L.\n"
+        "3. Hold for time. Too hard? Tuck your knees."
+    ),
+    "Пистолетик": (
+        "1. Stand on one leg with the other straight out in front, arms forward for balance.\n"
+        "2. Inhale and squat on the standing leg as deep as you can, heel down, the extended leg off the floor.\n"
+        "3. Exhale and stand up. Can't yet? Squat to a bench or hold a support."
+    ),
+    "Шаги в сторону с резинкой": (
+        "1. Put a mini band above your knees or around your ankles, sink into a half squat, feet hip-width apart.\n"
+        "2. Step to the side keeping tension on the band, then follow with the other foot without bringing your feet together.\n"
+        "3. Take the set number of steps, then go back the other way. Keep your torso from swaying."
+    ),
+    "Скалолаз": (
+        "1. Get into a high plank: hands under shoulders, body in a straight line from head to heels.\n"
+        "2. Drive one knee to your chest, then switch legs as you bring it back.\n"
+        "3. Keep alternating at a quick pace without hiking your hips. Count reps or seconds."
+    ),
+    "Ходьба фермера": (
+        "1. Pick up heavy dumbbells or farmer handles at your sides, stand tall, shoulders back.\n"
+        "2. Walk with short, quick steps, torso upright, weights not swinging into your legs.\n"
+        "3. Cover the distance or time, then squat down to set the weights down. Log the weight in one hand."
+    ),
+    "Свинги с гирей двумя руками": (
+        "1. Stand with feet slightly wider than shoulders, kettlebell on the floor in front, both hands on the handle.\n"
+        "2. Hinge back and hike the bell between your legs, then snap your hips forward so it floats to chest height on straight arms.\n"
+        "3. Let it swing back between your legs as you hinge again. Your hips and glutes do the work, not your arms."
+    ),
+    "Трастер со штангой": (
+        "1. Hold the bar on your collarbones in a front rack, elbows forward, feet shoulder-width apart.\n"
+        "2. Inhale and front squat to parallel, torso upright.\n"
+        "3. Exhale, drive up hard and use that momentum to press the bar overhead to straight arms. Bring it back to your chest and repeat."
+    ),
+    "Степпер": (
+        "1. Step onto the stairs, set the pace and rest your hands lightly on the rails without hanging on them.\n"
+        "2. Step with your whole foot, torso upright, knees tracking over your toes.\n"
+        "3. Log the time and, if the machine shows it, the distance or floors."
+    ),
+    "Лыжный тренажёр": (
+        "1. Stand facing the machine, grab the handles overhead, knees slightly bent.\n"
+        "2. Pull the handles down hard to your thighs, hinging at the hips and knees like a double-pole push on skis.\n"
+        "3. Stand back up as your arms rise and keep the rhythm. Log the time and distance from the screen."
+    ),
+    "Канаты": (
+        "1. Grab one end of the rope in each hand, sink into a half squat, feet shoulder-width apart, torso slightly forward.\n"
+        "2. Raise and drop your arms fast, alternating or together, sending waves all the way to the anchor.\n"
+        "3. Work in intervals and log the time."
     ),
 }
 

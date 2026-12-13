@@ -27,6 +27,8 @@ TR_LOANWORDS_EQUAL_TO_EN = {
     "Power Clean", "Push Press", "Rack Pull", "Russian Twist", "Spider Curl",
     "Sumo Deadlift", "Svend Press", "Tate Press", "Trap Bar Deadlift", "Triceps Dips",
     "Triceps Pushdown", "V-Bar Triceps Pushdown", "Zercher Squat", "Zottman Curl",
+    # Так и говорят в турецком зале — как Hack Squat и Plank.
+    "Burpee", "Sissy Squat",
 }
 
 # Английские слова, которых в tr-именах каталога больше нет: у каждого есть
