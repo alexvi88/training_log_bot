@@ -82,3 +82,32 @@
 см. описание PR.
 
 Перегенерить эталон — значит перегенерить весь пол: остальные сняты по нему.
+
+## Проверка монотонности (2026-12-13)
+
+Сетка проверяется не на глаз, а замером силуэта (маска `rembg`
+`u2net_human_seg`, кадр 512×768): по оси жира — площадь силуэта, ширина на
+уровне живота, таза и бёдер; по оси мышц — ширина по плечам и толщина руки
+там, где она отделена от торса. Рельеф (пресс) силуэтом не меряется.
+
+Первая проверка нашла: у женщин lean и average почти совпадали (average по
+просьбе владельца стал стройнее), у `f_average_trained` бёдра уже, чем у
+`f_lean_trained`; some → trained по ширине плеч почти не рос — у женщин во всех
+строках, у мужчин в lean и average. Перегенерированы `f_lean_*`, `f_*_trained`,
+`m_lean_trained`, `m_average_trained`: женский lean — «very slim… clearly slimmer
+than an average figure», женский trained — «visibly fuller rounded shoulders and
+firmer, fuller arms than an occasional trainee», мужским lean/average trained
+дописано «noticeably broader shoulders and thicker arms than someone who trains
+occasionally». После этого обе оси монотонны у обоих полов (бёдра женщины по
+столбцу low: 123 → 134 → 155 → 201 px, плечи по строке lean: 228 → 232 → 241 px).
+
+### Строка heavy у женщин (2026-12-13)
+
+Все три кадра heavy выходили одинаково мягкими: «no muscle definition visible
+anywhere» в описании heavy глушило ось мышц, а живот ложился «фартуком».
+Теперь heavy описан без этой фразы, а `f_heavy_some` и `f_heavy_trained`
+правятся не от эталона, а от готового `f_heavy_low` (`CHAIN` в скрипте,
+промпт `CHAIN_PROMPT`: «Keep exactly the same amount of body fat… Change ONLY the
+muscles»): от стройного эталона модель не может сразу и сильно добавить жир, и
+развести мышцы. По ширине силуэта мышцы в этой строке не растут (жир тот же) —
+разница видна по форме и плотности плеч, рук и ног.
