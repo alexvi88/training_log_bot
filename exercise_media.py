@@ -352,6 +352,34 @@ EXERCISE_IMAGE_SLUGS = {
     'Гребной тренажёр': 'rowing_machine',
     'Скакалка': 'jump_rope',
     'Ходьба в гору на дорожке': 'incline_treadmill_walk',
+    'Подтягивания в гравитроне': 'assisted_pull_up',
+    'Отжимания на брусьях в гравитроне': 'assisted_dip',
+    'Отведение ноги назад в тренажёре': 'glute_kickback_machine',
+    'Махи в стороны в тренажёре': 'lateral_raise_machine',
+    'Горизонтальный жим ногами': 'horizontal_leg_press',
+    'Разгибание спины в тренажёре': 'back_extension_machine',
+    'Жим ногами одной ногой': 'single_leg_press',
+    'Выпады в ходьбе с гантелями': 'dumbbell_walking_lunge',
+    'Боковые выпады с гантелями': 'lateral_lunge',
+    'Y-подъём на наклонной скамье': 'incline_y_raise',
+    'Тяга Пендли': 'pendlay_row',
+    'Сисси-присед': 'sissy_squat',
+    'Нордические сгибания': 'nordic_curl',
+    'Становая тяга с гантелями': 'dumbbell_deadlift',
+    'Берпи': 'burpee',
+    'Мёртвый вис': 'dead_hang',
+    'Стульчик у стены': 'wall_sit',
+    'Ноги к перекладине': 'toes_to_bar',
+    'Уголок': 'l_sit',
+    'Пистолетик': 'pistol_squat',
+    'Шаги в сторону с резинкой': 'lateral_band_walk',
+    'Скалолаз': 'mountain_climber',
+    'Ходьба фермера': 'farmers_walk',
+    'Свинги с гирей двумя руками': 'kettlebell_swing',
+    'Трастер со штангой': 'thruster',
+    'Степпер': 'stair_machine',
+    'Лыжный тренажёр': 'ski_erg',
+    'Канаты': 'battle_ropes',
 }
 
 
@@ -737,7 +765,7 @@ IMAGE_STYLES = ("drawing", "photo")
 # сток `_1` — подготовка на колене, а сама планка — `_2`. Рисунок такого
 # упражнения держит позу в `_1` (`_2` — та же картинка: сайт и проверки
 # ревизий ходят по паре).
-SINGLE_FRAME: dict[str, int] = {"plank": 2, "treadmill_running": 1, "outdoor_running": 1, "stationary_bike": 1, "elliptical_trainer": 1, "rowing_machine": 1, "jump_rope": 1, "incline_treadmill_walk": 1}
+SINGLE_FRAME: dict[str, int] = {"plank": 2, "treadmill_running": 1, "outdoor_running": 1, "stationary_bike": 1, "elliptical_trainer": 1, "rowing_machine": 1, "jump_rope": 1, "incline_treadmill_walk": 1, "dead_hang": 1, "wall_sit": 1, "stair_machine": 1, "ski_erg": 1, "battle_ropes": 1}
 
 
 def frame_numbers(slug: str) -> tuple[int, ...]:

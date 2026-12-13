@@ -344,7 +344,7 @@ def test_strength_total_is_the_dots_scale_itself():
 # фамилии авторов исследований и названия из каталога бота.
 _LATIN_OK = {
     "Telegram", "RPE", "RIR", "EZ", "RM", "DOTS", "PR", "AMRAP", "PHUL", "PPL", "Push", "Pull", "Legs", "push", "pull",
-    "legs", "V", "T", "Hevy", "Strong", "Fitbod", "JEFIT", "Boostcamp", "Pro", "PRO", "Trainer", "Elite", "CSV", "App",
+    "legs", "V", "T", "Y", "Hevy", "Strong", "Fitbod", "JEFIT", "Boostcamp", "Pro", "PRO", "Trainer", "Elite", "CSV", "App",
     "Store", "iPhone", "Android", "Excel", "Google", "Sheets", "Apple", "Health", "Strava", "Settings", "Export", "Import",
     "Data", "Workouts", "Profile", "HevyGPT", "ChatGPT", "GPT", "AI", "Schoenfeld", "Ogborn", "Krieger", "Grgic", "Pelland",
     "Refalo", "Plotkin", "Morton", "Zourdos", "Gentil", "Soares", "Bottaro", "Roberts", "Nuckols", "Borde", "Hortobágyi",

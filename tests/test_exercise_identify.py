@@ -267,7 +267,7 @@ async def test_accept_custom_new_and_no_duplicate(fresh_db):
     assert again["exercise"]["id"] == first["id"]
     # Слаг группы и «своим весом» тоже понимаются.
     bw = (await client.post("/exercises/identify/accept", json={
-        "name": "Sissy squat", "muscle_group": "legs", "equipment": "bodyweight",
+        "name": "Copenhagen plank", "muscle_group": "legs", "equipment": "bodyweight",
     })).json()["exercise"]
     assert bw["reps_only"] is True
     assert await _events(fresh_db, "exercise_identify_accept") == [
