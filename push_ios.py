@@ -433,3 +433,24 @@ def year_review_alert(year: int) -> tuple[str, str]:
 
 def year_review_route(year: int) -> dict:
     return {"screen": SCREEN_YEAR_REVIEW, "year": int(year)}
+
+
+# Пуши про фичи, которыми атлет ещё не пользовался (engagement.FEATURES). Не
+# категории ротации: у каждой фичи один короткий текст
+# (push.ios.feature.<фича>.title|body). Банер ведёт в саму фичу:
+# `{"screen": "feature", "target": <цель>}`. Цели плиток и видео — те же
+# строки, что у кнопки «Попробовать» в «Что нового» (whats_new.CTA_TARGETS,
+# в приложении `WhatsNewTarget`), так что приложению хватит одного разбора на
+# обе дороги; `standing` и `ai_program` — новые цели того же списка. Сборка,
+# которая экран `feature` не знает, по тапу просто открывается (см. выше).
+SCREEN_FEATURE = "feature"
+
+
+def feature_alert(feature: str) -> tuple[str, str]:
+    """(title, body) банера о фиче на языке вокруг (use_lang у вызывающего)."""
+    return i18n.t(f"push.ios.feature.{feature}.title"), i18n.t(f"push.ios.feature.{feature}.body")
+
+
+def feature_route(feature: str) -> dict:
+    """Маршрут банера о фиче: `{"screen": "feature", "target": <фича>}`."""
+    return {"screen": SCREEN_FEATURE, "target": feature}

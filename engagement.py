@@ -75,6 +75,7 @@ import product_metrics
 import push_ios
 import push_texts
 import timeutil
+import whats_new
 
 logger = logging.getLogger(__name__)
 
@@ -1183,6 +1184,13 @@ async def _send_daily_pushes(bot: Bot) -> None:
     except Exception:
         logger.exception("Failed to send feedback pushes")
 
+    # Пуш про фичу — самый последний: он нужен, только когда сказать про
+    # дневник сегодня нечего, и любой пуш выше уже занял слот (has_push_today).
+    try:
+        await _send_feature_pushes(bot, hour)
+    except Exception:
+        logger.exception("Failed to send feature pushes")
+
     try:
         await _maybe_send_admin_funnel_digest(bot)
     except Exception:
@@ -1586,6 +1594,268 @@ async def _send_year_review_push(bot: Bot, telegram_id: int, user, local_date: d
         channel=db.PUSH_CHANNEL_TG if message_id is not None else None, tg_message_id=message_id,
     )
     return True
+
+
+# ---------- Пуши про фичи: рассказать о том, чем атлет ещё не пользовался ----------
+#
+# Владелец: «надо сделать пуши на механики… периодические». У дневника есть
+# вещи, до которых человек сам не доходит: оценка формы по фото, «Ты через
+# год», разбор техники по видео, место среди атлетов, программа от тренера,
+# подход голосом. Этот пуш — приглашение попробовать одну из них, голосом
+# тренера, без подколок (TONE_OF_VOICE: подколки только про пропуски).
+#
+# Приоритет — самый низкий из всех: проход идёт последним в тике
+# (_send_daily_pushes), после сигналов дня, новичков, вехи видео, итогов года
+# и вопроса об отзыве, и уходит только если сегодня ещё не было никакого пуша
+# (has_push_today). Один пуш в день остаётся одним.
+#
+# Кому (feature_push_due + pick_features):
+# - пуши включены (пул list_engagement_eligible_user_ids), не демо App Review;
+# - аккаунту не меньше FEATURE_MIN_ACCOUNT_DAYS и законченных у нас тренировок
+#   не меньше FEATURE_MIN_WORKOUTS: знакомство (новичок, «вторая тренировка»)
+#   идёт своими пушами, и фича до первых тренировок — шум;
+# - последняя тренировка у нас не старше FEATURE_ACTIVE_DAYS: ушедшего зовут
+#   пропуски и «возвращение», реклама фичи мёртвому аккаунту — спам;
+# - с прошлого пуша про фичу прошло не меньше FEATURE_PUSH_INTERVAL_DAYS;
+# - фичей атлет ещё не пользовался (db.used_features) и про неё ещё не
+#   говорили (каждая — один раз за жизнь аккаунта; строки этих категорий
+#   чистка pushes не трогает). Все рассказаны — категория молчит навсегда.
+#
+# Каналы. Фичи только из приложения (оценка формы, «Ты через год», «Среди
+# атлетов») — только банером iOS и только тому, у кого есть токен и сборка не
+# ниже FEATURE_MIN_APP_BUILD: в Telegram такой пуш вёл бы в никуда, а в
+# старой сборке плитки нет. Голос — только Telegram: в приложении подход
+# голосом не записать. Видео и программа есть и там и там — оба канала, как у
+# остальных пушей. Кнопка в Telegram ведёт в саму фичу и оставляет пуш в чате.
+#
+# Во сколько — час сигнальных пушей (should_send_now), тихие часы поверх.
+
+# Неделя знакомства: первые пуши у нового атлета — свои (новичок, вторая
+# тренировка), фича в эти дни отняла бы у них внимание.
+FEATURE_MIN_ACCOUNT_DAYS = 7
+# Две законченные у нас тренировки — дневником уже пользуются, и «вторая
+# тренировка» (ровно одна в дневнике) позади.
+FEATURE_MIN_WORKOUTS = 2
+# Тренировался у нас за последние три недели — человек здесь.
+FEATURE_ACTIVE_DAYS = 21
+# Не чаще раза в шесть дней: реже недели не помнится, чаще — уже реклама.
+FEATURE_PUSH_INTERVAL_DAYS = 6
+# Сборка приложения, в которой есть плитки «Ты через год» и «Оценка формы»
+# (первая со сторис «Что нового» про них, whats_new.ANNOUNCEMENTS).
+FEATURE_MIN_APP_BUILD = 192
+
+CHANNEL_TG = "tg"
+CHANNEL_IOS = "ios"
+
+
+@dataclass(frozen=True)
+class Feature:
+    """Фича для пуша. `id` — часть ключей каталога и категории
+    (push_texts.FEATURE_PREFIX + id), он же цель банера iOS
+    (push_ios.feature_route). `channels` — где фича есть; `tg_callback` —
+    колбэк кнопки под пушем в Telegram (у фичи без Telegram — None)."""
+
+    id: str
+    channels: frozenset[str]
+    tg_callback: Optional[str] = None
+    # Ключ кнопки в Telegram; None — своя: push.cta.feature.<id>.
+    tg_cta: Optional[str] = None
+
+    @property
+    def category(self) -> str:
+        return push_texts.FEATURE_PREFIX + self.id
+
+    @property
+    def app_only(self) -> bool:
+        return self.channels == frozenset({CHANNEL_IOS})
+
+
+# Порядок — очередь: первым идёт первая неопробованная и ещё не рассказанная.
+# Свежие фичи приложения — вперёд, они и есть то, о чём человек не знает.
+FEATURES: tuple[Feature, ...] = (
+    Feature("physique_check", frozenset({CHANNEL_IOS})),
+    Feature("future_you", frozenset({CHANNEL_IOS})),
+    # ai:videohint — подсказка, как снять подход, новым сообщением.
+    Feature("video_review", frozenset({CHANNEL_TG, CHANNEL_IOS}), "ai:videohint"),
+    Feature("standing", frozenset({CHANNEL_IOS})),
+    # ann:buildprog — сбор программы с тренером, пуш остаётся в чате.
+    Feature("ai_program", frozenset({CHANNEL_TG, CHANNEL_IOS}), "ann:buildprog"),
+    # Голос пишут посреди тренировки: кнопка та же, что у пушей «пора в зал».
+    Feature("voice", frozenset({CHANNEL_TG}), "push:start_workout", DEFAULT_PUSH_CTA),
+)
+assert tuple(f.id for f in FEATURES) == push_texts.FEATURE_IDS
+
+
+def feature_push_due(today: dt.date, promoted: dict[str, str]) -> bool:
+    """Прошло ли FEATURE_PUSH_INTERVAL_DAYS с последнего пуша про фичу.
+    `promoted` — {категория: последний sent_on} (db.latest_push_days)."""
+    last = max((d for d in (_parse_day(v) for v in promoted.values()) if d), default=None)
+    return last is None or (today - last).days >= FEATURE_PUSH_INTERVAL_DAYS
+
+
+def feature_channels(feature: Feature, *, telegram: bool, ios: bool, app_build: Optional[int]) -> frozenset[str]:
+    """Куда этот пуш может уйти человеку: каналы фичи, которые у него есть.
+    Фича только приложения — ещё и сборка не ниже FEATURE_MIN_APP_BUILD."""
+    have = set()
+    if telegram:
+        have.add(CHANNEL_TG)
+    if ios and (not feature.app_only or (app_build is not None and app_build >= FEATURE_MIN_APP_BUILD)):
+        have.add(CHANNEL_IOS)
+    return feature.channels & frozenset(have)
+
+
+def pick_features(
+    *,
+    promoted: dict[str, str],
+    used: set[str],
+    telegram: bool,
+    ios: bool,
+    app_build: Optional[int],
+    available: Optional[set[str]] = None,
+) -> list[tuple[Feature, frozenset[str]]]:
+    """Фичи, о которых можно рассказать, по очереди FEATURES, с каналами.
+    Пропускаются: опробованные (`used`), уже рассказанные (`promoted`),
+    выключенные на сервере (нет в `available`, None — все есть) и те, которым
+    у человека некуда прийти."""
+    found = []
+    for feature in FEATURES:
+        if feature.category in promoted or feature.id in used:
+            continue
+        if available is not None and feature.id not in available:
+            continue
+        channels = feature_channels(feature, telegram=telegram, ios=ios, app_build=app_build)
+        if channels:
+            found.append((feature, channels))
+    return found
+
+
+def _available_features() -> set[str]:
+    """Фичи, которые сервер сейчас умеет: без ключа модели тренер, видео и
+    голос молчат — звать в них нельзя."""
+    available = {"physique_check", "future_you", "standing"}
+    if ai_trainer.is_configured():
+        available.add("ai_program")
+    if config.video_analysis_available():
+        available.add("video_review")
+    if ai_trainer.is_voice_configured():
+        available.add("voice")
+    return available
+
+
+async def _has_standing_place(user) -> bool:
+    """Есть ли у атлета место среди атлетов хотя бы в одном упражнении. Ниже
+    середины места нет (crowd_standing, решение владельца) — и звать на пустой
+    экран нельзя: пуш «кое-где ты выше середины» уходит, только если это так."""
+    import crowd_standing
+
+    data = await crowd_standing.overview(user, "abs")
+    return any(item.get("available") for item in data.get("items", ()))
+
+
+@dataclass
+class FeaturePush:
+    feature: Feature
+    channels: frozenset[str]
+
+
+async def build_feature_push(telegram_id: int, user, today: dt.date) -> Optional[FeaturePush]:
+    """Пуш про фичу на сегодня или None (правила — в шапке раздела)."""
+    if await db.has_push_today(telegram_id, today.isoformat(), exclude_categories=DAILY_SLOT_EXCLUDED_CATEGORIES):
+        return None
+    created_at = user["created_at"]
+    if not created_at or (today - local_signup_date(created_at, user["tz_offset"])).days < FEATURE_MIN_ACCOUNT_DAYS:
+        return None
+    if await db.count_workouts(telegram_id, in_app_only=True) < FEATURE_MIN_WORKOUTS:
+        return None
+    last = _parse_day(await db.last_in_app_workout_date(telegram_id))
+    if last is None or (today - last).days > FEATURE_ACTIVE_DAYS:
+        return None
+    promoted = await db.latest_push_days(telegram_id, push_texts.FEATURE_CATEGORIES)
+    if not feature_push_due(today, promoted):
+        return None
+    if await _training_now(telegram_id):
+        return None
+    candidates = pick_features(
+        promoted=promoted,
+        used=await db.used_features(telegram_id),
+        telegram=bool(user["telegram_linked"]),
+        ios=bool(apns.is_configured() and await db.get_push_tokens(telegram_id, "ios")),
+        app_build=whats_new.app_build(await db.latest_app_version(telegram_id)),
+        available=_available_features(),
+    )
+    for feature, channels in candidates:
+        if feature.id == "standing" and not await _has_standing_place(user):
+            continue
+        return FeaturePush(feature, channels)
+    return None
+
+
+async def _deliver_feature(bot: Bot, telegram_id: int, push: FeaturePush, local_date: dt.date) -> bool:
+    """Отправить по каналам пуша и записать. True — ушло хотя бы куда-то.
+    Ни Telegram, ни банер не приняли — не пишем: следующий день попробует снова."""
+    global _push_image_file_id
+    feature = push.feature
+    category = feature.category
+    delivered_ios = False
+    title = body = ""
+    if CHANNEL_IOS in push.channels:
+        title, body = push_ios.feature_alert(feature.id)
+        try:
+            delivery = await inbox.deliver(
+                telegram_id, category, title, body, lang=i18n.get_lang(), route=push_ios.feature_route(feature.id),
+            )
+            delivered_ios = bool(delivery.accepted) or delivery.inbox_id is not None
+        except Exception:
+            logger.exception("Failed to send the feature push banner to user %s", telegram_id)
+    text = f"{title}\n{body}"
+    message_id = None
+    if CHANNEL_TG in push.channels:
+        text = i18n.t(f"push.feature.{feature.id}")
+        kb = keyboards.push_cta_keyboard(
+            feature.tg_cta or f"push.cta.feature.{feature.id}", callback_data=feature.tg_callback,
+        )
+        try:
+            message = await _send_push_photo(bot, telegram_id, PushDecision(category, text), kb)
+        except TelegramForbiddenError:
+            logger.info("User %s blocked the bot, disabling pushes", telegram_id)
+            await db.update_user(telegram_id, pushes_enabled=0)
+        except TelegramAPIError:
+            logger.exception("Failed to deliver the feature push to user %s", telegram_id)
+        else:
+            message_id = getattr(message, "message_id", None)
+            if _push_image_file_id is None and getattr(message, "photo", None):
+                _push_image_file_id = message.photo[-1].file_id
+    if message_id is None and not delivered_ios:
+        return False
+    await db.record_push(
+        telegram_id, category, text, local_date.isoformat(),
+        channel=db.PUSH_CHANNEL_TG if message_id is not None else None, tg_message_id=message_id,
+    )
+    return True
+
+
+async def _send_feature_pushes(bot: Bot, hour: int) -> None:
+    """Один проход по пулу дневника в час сигнальных пушей: кому сегодня
+    сказать нечего, а фича ещё не опробована — пуш про неё."""
+    for telegram_id, tz_offset in await db.list_engagement_eligible_user_ids():
+        if telegram_id in REVIEW_ACCOUNT_IDS:
+            continue
+        if not should_send_now(tz_offset, hour):
+            continue
+        local_date = _local_now(tz_offset).date()
+        try:
+            user = await db.get_user(telegram_id)
+            if user is None:
+                continue
+            lang = user["lang"] if user["lang"] in i18n.SUPPORTED else i18n.DEFAULT_LANG
+            with i18n.use_lang(lang):
+                push = await build_feature_push(telegram_id, user, local_date)
+                if push is None:
+                    continue
+                if await _deliver_feature(bot, telegram_id, push, local_date):
+                    await asyncio.sleep(SEND_DELAY)
+        except Exception:
+            logger.exception("Failed to send the feature push to user %s", telegram_id)
 
 
 # ---------- еженедельная сводка воронки, владельцу ----------

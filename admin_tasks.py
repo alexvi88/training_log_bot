@@ -25,6 +25,7 @@ import formatting
 import future_cache
 import ops_alerts
 import product_metrics
+import push_texts
 import timeutil
 
 logger = logging.getLogger(__name__)
@@ -869,7 +870,9 @@ async def _run_retention_cleanup() -> bool:
         ("ai_chat_messages", lambda: db.prune_old_ai_chat_messages(config.AI_CONVERSATION_RETENTION_DAYS)),
         ("pushes", lambda: db.prune_old_pushes(
             PUSH_RETENTION_DAYS,
-            keep_categories=tuple(ann.key for ann in announcements.ANNOUNCEMENTS),
+            # Пуши про фичи — память «об этой фиче уже говорили» (engagement.FEATURES):
+            # без неё через 90 дней та же фича пошла бы по второму кругу.
+            keep_categories=tuple(ann.key for ann in announcements.ANNOUNCEMENTS) + push_texts.FEATURE_CATEGORIES,
         )),
         ("shared_items", lambda: db.delete_shared_items_older_than(cutoff)),
         # Кэш картинок «Ты через год» — файлы на томе, не база.

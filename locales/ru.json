@@ -7098,5 +7098,20 @@
   "exercise.thruster.name": "Трастер со штангой",
   "exercise.stair_machine.name": "Степпер",
   "exercise.ski_erg.name": "Лыжный тренажёр",
-  "exercise.battle_ropes.name": "Канаты"
+  "exercise.battle_ropes.name": "Канаты",
+  "push.feature.video_review": "ПРИВЕТ АТЛЕТ! Сними рабочий подход на телефон сбоку и пришли мне видео — разберу технику: где теряешь положение и что поправить. Как снять, чтобы я всё увидел, — по кнопке ниже.",
+  "push.cta.feature.video_review": "▶ Как снять подход",
+  "push.feature.ai_program": "ПРИВЕТ АТЛЕТ! Хочешь план на недели вперёд, а не придумывать тренировку в зале? Спрошу про цель и график и соберу программу по дням под тебя.",
+  "push.cta.feature.ai_program": "▶ Собрать программу",
+  "push.feature.voice": "ПРИВЕТ АТЛЕТ! Руки в мелу — печатать не обязательно. На тренировке пришли голосовое «сто на восемь», и я сам запишу подход.",
+  "push.ios.feature.physique_check.title": "ОЦЕНКА ФОРМЫ",
+  "push.ios.feature.physique_check.body": "ПРИВЕТ АТЛЕТ! Пришли фото — оценю форму: процент жира на глаз, сильные группы и что подтянуть.",
+  "push.ios.feature.future_you.title": "ТЫ ЧЕРЕЗ ГОД",
+  "push.ios.feature.future_you.body": "ПРИВЕТ АТЛЕТ! Нарисую тебя через полгода, год и два года правильных тренировок. Загляни в «Инструменты».",
+  "push.ios.feature.video_review.title": "РАЗБОР ТЕХНИКИ",
+  "push.ios.feature.video_review.body": "ПРИВЕТ АТЛЕТ! Сними подход сбоку и пришли мне в чат — разберу технику и скажу, что поправить.",
+  "push.ios.feature.standing.title": "СРЕДИ АТЛЕТОВ",
+  "push.ios.feature.standing.body": "ПРИВЕТ АТЛЕТ! Сравнил твои веса с другими атлетами — кое-где ты уже выше середины. Глянь, где именно.",
+  "push.ios.feature.ai_program.title": "ПРОГРАММА ПОД ТЕБЯ",
+  "push.ios.feature.ai_program.body": "ПРИВЕТ АТЛЕТ! Спрошу про цель и график и соберу программу по дням. Жду тебя в чате."
 }

@@ -7097,5 +7097,20 @@
   "exercise.thruster.name": "Barbell Thruster",
   "exercise.stair_machine.name": "Stair Climber",
   "exercise.ski_erg.name": "Ski Erg",
-  "exercise.battle_ropes.name": "Battle Ropes"
+  "exercise.battle_ropes.name": "Battle Ropes",
+  "push.feature.video_review": "HEY ATHLETE! Film a working set from the side and send me the video — I'll break down your technique: where you lose position and what to fix. Tap below to see how to film it so I catch everything.",
+  "push.cta.feature.video_review": "▶ How to film a set",
+  "push.feature.ai_program": "HEY ATHLETE! Want a plan for the weeks ahead instead of making it up in the gym? I'll ask about your goal and schedule and build you a program day by day.",
+  "push.cta.feature.ai_program": "▶ Build a program",
+  "push.feature.voice": "HEY ATHLETE! Chalk on your hands — no need to type. During a workout, send me a voice note like \"a hundred for eight\" and I'll log the set myself.",
+  "push.ios.feature.physique_check.title": "PHYSIQUE CHECK",
+  "push.ios.feature.physique_check.body": "HEY ATHLETE! Send me a photo — I'll rate your physique: body fat by eye, strong groups and what to bring up.",
+  "push.ios.feature.future_you.title": "YOU IN A YEAR",
+  "push.ios.feature.future_you.body": "HEY ATHLETE! I'll draw you after six months, a year and two years of proper training. Check out Tools.",
+  "push.ios.feature.video_review.title": "TECHNIQUE REVIEW",
+  "push.ios.feature.video_review.body": "HEY ATHLETE! Film a set from the side and send it to me in the chat — I'll break down your technique.",
+  "push.ios.feature.standing.title": "AMONG ATHLETES",
+  "push.ios.feature.standing.body": "HEY ATHLETE! I stacked your lifts against other athletes — in some you're already above the middle. See where.",
+  "push.ios.feature.ai_program.title": "A PROGRAM FOR YOU",
+  "push.ios.feature.ai_program.body": "HEY ATHLETE! I'll ask about your goal and schedule and build you a program day by day. I'm in the chat."
 }

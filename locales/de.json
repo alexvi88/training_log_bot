@@ -7097,5 +7097,20 @@
   "exercise.thruster.name": "Langhantel-Thruster",
   "exercise.stair_machine.name": "Stepper",
   "exercise.ski_erg.name": "Ski Erg",
-  "exercise.battle_ropes.name": "Battle Ropes"
+  "exercise.battle_ropes.name": "Battle Ropes",
+  "push.feature.video_review": "HEY ATHLET! Film einen Arbeitssatz von der Seite und schick mir das Video — ich nehme deine Technik auseinander: wo du die Position verlierst und was du korrigieren solltest. Wie du filmst, damit ich alles sehe, zeig ich dir unten.",
+  "push.cta.feature.video_review": "▶ So filmst du den Satz",
+  "push.feature.ai_program": "HEY ATHLET! Lieber einen Plan für die nächsten Wochen, statt im Gym zu improvisieren? Ich frag nach Ziel und Zeitplan und bau dir ein Programm Tag für Tag.",
+  "push.cta.feature.ai_program": "▶ Programm bauen",
+  "push.feature.voice": "HEY ATHLET! Kreide an den Händen — tippen musst du nicht. Schick mir im Training eine Sprachnachricht wie \"hundert mal acht\", und ich trag den Satz selbst ein.",
+  "push.ios.feature.physique_check.title": "FORM-CHECK",
+  "push.ios.feature.physique_check.body": "HEY ATHLET! Schick mir ein Foto — ich bewerte deine Form: Körperfett nach Auge, starke Gruppen, was fehlt.",
+  "push.ios.feature.future_you.title": "DU IN EINEM JAHR",
+  "push.ios.feature.future_you.body": "HEY ATHLET! Ich zeichne dich nach einem halben, einem und zwei Jahren sauberem Training. Schau in Werkzeuge.",
+  "push.ios.feature.video_review.title": "TECHNIK-CHECK",
+  "push.ios.feature.video_review.body": "HEY ATHLET! Film einen Satz von der Seite und schick ihn mir im Chat — ich sag dir, was du korrigieren musst.",
+  "push.ios.feature.standing.title": "UNTER ATHLETEN",
+  "push.ios.feature.standing.body": "HEY ATHLET! Ich hab deine Gewichte mit anderen verglichen — bei manchen bist du schon über der Mitte. Schau.",
+  "push.ios.feature.ai_program.title": "DEIN PROGRAMM",
+  "push.ios.feature.ai_program.body": "HEY ATHLET! Ich frag nach Ziel und Zeitplan und bau dir ein Programm Tag für Tag. Ich warte im Chat."
 }

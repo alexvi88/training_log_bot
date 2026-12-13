@@ -2368,7 +2368,8 @@ def feedback_keyboard() -> InlineKeyboardMarkup:
 
 
 def push_cta_keyboard(
-    text: Optional[str] = "push.cta.default", *, with_tz_hint: bool = False
+    text: Optional[str] = "push.cta.default", *, with_tz_hint: bool = False,
+    callback_data: str = "push:start_workout",
 ) -> InlineKeyboardMarkup:
     """Attached to daily-rotation push notifications: routes straight into starting a workout.
 
@@ -2405,7 +2406,10 @@ def push_cta_keyboard(
     """
     b = InlineKeyboardBuilder()
     if text:
-        b.button(text=i18n.t(text), callback_data="push:start_workout")
+        # `callback_data` — у пуша про фичу (engagement._deliver_feature) кнопка
+        # ведёт в саму фичу; колбэк обязан оставлять пуш в чате, как и
+        # push:start_workout (ai:videohint, ann:buildprog — оба так и делают).
+        b.button(text=i18n.t(text), callback_data=callback_data)
     else:
         b.button(text=i18n.t("btn.home_menu"), callback_data="live:back_to_menu")
     if with_tz_hint:

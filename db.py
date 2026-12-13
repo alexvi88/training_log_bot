@@ -16439,6 +16439,74 @@ async def has_announcement_push(telegram_id: int, category: str) -> bool:
     return await cur.fetchone() is not None
 
 
+async def latest_push_days(telegram_id: int, categories: Iterable[str]) -> dict[str, str]:
+    """{категория: последний `sent_on`} среди `categories` — пуши про фичи
+    (engagement.FEATURES): по ним видно, о какой фиче уже говорили и когда
+    был последний такой пуш. Строки этих категорий чистка не трогает
+    (admin_tasks, keep_categories) — иначе через 90 дней та же фича пошла бы
+    по второму кругу."""
+    cats = tuple(categories)
+    if not cats:
+        return {}
+    placeholders = ",".join("?" * len(cats))
+    cur = await conn().execute(
+        f"SELECT category, MAX(sent_on) FROM pushes WHERE telegram_id = ? AND category IN ({placeholders}) "
+        "GROUP BY category",
+        (telegram_id, *cats),
+    )
+    return {row[0]: row[1] for row in await cur.fetchall() if row[1]}
+
+
+# Чем атлет уже пользовался — для пушей про фичи (engagement.FEATURES): про
+# опробованное не рассказываем. Каждый признак — то, что остаётся в базе
+# после первого же раза: запись результата (оценка формы, история «Ты через
+# год», программа), счётчик квоты без чистки (видео) или событие
+# analytics_events (13 месяцев) — у голоса другого следа нет.
+_FEATURE_USAGE_SQL: dict[str, str] = {
+    "physique_check": (
+        "EXISTS (SELECT 1 FROM physique_checks WHERE user_id = :uid) "
+        "OR EXISTS (SELECT 1 FROM analytics_events WHERE user_id = :uid "
+        "AND event IN ('physique_checked', 'physique_open'))"
+    ),
+    "future_you": (
+        "EXISTS (SELECT 1 FROM future_generations WHERE user_id = :uid) "
+        "OR EXISTS (SELECT 1 FROM analytics_events WHERE user_id = :uid "
+        "AND event IN ('future_generated', 'future_open'))"
+    ),
+    "video_review": (
+        "EXISTS (SELECT 1 FROM ai_video_usage WHERE telegram_id = :uid) "
+        "OR EXISTS (SELECT 1 FROM analytics_events WHERE user_id = :uid AND event = 'video_review')"
+    ),
+    "ai_program": "EXISTS (SELECT 1 FROM programs WHERE user_id = :uid)",
+    "voice": (
+        "EXISTS (SELECT 1 FROM ai_usage WHERE telegram_id = :uid AND kind = 'voice') "
+        "OR EXISTS (SELECT 1 FROM analytics_events WHERE user_id = :uid AND event = 'set_logged' "
+        "AND json_extract(props, '$.input') = 'voice')"
+    ),
+}
+FEATURE_USAGE_KEYS = frozenset(_FEATURE_USAGE_SQL)
+
+
+async def used_features(user_id: int) -> set[str]:
+    """Какие из FEATURE_USAGE_KEYS атлет уже пробовал (см. _FEATURE_USAGE_SQL)."""
+    columns = ", ".join(f"({sql}) AS {key}" for key, sql in _FEATURE_USAGE_SQL.items())
+    cur = await conn().execute(f"SELECT {columns}", {"uid": user_id})
+    row = await cur.fetchone()
+    return {key for key in _FEATURE_USAGE_SQL if row[key]}
+
+
+async def latest_app_version(user_id: int) -> Optional[str]:
+    """`X-App-Version` последнего события атлета из приложения («1.0.15 (192)»)
+    или None — приложения не было или оно не присылало версию."""
+    cur = await conn().execute(
+        "SELECT app_version FROM analytics_events WHERE user_id = ? AND platform = 'ios' "
+        "AND app_version IS NOT NULL ORDER BY id DESC LIMIT 1",
+        (user_id,),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 async def count_announcement_recipients(category: str, lang: str | None = None) -> int:
     cur = await conn().execute(
         "SELECT COUNT(*) FROM users "
