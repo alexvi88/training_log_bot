@@ -36,6 +36,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 import re
 from dataclasses import dataclass
 from typing import Any, Optional
@@ -97,6 +98,31 @@ def _guide_image(slug: str) -> str:
     return f"/media/guides/{slug}.jpg"
 
 
+# Скрины самих фич (владелец, 13.12.2026: «в сторис надо бы скрины») — кадры
+# витрины App Store (`StoreScreenshotsTests`), по файлу на язык:
+# `media/whats_new/<слаг>.<язык>.jpg`, раздаёт `/v1/media/whats-new/…`. Языка
+# без своего кадра (сняты ru и en) — английский.
+WHATS_NEW_MEDIA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "media", "whats_new")
+_SCREEN_PREFIX = "screen:"
+_SCREEN_FALLBACK_LANG = "en"
+
+
+def _screen_image(slug: str) -> str:
+    return _SCREEN_PREFIX + slug
+
+
+def resolve_image(image: str, lang: Optional[str]) -> str:
+    """Путь картинки слайда для языка атлета. Обложки гайдов — как есть; скрин
+    фичи — свой кадр языка, нет его — английский."""
+    if not image.startswith(_SCREEN_PREFIX):
+        return image
+    slug = image[len(_SCREEN_PREFIX):]
+    for code in (lang, _SCREEN_FALLBACK_LANG):
+        if code and os.path.isfile(os.path.join(WHATS_NEW_MEDIA_DIR, f"{slug}.{code}.jpg")):
+            return f"/media/whats-new/{slug}.{code}.jpg"
+    return f"/media/whats-new/{slug}.{_SCREEN_FALLBACK_LANG}.jpg"
+
+
 # Реестр. Новый анонс — новая запись сверху; старые не удаляются, пока их id
 # лежат в `whats_new_seen` (по ним ничего не ломается, просто окно прошло).
 ANNOUNCEMENTS: tuple[Announcement, ...] = (
@@ -107,10 +133,10 @@ ANNOUNCEMENTS: tuple[Announcement, ...] = (
         slides=(
             # Тренер с дневником — «смотри, что я завёл»; кнопки нет.
             Slide("intro", _guide_image("how-to-keep-a-workout-log")),
-            # Стопка блинов растёт — «каким ты станешь».
-            Slide("future_you", _guide_image("beginner-gains"), CTA_FUTURE_YOU),
-            # Тренер на весах с сантиметром — оценка формы.
-            Slide("physique_check", _guide_image("cutting-without-losing-muscle"), CTA_PHYSIQUE_CHECK),
+            # Скрин «Ты через год»: сейчас / год по фото.
+            Slide("future_you", _screen_image("future_you"), CTA_FUTURE_YOU),
+            # Скрин «Оценки формы»: фото, жир, мышцы.
+            Slide("physique_check", _screen_image("physique_check"), CTA_PHYSIQUE_CHECK),
         ),
     ),
 )
@@ -205,7 +231,7 @@ def slide_json(announcement: Announcement, slide: Slide) -> dict[str, Any]:
         "id": slide.key,
         "title": i18n.t(text_key(announcement, slide, "title")),
         "text": i18n.t(text_key(announcement, slide, "text")),
-        "image": slide.image,
+        "image": resolve_image(slide.image, i18n.get_lang()),
         "cta": {"target": slide.cta, "label": i18n.t("whats_new.cta.try")} if slide.cta else None,
     }
 

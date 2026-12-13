@@ -42,6 +42,7 @@ import future_heroes
 import guide_stories
 import i18n
 import seed_data
+import whats_new
 from api_v1_common import JSONResponse
 from handlers.ai_trainer import MAX_IMAGE_BYTES
 
@@ -198,6 +199,12 @@ async def get_guide_cover(request: Request) -> FileResponse:
     return _serve_file(guide_stories.GUIDE_COVER_DIR, request.path_params["name"])
 
 
+async def get_whats_new_image(request: Request) -> FileResponse:
+    """Скрин фичи для сторис «Что нового» (`media/whats_new/<слаг>.<язык>.jpg`,
+    whats_new.resolve_image) — публично, картинка не личная, та же защита от «..»."""
+    return _serve_file(whats_new.WHATS_NEW_MEDIA_DIR, request.path_params["name"])
+
+
 async def get_program_cover(request: Request) -> FileResponse:
     """Обложка программы каталога (`media/programs/[thumbs/]<слаг>_cover.jpg`,
     seed_data.program_cover_url) — публично, кэш на год, та же защита от «..»."""
@@ -318,6 +325,7 @@ routes = [
     Route("/exercises/{exercise_id:int}/photo", delete_exercise_photo, methods=["DELETE"]),
     Route("/media/exercises/{name:path}", get_media_file, methods=["GET"]),
     Route("/media/guides/{name:path}", get_guide_cover, methods=["GET"]),
+    Route("/media/whats-new/{name:path}", get_whats_new_image, methods=["GET"]),
     Route("/media/programs/{name:path}", get_program_cover, methods=["GET"]),
     Route("/media/future/heroes/{name:path}", get_future_hero, methods=["GET"]),
 ]
