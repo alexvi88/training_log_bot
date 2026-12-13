@@ -115,12 +115,20 @@ async def test_english_texts(fresh_db, live):
     assert slides[2]["title"] == "Physique check"
 
 
-async def test_account_newer_than_the_announcement_does_not_get_it(fresh_db, live):
-    client = await _client(fresh_db, created_at=FIRST.starts.isoformat() + "T08:00:00+00:00")
+async def test_new_account_waits_a_day(fresh_db, live):
+    # В день регистрации — онбординг, сторис нет; плашка на плитке — у всех.
+    client = await _client(fresh_db, created_at=LIVE_DAY.isoformat() + "T08:00:00+00:00")
     body = (await client.get("/app/whats-new")).json()
     assert body["announcement"] is None
-    # Плашка на плитке — у всех, и у новичка.
     assert body["new_features"] == ["future_you", "physique_check"]
+
+
+async def test_account_after_the_start_gets_it_next_day(fresh_db, live):
+    # Завёлся уже после старта анонса — фичи для него такие же новые.
+    yesterday = LIVE_DAY - dt.timedelta(days=1)
+    assert yesterday >= FIRST.starts
+    client = await _client(fresh_db, created_at=yesterday.isoformat() + "T23:30:00+00:00")
+    assert (await client.get("/app/whats-new")).json()["announcement"]["id"] == FIRST.id
 
 
 async def test_outside_the_window_nothing(fresh_db, monkeypatch):
