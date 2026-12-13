@@ -52,9 +52,13 @@ def test_registry_is_well_formed():
         for slide in announcement.slides:
             assert slide.audience in whats_new.AUDIENCES
             assert slide.cta is None or slide.cta in whats_new.CTA_TARGETS
-            # Картинка — готовый файл, который сервер уже раздаёт.
-            assert slide.image.startswith("/media/guides/")
-            assert os.path.isfile(os.path.join(ROOT, "media", "guides", slide.image.rsplit("/", 1)[1]))
+            # Картинка — готовый файл, который сервер уже раздаёт: обложка
+            # гайда или скрин фичи (на каждом языке — свой или английский).
+            for lang in i18n.SUPPORTED:
+                image = whats_new.resolve_image(slide.image, lang)
+                folder = "guides" if image.startswith("/media/guides/") else "whats_new"
+                assert image.startswith(("/media/guides/", "/media/whats-new/")), image
+                assert os.path.isfile(os.path.join(ROOT, "media", folder, image.rsplit("/", 1)[1])), image
             for lang in i18n.SUPPORTED:
                 for part in ("title", "text"):
                     key = whats_new.text_key(announcement, slide, part)
@@ -76,10 +80,13 @@ async def test_announcement_shows_once_in_athlete_language(fresh_db, live):
     assert future["title"] == "Ты через год"
     assert future["cta"] == {"target": "future_you", "label": "Попробовать"}
     assert physique["cta"]["target"] == "physique_check"
-    assert future["image"] == "/media/guides/beginner-gains.jpg"
+    assert future["image"] == "/media/whats-new/future_you.ru.jpg"
+    assert physique["image"] == "/media/whats-new/physique_check.ru.jpg"
     assert body["new_features"] == ["future_you", "physique_check"]
     # Картинку отдаёт существующая раздача медиа.
-    assert (await client.get("/media/guides/beginner-gains.jpg")).status_code == 200
+    assert (await client.get("/media/whats-new/future_you.ru.jpg")).status_code == 200
+    assert (await client.get("/media/guides/how-to-keep-a-workout-log.jpg")).status_code == 200
+    assert (await client.get("/media/whats-new/..%2Fdb.py")).status_code == 404
 
     assert (await client.post(f"/app/whats-new/{FIRST.id}/seen")).json() == {"ok": True}
     # Повтор — тот же ответ, строка одна.
@@ -209,3 +216,10 @@ def test_events_are_whitelisted():
     # Чужой id и незнакомая цель выкидываются.
     assert product_metrics.clean_props("whats_new_cta", {"id": "other", "slide": 1, "target": "rocket"}) == {"slide": 1}
     assert product_metrics.clean_props("whats_new_skip", {"id": FIRST.id, "slide": 1}) == {"id": FIRST.id, "slide": 1}
+
+
+def test_screen_image_falls_back_to_english():
+    """Кадры витрины сняты на ru и en; немцу — английский экран, не русский."""
+    assert whats_new.resolve_image("screen:future_you", "de") == "/media/whats-new/future_you.en.jpg"
+    assert whats_new.resolve_image("screen:future_you", "ru") == "/media/whats-new/future_you.ru.jpg"
+    assert whats_new.resolve_image("/media/guides/x.jpg", "ru") == "/media/guides/x.jpg"
