@@ -491,14 +491,15 @@ async def test_competitor_no_cells_say_no_plainly():
     paths = [f"/{lang}/vs/{c}" for lang in ("ru", "en") for c in seo_pages.COMPETITORS]
     paths += [f"/{lang}/alternatives/{c}" for lang in ("ru", "en") for c in seo_pages.ALTERNATIVES]
     responses = await _get_many(paths)
+    import seo_compare
+
+    for lang in ("ru", "en"):
+        assert i18n.t_in(lang, "seo.vs.cell.no") in ("Нет", "No")
     for c in seo_pages.COMPETITORS:
-        for row, mark in seo_pages._VS_MARKS[c].items():
+        for key in seo_compare.rival_keys(c):
             for lang in ("ru", "en"):
-                cell = i18n.t_in(lang, f"seo.vs.{c}.{row}_html")
-                if mark == "no" and row not in ("price", "free"):
-                    assert cell.split(",")[0] in ("Нет", "No"), (c, row, lang, cell)
-                if mark != "yes":
-                    assert not _HEDGES.search(cell), (c, row, lang, cell)
+                cell = i18n.t_in(lang, key)
+                assert not _HEDGES.search(cell), (c, key, lang, cell)
     for path, resp in responses.items():
         table = re.search(r"<table>.*?</table>", resp.text, re.S)
         if table:
@@ -509,7 +510,9 @@ async def test_competitor_no_cells_say_no_plainly():
         assert not _HEDGES.search(i18n.t_in(lang, "seo.vs.mark.no"))
         assert not _HEDGES.search(i18n.t_in(lang, "seo.alt.app.strong.what_html"))
         # Своё «до 20 секунд» — из того же потолка, что держат бот и /v1.
-        assert str(config.MAX_VIDEO_SECONDS) in responses[f"/{lang}/vs/hevy"].text.split("<table>", 1)[1].split("</table>", 1)[0]
+        # Таблицы групп идут после шапки TL;DR — берём все таблицы страницы.
+        tables = "".join(re.findall(r"<table>.*?</table>", responses[f"/{lang}/vs/hevy"].text, re.S))
+        assert f"{config.MAX_VIDEO_SECONDS} " in tables
 
 
 async def test_log_cta_follows_the_device(monkeypatch):

@@ -258,6 +258,7 @@ LOCALIZED: list[str] = [
     # каталоге; русские литералы — только идентичности каталога (ниже в
     # ALLOWED_CYRILLIC), на экран идёт локализованное имя.
     "seo_library.py",
+    "seo_compare.py",
     "seo_calcs.py",
     "seo_template.py",
     "site_numbers.py",
