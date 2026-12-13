@@ -6486,5 +6486,12 @@
   "physique.error.minor": "Por la foto no estoy seguro de que tengas 18. Solo reviso el físico a partir de los 18.",
   "physique.error.timeout": "Tardé demasiado y se acabó el tiempo. Toca otra vez: este intento no cuenta.",
   "physique.error.failed": "No pude analizar la foto. Toca otra vez: este intento no cuenta.",
-  "physique.error.not_found": "Esa revisión ya no existe. Actualiza la pantalla."
+  "physique.error.not_found": "Esa revisión ya no existe. Actualiza la pantalla.",
+  "whats_new.cta.try": "Pruébalo",
+  "whats_new.2026_12_future_physique.intro.title": "¡HOLA ATLETA!",
+  "whats_new.2026_12_future_physique.intro.text": "Aprendí dos trucos nuevos. Los dos están en Herramientas, en el Menú: te los enseño.",
+  "whats_new.2026_12_future_physique.future_you.title": "Tú en un año",
+  "whats_new.2026_12_future_physique.future_you.text": "Te enseño cómo te verás tras seis meses, un año y dos años entrenando bien: con tu foto o en dibujo.",
+  "whats_new.2026_12_future_physique.physique_check.title": "Evaluación física",
+  "whats_new.2026_12_future_physique.physique_check.text": "Mándame una foto: calculo a ojo tu grasa, qué músculos van atrasados y en qué centrarte. La próxima vez te enseño qué cambió."
 }

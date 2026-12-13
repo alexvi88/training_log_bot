@@ -45,6 +45,7 @@ import pytest
 import ai_trainer
 import api_v1
 import api_v1_feedback
+import api_v1_whats_new
 import coach_service
 import config
 import exercise_duplicates
@@ -53,6 +54,7 @@ import i18n
 import search_ask
 import seo_library as guides_catalog
 import text_import
+import whats_new
 
 pytestmark = pytest.mark.asyncio
 
@@ -120,6 +122,11 @@ MACHINE_PATHS: dict[str, frozenset[str]] = {
     # shoulders…), подписи — в pose_title / title.
     "GET /physique": frozenset({".poses[].id", ".checks[].pose", ".checks[].groups[].id"}),
     "POST /physique": frozenset({".pose", ".groups[].id"}),
+    # «Что нового»: id анонса и слайдов, цель кнопки и цели плашки «NEW»
+    # (future_you, physique_check…) — перечисления для приложения.
+    "GET /app/whats-new": frozenset({
+        ".announcement.id", ".announcement.slides[].id", ".announcement.slides[].cta.target", ".new_features[]",
+    }),
 }
 
 # Машинные поля: коды, ключи, даты, url, токены, перечисления. В них не бывает
@@ -891,6 +898,17 @@ async def _scenario(fresh_db, monkeypatch, tmp_path, lang: str) -> _Walker:
     await w.call("GET", "/future/history/999999", expect=404)
     await w.call("DELETE", f"/future/history/{by_mode['avatar']}", expect=200)
     await w.call("DELETE", "/future/history/999999", expect=404)
+    # «Что нового»: анонс на языке атлета (аккаунт старше анонса, день — в
+    # окне), отметка «видел», после неё — пусто; чужой id — 404 на его языке.
+    first = whats_new.ANNOUNCEMENTS[-1]
+    monkeypatch.setattr(api_v1_whats_new, "_today", lambda: first.starts + dt.timedelta(days=1))
+    await fresh_db.conn().execute("UPDATE users SET created_at = '2026-01-01T00:00:00+00:00'")
+    await fresh_db.conn().commit()
+    shown = (await w.call("GET", "/app/whats-new", expect=200)).json()
+    assert shown["announcement"]["id"] == first.id
+    await w.call("POST", f"/app/whats-new/{first.id}/seen", expect=200)
+    await w.call("POST", "/app/whats-new/nope/seen", expect=404)
+    assert (await w.call("GET", "/app/whats-new", expect=200)).json()["announcement"] is None
     # «Оценка формы»: пусто, две оценки одной позы (вторая — с «что изменилось»),
     # кривые тела, удаление.
     await w.call("GET", "/physique", expect=200)

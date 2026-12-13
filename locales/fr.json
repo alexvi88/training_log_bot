@@ -6486,5 +6486,12 @@
   "physique.error.minor": "Sur la photo, je ne suis pas sûr que tu aies 18 ans. J’évalue le physique seulement à partir de 18 ans.",
   "physique.error.timeout": "J’ai mis trop de temps. Touche à nouveau : cet essai ne compte pas.",
   "physique.error.failed": "Je n’ai pas pu analyser la photo. Touche à nouveau : cet essai ne compte pas.",
-  "physique.error.not_found": "Cette évaluation n’existe plus. Actualise l’écran."
+  "physique.error.not_found": "Cette évaluation n’existe plus. Actualise l’écran.",
+  "whats_new.cta.try": "Essayer",
+  "whats_new.2026_12_future_physique.intro.title": "SALUT ATHLÈTE !",
+  "whats_new.2026_12_future_physique.intro.text": "J’ai appris deux nouveaux trucs. Les deux sont dans Outils, sur le Menu — je te montre.",
+  "whats_new.2026_12_future_physique.future_you.title": "Toi dans un an",
+  "whats_new.2026_12_future_physique.future_you.text": "Je te montre à quoi tu ressembleras après six mois, un an et deux ans d’entraînement bien fait — d’après ta photo ou en dessin.",
+  "whats_new.2026_12_future_physique.physique_check.title": "Bilan physique",
+  "whats_new.2026_12_future_physique.physique_check.text": "Envoie-moi une photo — j’estime à l’œil ton taux de gras, les muscles en retard et sur quoi te concentrer. La prochaine fois, je te montre ce qui a changé."
 }

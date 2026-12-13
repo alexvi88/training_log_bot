@@ -6486,5 +6486,12 @@
   "physique.error.minor": "Pela foto não tenho a certeza de que tens 18. Só avalio o físico a partir dos 18.",
   "physique.error.timeout": "Demorei demasiado e o tempo acabou. Toca outra vez: esta tentativa não conta.",
   "physique.error.failed": "Não consegui analisar a foto. Toca outra vez: esta tentativa não conta.",
-  "physique.error.not_found": "Essa avaliação já não existe. Atualiza o ecrã."
+  "physique.error.not_found": "Essa avaliação já não existe. Atualiza o ecrã.",
+  "whats_new.cta.try": "Experimentar",
+  "whats_new.2026_12_future_physique.intro.title": "OLÁ ATLETA!",
+  "whats_new.2026_12_future_physique.intro.text": "Aprendi dois truques novos. Estão os dois em Ferramentas, no Menu — vou mostrar-te.",
+  "whats_new.2026_12_future_physique.future_you.title": "Tu daqui a um ano",
+  "whats_new.2026_12_future_physique.future_you.text": "Mostro-te como vais ficar depois de seis meses, um ano e dois anos a treinar bem — pela tua foto ou em desenho.",
+  "whats_new.2026_12_future_physique.physique_check.title": "Avaliação do físico",
+  "whats_new.2026_12_future_physique.physique_check.text": "Manda-me uma foto — avalio a olho a tua gordura, que músculos estão atrasados e onde te deves focar. Da próxima vez mostro o que mudou."
 }

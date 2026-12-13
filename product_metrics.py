@@ -136,6 +136,7 @@ from typing import Any, Optional
 import acquisition
 import config
 import db
+import whats_new
 
 logger = logging.getLogger(__name__)
 
@@ -292,6 +293,14 @@ CLIENT_EVENTS: dict[str, frozenset[str]] = {
     "progress_score_share": frozenset({"source"}),
     "progress_score_shared": frozenset({"source", "activity"}),
     "progress_score_part_open": frozenset({"part"}),
+    # «Что нового» (iOS WhatsNewStoryView, анонсы — whats_new.py): сторис
+    # встала (id анонса, slides — сколько слайдов) → нажал «Попробовать»
+    # (slide — номер слайда с 1, target — куда ведёт кнопка) или закрыл, не
+    # дойдя до кнопки (slide — на каком слайде закрыл). Отметку «видел»
+    # сервер пишет сам (whats_new_seen), её в событиях нет.
+    "whats_new_open": frozenset({"id", "slides"}),
+    "whats_new_cta": frozenset({"id", "slide", "target"}),
+    "whats_new_skip": frozenset({"id", "slide"}),
 }
 
 # Свойства с закрытым набором значений: (событие, свойство) → что допустимо.
@@ -330,13 +339,17 @@ PROP_VALUES: dict[tuple[str, str], frozenset[str]] = {
     ("progress_score_share", "source"): frozenset({"menu", "workout", "tools"}),
     ("progress_score_shared", "source"): frozenset({"menu", "workout", "tools"}),
     ("progress_score_part_open", "part"): frozenset({"progression", "regularity", "volume", "balance"}),
+    ("whats_new_open", "id"): frozenset(a.id for a in whats_new.ANNOUNCEMENTS),
+    ("whats_new_cta", "id"): frozenset(a.id for a in whats_new.ANNOUNCEMENTS),
+    ("whats_new_skip", "id"): frozenset(a.id for a in whats_new.ANNOUNCEMENTS),
+    ("whats_new_cta", "target"): whats_new.CTA_TARGETS,
     ("guide_action", "action"): frozenset({
         "progress", "exercise_progress", "programs", "import", "video", "coach_question", "rest_timer",
     }),
 }
 
 # Свойства-счётчики (не токены): целое от 0 до потолка, остальное выкидывается.
-_COUNT_PROPS = frozenset({"workouts", "nth", "slides_seen", "slides"})
+_COUNT_PROPS = frozenset({"workouts", "nth", "slides_seen", "slides", "slide"})
 _MAX_COUNT = 100_000
 
 # Тип действия системного листа iOS — reverse-DNS id (точки, регистр), а не

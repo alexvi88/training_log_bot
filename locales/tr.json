@@ -6486,5 +6486,12 @@
   "physique.error.minor": "Fotoğrafa bakınca 18 yaşında olduğundan emin değilim. Fizik değerlendirmesini sadece 18 yaş ve üzerine yapıyorum.",
   "physique.error.timeout": "Çok uzun sürdü, süre doldu. Tekrar dokun: bu deneme sayılmaz.",
   "physique.error.failed": "Fotoğrafı değerlendiremedim. Tekrar dokun: bu deneme sayılmaz.",
-  "physique.error.not_found": "Bu değerlendirme artık yok. Ekranı yenile."
+  "physique.error.not_found": "Bu değerlendirme artık yok. Ekranı yenile.",
+  "whats_new.cta.try": "Dene",
+  "whats_new.2026_12_future_physique.intro.title": "SELAM ATLET!",
+  "whats_new.2026_12_future_physique.intro.text": "İki yeni şey öğrendim. İkisi de Menü’deki Araçlar’da — hemen göstereyim.",
+  "whats_new.2026_12_future_physique.future_you.title": "1 yıl sonra sen",
+  "whats_new.2026_12_future_physique.future_you.text": "Doğru antrenmanla altı ay, bir yıl ve iki yıl sonra nasıl görüneceğini göstereyim — fotoğrafınla ya da çizimle.",
+  "whats_new.2026_12_future_physique.physique_check.title": "Fizik değerlendirmesi",
+  "whats_new.2026_12_future_physique.physique_check.text": "Bir fotoğraf gönder — yağ oranını göz kararı tahmin edeyim, hangi kasların geride kaldığını ve neye odaklanman gerektiğini söyleyeyim. Bir dahaki sefere neyin değiştiğini gösteririm."
 }

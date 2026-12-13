@@ -5913,6 +5913,70 @@
     }
    }
   },
+  "WhatsNewAnnouncement": {
+   "file": "TrainingLog/Models/WhatsNewModels.swift",
+   "fields": {
+    "id": {
+     "type": "String",
+     "optional": false
+    },
+    "slides": {
+     "type": "[WhatsNewSlide]",
+     "optional": false
+    }
+   }
+  },
+  "WhatsNewCTA": {
+   "file": "TrainingLog/Models/WhatsNewModels.swift",
+   "fields": {
+    "target": {
+     "type": "String",
+     "optional": false
+    },
+    "label": {
+     "type": "String",
+     "optional": false
+    }
+   }
+  },
+  "WhatsNewResponse": {
+   "file": "TrainingLog/Models/WhatsNewModels.swift",
+   "fields": {
+    "announcement": {
+     "type": "WhatsNewAnnouncement",
+     "optional": true
+    },
+    "newFeatures": {
+     "type": "[String]",
+     "optional": false
+    }
+   }
+  },
+  "WhatsNewSlide": {
+   "file": "TrainingLog/Models/WhatsNewModels.swift",
+   "fields": {
+    "id": {
+     "type": "String",
+     "optional": false
+    },
+    "title": {
+     "type": "String",
+     "optional": false
+    },
+    "text": {
+     "type": "String",
+     "optional": false
+    },
+    "image": {
+     "type": "String",
+     "optional": false
+    },
+    "cta": {
+     "type": "WhatsNewCTA",
+     "optional": true
+    }
+   }
+  },
   "Workout": {
    "file": "TrainingLog/Models/Models.swift",
    "fields": {
@@ -6581,6 +6645,13 @@
    "method": "GET",
    "path": "/app/config",
    "root": "AppConfig",
+   "nullable": false
+  },
+  {
+   "swift": "APIClient.whatsNew",
+   "method": "GET",
+   "path": "/app/whats-new",
+   "root": "WhatsNewResponse",
    "nullable": false
   },
   {
@@ -7634,5 +7705,5 @@
    "nullable": true
   }
  ],
- "_ios_commit": "d070b0b6a6a6b3cd0b6b40c2495845f8bad38561"
+ "_ios_commit": "bae44db99380a725f75d36b8383fc4af2f93b258"
 }

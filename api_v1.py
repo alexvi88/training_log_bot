@@ -76,6 +76,7 @@ import api_v1_support
 import api_v1_templates
 import api_v1_voice
 import api_v1_weekly
+import api_v1_whats_new
 import api_v1_year
 import apple_signin
 import cardio_records
@@ -3017,6 +3018,7 @@ routes = [
 routes += (
     api_v1_programs.routes
     + api_v1_food.routes
+    + api_v1_whats_new.routes
     + api_v1_achievements.routes
     + api_v1_ai.routes
     + api_v1_account.routes

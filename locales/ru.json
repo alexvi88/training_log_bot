@@ -6487,5 +6487,12 @@
   "physique.error.minor": "По фото не уверен, что тебе есть 18. Форму оцениваю только с 18 лет.",
   "physique.error.timeout": "Смотрел слишком долго и не успел. Жми ещё раз — попытку не списал.",
   "physique.error.failed": "Не получилось разобрать фото. Жми ещё раз — попытку не списал.",
-  "physique.error.not_found": "Такой оценки уже нет. Обнови экран."
+  "physique.error.not_found": "Такой оценки уже нет. Обнови экран.",
+  "whats_new.cta.try": "Попробовать",
+  "whats_new.2026_12_future_physique.intro.title": "ПРИВЕТ АТЛЕТ!",
+  "whats_new.2026_12_future_physique.intro.text": "Я научился двум новым штукам. Обе — в «Инструментах» на «Меню», сейчас покажу.",
+  "whats_new.2026_12_future_physique.future_you.title": "Ты через год",
+  "whats_new.2026_12_future_physique.future_you.text": "Покажу, каким ты станешь через полгода, год и два, если тренироваться правильно, — по твоему фото или рисунком.",
+  "whats_new.2026_12_future_physique.physique_check.title": "Оценка формы",
+  "whats_new.2026_12_future_physique.physique_check.text": "Пришли фото — на глаз оценю жир, какие мышцы отстают и на чём сосредоточиться. В следующий раз покажу, что изменилось."
 }
