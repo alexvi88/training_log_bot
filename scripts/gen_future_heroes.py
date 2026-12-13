@@ -90,8 +90,8 @@ MUSCLE_M = {
 }
 # «trained» уточняется по жиру: у lean виден пресс, у soft/heavy мышцы под жиром.
 TRAINED_TAIL_M = {
-    "lean": ", visible abs",
-    "average": "",
+    "lean": ", noticeably broader shoulders and thicker arms than someone who trains occasionally, visible abs",
+    "average": ", noticeably broader shoulders and thicker arms than someone who trains occasionally",
     "soft": ", the muscles sit under a layer of fat, no visible abs",
     "heavy": ", the muscles sit under a layer of fat, no visible abs",
 }
@@ -100,7 +100,8 @@ TRAINED_TAIL_M = {
 # с мужской рамкой — плечи шире таза, «trained» с мужскими дельтами, жир только в
 # животе. Жир у женщин растёт в бёдрах, ногах и руках, а не только в животе.
 BUILD_F = {
-    "lean": "low body fat: flat stomach, slim thighs and hips, visible waist",
+    "lean": "very slim, low body fat: thin thighs and arms, narrow hips, flat stomach, visible waist, clearly "
+            "slimmer than an average figure",
     "average": "slim, healthy normal weight: nearly flat stomach with only a slight softness below the navel, "
                "slim thighs, slender arms",
     "soft": "above-average body fat: fuller hips, thighs and upper arms, soft lower belly",
@@ -111,8 +112,9 @@ BUILD_F = {
 MUSCLE_F = {
     "low": "little muscle tone: thin arms, soft shoulders",
     "some": "some muscle tone from occasional training: slightly firmer arms, shoulders and glutes",
-    "trained": "toned and fit woman who lifts: firm rounded shoulders and arms, strong glutes and legs, feminine "
-               "proportions, NOT bodybuilder, no bulky deltoids, shoulders still not wider than hips",
+    "trained": "toned and fit woman who lifts: visibly fuller rounded shoulders and firmer, fuller arms than an "
+               "occasional trainee, strong glutes and legs, feminine proportions, NOT bodybuilder, no bulky "
+               "deltoids, shoulders still not wider than hips",
 }
 TRAINED_TAIL_F = {
     "lean": ", light ab definition",
