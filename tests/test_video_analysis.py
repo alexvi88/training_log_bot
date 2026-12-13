@@ -904,3 +904,39 @@ async def test_video_answer_has_good_then_fix_sections():
     assert block.index("### Что хорошо") < block.index("### Что поправить")
     assert "Других заголовков нет" in block
     assert "Отклонений нет — этого раздела нет вовсе" in block
+
+
+async def test_slow_model_times_out_to_the_next_one(monkeypatch):
+    """13.12.2026: Flash с рассуждением съедала все 75 с цепочки, следующая
+    модель не получала ни секунды, разбор уходил в кадры — 105–110 с. Теперь
+    одна модель ждёт не дольше VIDEO_NOVITA_MODEL_SECONDS, потом — следующая."""
+    import asyncio
+
+    monkeypatch.setattr(video_analysis.db, "log_cost_event", AsyncMock())
+    monkeypatch.setattr(config, "NOVITA_API_KEY", "test-key")
+    monkeypatch.setattr(config, "NOVITA_VIDEO_MODEL", "slow/model")
+    monkeypatch.setattr(config, "NOVITA_VIDEO_FALLBACK_MODELS", ["fast/model"])
+    monkeypatch.setattr(config, "VIDEO_NOVITA_MODEL_SECONDS", 0.05)
+    monkeypatch.setattr(video_analysis, "_gone_models", set())
+    ok = SimpleNamespace(
+        choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(_analysis())))],
+        usage=SimpleNamespace(prompt_tokens=100, completion_tokens=50),
+    )
+
+    async def create(*, model, **kwargs):
+        if model == "slow/model":
+            await asyncio.sleep(10)
+        return ok
+
+    client = MagicMock()
+    client.chat.completions.create = AsyncMock(side_effect=create)
+    monkeypatch.setattr(video_analysis, "_get_client", lambda: client)
+
+    assert await video_analysis.analyze(b"x", 42, backend="novita") is not None
+    assert [c.kwargs["model"] for c in client.chat.completions.create.call_args_list] == ["slow/model", "fast/model"]
+
+
+def test_video_chain_defaults_max_without_thinking():
+    assert config.NOVITA_VIDEO_MODEL == "qwen/qwen4-max" or "NOVITA_VIDEO_MODEL" in __import__("os").environ
+    assert config.NOVITA_VIDEO_MODEL_EXTRA["qwen/qwen4-max"] == {"enable_thinking": False}
+    assert config.NOVITA_VIDEO_MODEL_EXTRA["qwen/qwen3.8-flash"] == {"enable_thinking": False}

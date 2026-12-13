@@ -1767,8 +1767,14 @@ async def _analyze_novita(
                     temperature=config.VIDEO_ANALYSIS_TEMPERATURE,
                     **call_extra,
                 ),
-                timeout=max(left, 5),
+                timeout=max(min(left, config.VIDEO_NOVITA_MODEL_SECONDS) if has_next else left, 5),
             )
+        except asyncio.TimeoutError:
+            if not has_next:
+                logger.warning("video analysis: novita %s timed out for user %s", model, user_id)
+                break
+            logger.warning("video model %s timed out, trying the next one", model)
+            continue
         except NotFoundError:
             # Провайдер снял модель (404 MODEL_NOT_FOUND) — так 9.10.2026 лёг
             # весь разбор видео. Запоминаем до перезапуска и идём к следующей:

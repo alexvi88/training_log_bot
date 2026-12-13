@@ -497,7 +497,12 @@ NOVITA_BASE_URL = os.getenv("NOVITA_BASE_URL", "https://api.novita.ai/openai/v1"
 # (владелец: «го попробуем флеш катнуть основной, но с думаньем»): основная —
 # Qwen3.8 Flash С рассуждением, $0.15/$0.47, 6B активных, быстрая; не уложится
 # в потолок или ответит не JSON — дальше Qwen4-Max без рассуждения, потом Qwen3.5.
-NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen3.8-flash")
+#
+# 13.12 вечером назад на Qwen4-Max без рассуждения: Flash с рассуждением на
+# живых роликах не укладывалась в 75 с (рассуждение — тысячи токенов по ~9 мс,
+# Flash «быстрая» ценой, а не скоростью токена), разбор уходил в кадры и шёл
+# 105–110 с. Max без рассуждения — ~18 с и ~$0.015, разбор жима был точный.
+NOVITA_VIDEO_MODEL = os.getenv("NOVITA_VIDEO_MODEL", "qwen/qwen4-max")
 # Если и основную модель снимут — разбор не ложится, а идёт к следующей из
 # списка (только на 404 «модели нет», не на любой ошибке; см.
 # video_analysis.analyze). Через запятую в переменной окружения.
@@ -505,7 +510,7 @@ NOVITA_VIDEO_FALLBACK_MODELS = [
     m.strip()
     for m in os.getenv(
         "NOVITA_VIDEO_FALLBACK_MODELS",
-        "qwen/qwen4-max,qwen/qwen3.5-122b-a10b,qwen/qwen3.6-27b",
+        "qwen/qwen3.8-flash,qwen/qwen3.5-122b-a10b,qwen/qwen3.6-27b",
     ).split(",")
     if m.strip()
 ]
@@ -687,7 +692,13 @@ NOVITA_VIDEO_EXTRA_BODY = _video_extra_body()
 # и цепочка идёт к следующей модели. NOVITA_VIDEO_EXTRA_BODY поверх.
 NOVITA_VIDEO_MODEL_EXTRA: dict[str, dict] = {
     "qwen/qwen4-max": {"enable_thinking": False},
+    "qwen/qwen3.8-flash": {"enable_thinking": False},
 }
+
+# Сколько ждём одну модель, если за ней в цепочке есть следующая: не дождались
+# — идём к следующей, а не сразу в кадры (13.12: первая модель съедала все
+# 75 с цепочки, вторая не получала ни секунды).
+VIDEO_NOVITA_MODEL_SECONDS = float(os.getenv("VIDEO_NOVITA_MODEL_SECONDS", "40"))
 
 # Время на всю цепочку моделей Novita: после него следующую модель не
 # начинаем, ролик идёт в запасной разбор кадрами (человек стоит в зале и ждёт).
