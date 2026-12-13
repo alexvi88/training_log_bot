@@ -92,8 +92,8 @@ MUSCLE_M = {
 TRAINED_TAIL_M = {
     "lean": ", noticeably broader shoulders and thicker arms than someone who trains occasionally, visible abs",
     "average": ", noticeably broader shoulders and thicker arms than someone who trains occasionally",
-    "soft": ", the muscles sit under a layer of fat, no visible abs",
-    "heavy": ", the muscles sit under a layer of fat, no visible abs",
+    "soft": ", stronger under a smooth layer of fat: rounder, fuller, firmer shoulders, arms and chest, but NO visible muscle definition, no striations, no separation lines on the arms or shoulders, smooth skin over the muscle, no visible abs",
+    "heavy": ", stronger under a smooth layer of fat: rounder, fuller, firmer shoulders, arms and chest, but NO visible muscle definition, no striations, no separation lines on the arms or shoulders, smooth skin over the muscle, no visible abs",
 }
 
 # Женские — свои (владелец 2026-12-08): с общими описаниями первая партия вышла
@@ -118,9 +118,11 @@ MUSCLE_F = {
 }
 TRAINED_TAIL_F = {
     "lean": ", light ab definition",
-    "average": "",
+    "average": ", toned but with a smooth stomach: NO visible abs, no ab lines",
     "soft": ", the tone sits under a layer of fat, no visible abs",
-    "heavy": ", visibly stronger under the fat: solid firm shoulders, thick strong arms and powerful legs, no visible abs",
+    "heavy": ", stronger under a smooth layer of fat: rounder, firmer, fuller shoulders and arms and solid legs, "
+             "but NO visible muscle definition, no striations, no separation lines on the arms or shoulders, smooth "
+             "skin over the muscle, no visible abs",
 }
 # Дописывается к телу каждой женской фигуры — и эталона, и правок. Без «not a
 # fitness model» и повторов «hips»: вместе они тянули эталон average в полноту
@@ -139,7 +141,8 @@ REFERENCE = {"male": "m_average_some", "female": "f_average_some"}
 # добавить жир, и развести мышцы — все три кадра выходили одинаковыми
 # (2026-12-13). Поэтому some/trained правятся от готового f_heavy_low: жир
 # тот же, меняются только мышцы.
-CHAIN = {"f_heavy_some": "f_heavy_low", "f_heavy_trained": "f_heavy_low"}
+CHAIN = {"f_heavy_some": "f_heavy_low", "f_heavy_trained": "f_heavy_low",
+         "m_soft_trained": "m_soft_low", "m_heavy_trained": "m_heavy_low"}
 CHAIN_PROMPT = (
     "Same person, same face, same hair, same height, same pose, same {clothes}, same scene, camera, lighting and "
     "framing as the reference image. Keep exactly the same amount of body fat, the same belly, hips and thighs. "
