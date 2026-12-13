@@ -119,9 +119,9 @@ async def test_account_newer_than_the_announcement_does_not_get_it(fresh_db, liv
 async def test_outside_the_window_nothing(fresh_db, monkeypatch):
     client = await _client(fresh_db)
     monkeypatch.setattr(api_v1_whats_new, "_today", lambda: FIRST.starts - dt.timedelta(days=1))
-    assert (await client.get("/app/whats-new")).json() == {"announcement": None, "new_features": []}
+    assert (await client.get("/app/whats-new")).json() == {"announcement": None, "new_features": [], "can_preview_whats_new": False}
     monkeypatch.setattr(api_v1_whats_new, "_today", lambda: FIRST.ends + dt.timedelta(days=1))
-    assert (await client.get("/app/whats-new")).json() == {"announcement": None, "new_features": []}
+    assert (await client.get("/app/whats-new")).json() == {"announcement": None, "new_features": [], "can_preview_whats_new": False}
 
 
 async def test_new_badge_lasts_fourteen_days(fresh_db, monkeypatch):
@@ -168,7 +168,8 @@ async def test_preview_only_for_own_accounts(fresh_db, monkeypatch):
     monkeypatch.setattr(api_v1_whats_new, "_today", lambda: FIRST.starts - dt.timedelta(days=30))
     client = await _client(fresh_db, created_at="2030-01-01T00:00:00+00:00")
     await client.post(f"/app/whats-new/{FIRST.id}/seen")
-    assert (await client.get("/app/whats-new?preview=1")).json()["announcement"] is None
+    body = (await client.get("/app/whats-new?preview=1")).json()
+    assert body["announcement"] is None and body["can_preview_whats_new"] is False
 
     async def own():
         return {111}
@@ -177,6 +178,10 @@ async def test_preview_only_for_own_accounts(fresh_db, monkeypatch):
     body = (await client.get("/app/whats-new?preview=1")).json()
     assert body["announcement"]["id"] == FIRST.id
     assert body["new_features"] == ["future_you", "physique_check"]
+    assert body["can_preview_whats_new"] is True
+    # Без ?preview=1 свой аккаунт получает обычный ответ, но с флагом кнопки.
+    plain = (await client.get("/app/whats-new")).json()
+    assert plain["announcement"] is None and plain["can_preview_whats_new"] is True
 
 
 async def test_unknown_announcement_is_404_with_human_text(fresh_db):
