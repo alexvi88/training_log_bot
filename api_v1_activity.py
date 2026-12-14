@@ -325,6 +325,12 @@ class LogApiActions(BaseHTTPMiddleware):
         )
         import ops_alerts
 
+        # Анонимный 404 на маршрут, которого у нас нет (`/.env`, `/wp-login.php`,
+        # `/*`), — сканеры интернета, а не приложение: оно ходит по нашим ручкам и
+        # с токеном. В журнал строка ложится, тревогой не приходит. Пропавшая
+        # ручка у вошедшего атлета — по-прежнему тревога.
+        if response.status_code == 404 and user_id is None and request.scope.get("endpoint") is None:
+            return
         ops_alerts.note_api_failure(
             request.method.upper(), template, request.url.path, response.status_code, error_code,
         )
