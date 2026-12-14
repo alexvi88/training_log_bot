@@ -312,3 +312,19 @@ def test_api_4xx_summary_names_the_error_code_and_skips_expected_codes(monkeypat
     text = ops_alerts.take_api_failures_text(now=2_000_000.0)
     assert "→ 400 ×3 <code>unrecognized_columns</code> ×2, <code>bad_request</code> ×1" in text
 
+
+
+@pytest.mark.asyncio
+async def test_anonymous_404_on_unknown_route_is_scanner_noise(fresh_db, monkeypatch):
+    """`GET /.env` и прочие сканеры — анонимный 404 мимо наших ручек: тревогой
+    не приходит. 404 на нашей ручке — по-прежнему тревога."""
+    monkeypatch.setattr(ops_alerts, "_api_failures", {})
+    monkeypatch.setattr(ops_alerts, "_api_failure_alerted", {})
+    transport = httpx.ASGITransport(app=api_v1.build_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        for path in ("/.env", "/wp-login.php", "/*"):
+            assert (await client.get(path)).status_code == 404
+    assert ops_alerts.take_api_failures_text(now=1_000_000.0) is None
+
+    ops_alerts.note_api_failure("GET", "/workouts/{workout_id}", "/workouts/9", 404)
+    assert ops_alerts.take_api_failures_text(now=1_000_000.0) is not None
