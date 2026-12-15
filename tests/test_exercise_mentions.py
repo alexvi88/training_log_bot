@@ -281,3 +281,59 @@ def test_everyday_words_on_the_athletes_language_do_not_link_the_plank():
     """«plan» и «gain» — обычные слова ответа, а не «Plancha» и «Gainage»."""
     assert exercise_mentions.find_mentions("Sigue el plan una semana más", [_ex(52, "Plancha")]) == []
     assert exercise_mentions.find_mentions("Ton gain de force est réel", [_ex(53, "Gainage")]) == []
+
+
+# Обычные слова, которые расходились с коротким названием упражнения после
+# общей основы и давали кнопку на упражнение, которого в ответе нет. Первое —
+# из живого прогона («Вес бери такой…» → «📋 Берпи»), остальные нашёл прогон
+# текстов всех каталогов против однословных имён каталога на ru/en/языке атлета.
+@pytest.mark.parametrize("text, name", [
+    ("Вес бери такой, чтобы последние повторы шли тяжело", "Берпи"),
+    ("Бери штангу и гантели", "Берпи"),
+    ("Беру твой план за основу", "Берпи"),
+    ("Burn the last set out", "Burpee"),
+    ("Скан дневника показал паузу", "Скакалка"),
+    ("Стер старую программу", "Степпер"),
+    ("Угол скамьи — тридцать градусов", "Уголок"),
+    ("Trace ta progression semaine par semaine", "Tractions"),
+    ("El domingo descansa", "Dominadas"),
+    ("Tap the button below", "Butterfly"),
+    ("Keep the abdomen tight", "Abdominal"),
+    ("Não pode parar agora", "Paralelas"),
+    ("Pés paralelos no chão", "Paralelas"),
+    ("Step by step", "Stepper"),
+    ("Bara yaklaş", "Barfiks"),
+    ("Dein Lauf heute war gut", "Laufband"),
+])
+def test_everyday_words_sharing_a_stem_do_not_link_an_exercise(text, name):
+    assert exercise_mentions.find_mentions(text, [_ex(60, name)]) == []
+
+
+# Те же правила не режут настоящие формы названий: окончание после общей
+# основы — гласная, «й»/«ь» или «s», и не длиннее трёх букв.
+@pytest.mark.parametrize("text, name", [
+    ("Сегодня три круга берпи", "Берпи"),
+    ("Работай с тягой штанги", "Тяга штанги"),
+    ("Возьми гантель потяжелее", "Гантели"),
+    ("Пять подтягиваний подряд", "Подтягивания"),
+    ("Добавь подтягиваниями", "Подтягивания"),
+    ("Тяни канат к лицу", "Канаты"),
+    ("Hazlo con una flexión lenta", "Flexiones"),
+    ("Add a crunch at the end", "Crunches"),
+    ("Five burpees to finish", "Burpee"),
+    ("Do squats first", "Squat"),
+    ("Barfiksi bırakma", "Barfiks"),
+    ("Сделай уголок на брусьях", "Уголок"),
+])
+def test_real_word_forms_still_link_the_exercise(text, name):
+    assert _names(exercise_mentions.find_mentions(text, [_ex(61, name)])) == [name]
+
+
+@pytest.mark.asyncio
+async def test_find_in_text_take_the_dumbbells_is_not_burpees(fresh_db, user_id):
+    """Живой прогон: под «бери гантели» стояла кнопка «📋 Берпи» из каталога."""
+    for text in ("Вес бери такой, чтобы было тяжело.", "Бери гантели по 12кг", "Бери штангу"):
+        found = await exercise_mentions.find_in_text(user_id, text)
+        assert "Берпи" not in [r["name"] for r in found], text
+    found = await exercise_mentions.find_in_text(user_id, "В конце — три круга берпи")
+    assert [r["name"] for r in found] == ["Берпи"]

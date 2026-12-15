@@ -930,6 +930,7 @@
   "fallback.media_unclear": "Pas compris 🤔 Si c’est lié à l’entraînement, je peux demander au coach — appuie sur « {btn} »",
   "fallback.looks_like_set": "On dirait une série. Commence d’abord une séance — appuie sur « {btn} » en bas.",
   "fallback.workout_recovered": "Ta séance est bien là — l’écran est revenu. Touche à nouveau.",
+  "fallback.set_workout_resumed": "Ta séance continue — l’écran est revenu. Vérifie l’exercice en haut et renvoie la série, je la note.",
   "fallback.stale_button": "Ce bouton a fait son temps — j’ai ouvert le menu à la place.",
   "feedback.cancel_alert": "Mode avis quitté",
   "feedback.done_alert": "Merci pour ton avis !",

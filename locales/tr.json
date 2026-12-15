@@ -930,6 +930,7 @@
   "fallback.media_unclear": "Anlayamadım 🤔 Antrenmanla ilgiliyse koça sorabilirim — “{btn}”a bas",
   "fallback.looks_like_set": "Set gibi görünüyor. Önce antrenmana başla — aşağıdan “{btn}”a bas.",
   "fallback.workout_recovered": "Antrenmanın burada — ekran geri geldi. Tekrar dokun.",
+  "fallback.set_workout_resumed": "Antrenmanın sürüyor — ekran geri geldi. Üstteki hareketi kontrol et ve seti tekrar yaz, kaydedeyim.",
   "fallback.stale_button": "O buton işini bitirdi — onun yerine menüyü açtım.",
   "feedback.cancel_alert": "Geri bildirim modundan çıktın",
   "feedback.done_alert": "Geri bildirim için sağ ol!",
