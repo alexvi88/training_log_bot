@@ -583,10 +583,7 @@ async def _do_import_csv(request: Request, user_id: int) -> JSONResponse:
     if _catalog_names(body):
         # «Узнанные — моими названиями»: новое из каталога — под именем
         # шаблона на языке атлета (язык запроса выставил authed_user_id).
-        lang = i18n.get_lang()
-        for decision in decisions.values():
-            if decision.get("kind") == "template":
-                decision["display_name"] = seed_data.localized_exercise_name(decision["template"], lang)
+        decisions = bot_csv_import.name_by_catalog(decisions, i18n.get_lang())
     if not create_missing:
         decisions = {n: d for n, d in decisions.items() if d["kind"] == "existing"}
     unresolved = sorted(n for n in matches if n not in decisions)

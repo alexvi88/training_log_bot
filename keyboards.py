@@ -2637,7 +2637,8 @@ def set_actions_keyboard(set_id: int, cardio: bool = False) -> InlineKeyboardMar
 
 
 def csv_import_page_keyboard(
-    page: int, total_pages: int, new_count: int, dup_count: int
+    page: int, total_pages: int, new_count: int, dup_count: int,
+    catalog_names: Optional[bool] = None,
 ) -> InlineKeyboardMarkup:
     """Экран подтверждения импорта — несколько тренировок на странице, как
     список в истории: переключалки влево/вправо между страницами файла, а
@@ -2662,6 +2663,11 @@ def csv_import_page_keyboard(
         b.row(InlineKeyboardButton(
             text=i18n.t("btn.upload_all_with_dupes", n=total), callback_data="imp:saveall"
         ))
+    if catalog_names is not None:
+        # Узнанное в каталоге встаёт под его именем; кнопка — вернуть имена
+        # из файла (и обратно). None — переименовывать нечего, кнопки нет.
+        key = "btn.import_keep_file_names" if catalog_names else "btn.import_catalog_names"
+        b.row(InlineKeyboardButton(text=i18n.t(key), callback_data="imp:names"))
     b.row(InlineKeyboardButton(text=i18n.t("btn.cancel"), callback_data="imp:cancel"))
     return b.as_markup()
 

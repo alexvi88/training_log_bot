@@ -115,11 +115,12 @@ def _message(user_id: int, filename: str, raw: bytes):
 async def test_aliased_exercise_keeps_its_own_name_but_links_template_media(
     fresh_db, user_id, monkeypatch
 ):
-    """Совпавшее по смыслу имя не переименовывается в русское название каталога
-    — человек не должен терять привычное имя из своей истории только потому,
-    что оно нашлось в каталоге на другом языке. Фото и описание техники при
-    этом подтягиваются от шаблона через original_name (тот же rename-proof
-    ключ, что и у обычного форка)."""
+    """«Оставить имена из файла» на подтверждении: совпавшее по смыслу имя не
+    переименовывается в название каталога — человек сохраняет привычное имя
+    из своей истории. Фото и описание техники при этом подтягиваются от
+    шаблона через original_name (тот же rename-proof ключ, что и у обычного
+    форка). По умолчанию бот называет узнанное по каталогу —
+    tests/test_csv_import_catalog_names.py."""
     db = fresh_db
     import exercise_media
 
@@ -145,6 +146,7 @@ async def test_aliased_exercise_keeps_its_own_name_but_links_template_media(
     assert await state.get_state() == ImportFlow.confirming
     # До «Загрузить» в базе не появляется ничего (H6).
     assert await db.find_exercise_by_name(user_id, "Bench Press (Barbell)") is None
+    await state.update_data(imp_file_names=True)
     data = await state.get_data()
     await csv_import.run_import(
         user_id, data["imp_ready"], csv_import._decisions_from_state(data), "hevy",
