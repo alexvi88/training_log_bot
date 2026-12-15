@@ -1125,7 +1125,7 @@ async def _send_daily_pushes(bot: Bot) -> None:
 
     for telegram_id, local_date, inbox_only, slots in due:
         user = await db.get_user(telegram_id)
-        with i18n.use_lang(user["lang"] if user else i18n.DEFAULT_LANG):
+        with i18n.use_lang(user["lang"] if user else i18n.DEFAULT_LANG), i18n.use_gender(i18n.user_gender(user)):
             try:
                 decision = await _build_for_slots(telegram_id, local_date, slots, inbox_only=inbox_only)
             except Exception:
@@ -1145,7 +1145,7 @@ async def _send_daily_pushes(bot: Bot) -> None:
 
     for telegram_id, created_at, tz_offset, local_date, inbox_only in due_newbies:
         user = await db.get_user(telegram_id)
-        with i18n.use_lang(user["lang"] if user else i18n.DEFAULT_LANG):
+        with i18n.use_lang(user["lang"] if user else i18n.DEFAULT_LANG), i18n.use_gender(i18n.user_gender(user)):
             try:
                 decision = await build_newbie_push(telegram_id, created_at, local_date, tz_offset=tz_offset)
             except Exception:
@@ -1313,7 +1313,7 @@ async def _send_feedback_pushes(hour: int) -> None:
             continue
         local_date = _local_now(tz_offset).date()
         user = await db.get_user(telegram_id)
-        with i18n.use_lang(user["lang"] if user else i18n.DEFAULT_LANG):
+        with i18n.use_lang(user["lang"] if user else i18n.DEFAULT_LANG), i18n.use_gender(i18n.user_gender(user)):
             try:
                 await _send_feedback_push(telegram_id, local_date, first=last_asked_at is None)
                 await asyncio.sleep(SEND_DELAY)
@@ -1541,7 +1541,7 @@ async def _send_year_review_pushes(bot: Bot, hour: int) -> None:
         try:
             user = await db.get_user(telegram_id)
             lang = user["lang"] if user and user["lang"] in i18n.SUPPORTED else i18n.DEFAULT_LANG
-            with i18n.use_lang(lang):
+            with i18n.use_lang(lang), i18n.use_gender(i18n.user_gender(user)):
                 await _send_year_review_push(bot, telegram_id, user, local_date)
             await asyncio.sleep(SEND_DELAY)
         except Exception:

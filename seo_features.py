@@ -249,7 +249,7 @@ def _ranks_table(lang: str) -> str:
     head = "".join(f"<th{' class=num' if i else ''}>{sp._e(t(f'seo.feature.achievements.col.{c}'))}</th>"
                    for i, c in enumerate(("rank", "workouts", "tonnage", "per_week")))
     rows = "".join(
-        f"<tr><th scope=row>{sp._e(i18n.t_in(lang, f'rank.{r.level}.name'))}</th><td class=num>{r.min_workouts}</td>"
+        f"<tr><th scope=row>{sp._e(i18n.t_in(lang, f'rank.{r.level}.name', gender='other'))}</th><td class=num>{r.min_workouts}</td>"
         f"<td class=num>{_grouped(r.min_tonnage_kg)}<span class=u>\u00a0{sp._e(kg)}</span></td><td class=num>{sp._num(r.min_per_week)}</td></tr>"
         for r in analytics.RANKS)
     return (f"<div class='table-card scroll-x sticky-first'><table><thead><tr>{head}</tr></thead>"

@@ -166,7 +166,7 @@ def test_rank_ladder_is_the_bots_one():
 
     html = seo_pages.render(seo_pages.Page("feature", "achievements"), "en")
     for rank in analytics.RANKS:
-        assert i18n.t_in("en", f"rank.{rank.level}.name") in html
+        assert i18n.t_in("en", f"rank.{rank.level}.name", gender="other") in html
     assert f"There are {len(__import__('achievements').CATALOG)} badges" in _text(html)
 
 

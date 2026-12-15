@@ -516,7 +516,7 @@ async def build(user_id: int, year: Optional[int] = None, user: Any = None) -> t
     facts = await collect(user_id, year, user)
     if facts is None:
         return None, []
-    with i18n.use_lang(user["lang"] or i18n.DEFAULT_LANG):
+    with i18n.use_lang(user["lang"] or i18n.DEFAULT_LANG), i18n.use_gender(i18n.user_gender(user)):
         deck = assemble(facts)
     return deck, await asyncio.to_thread(render_deck, deck)
 

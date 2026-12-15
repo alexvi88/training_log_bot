@@ -110,6 +110,7 @@ class SetUserLanguageMiddleware(BaseMiddleware):
 
     async def __call__(self, handler, event, data):
         lang = i18n.DEFAULT_LANG
+        gender = None
         user = getattr(event, "from_user", None)
         if user is not None:
             try:
@@ -120,8 +121,11 @@ class SetUserLanguageMiddleware(BaseMiddleware):
                 logger.exception("SetUserLanguageMiddleware: не удалось прочитать пользователя %s", user.id)
                 row = None
             lang = row["lang"] if row is not None else i18n.normalize(user.language_code)
+            gender = i18n.user_gender(row)
             await _remember_first_name(user, row)
         i18n.set_lang(lang)
+        # Род званий и значков («Втянулась») — тем же «один раз на апдейт».
+        i18n.set_gender(gender)
         # Заодно — клиент для событий, которые пишет сама база
         # (lifecycle_events): всё, что сделал этот апдейт, — из Telegram.
         lifecycle_events.enter(lifecycle_events.PLATFORM_TG)

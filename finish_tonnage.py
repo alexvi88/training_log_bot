@@ -155,7 +155,7 @@ def slide_json(
         "id": obj_id,
         "count": count,
         "period": period,
-        "eyebrow": i18n.t(f"tonnage.slide.eyebrow.{period}"),
+        "eyebrow": i18n.t(f"tonnage.slide.eyebrow.{period}", gender=i18n.gender_arg()),
         "tonnage_text": formatting.format_tonnage(total, unit),
         "title": i18n.t("tonnage.slide.title", count=count, noun=i18n.t(f"tonnage.object.{obj_id}", n=count)),
         "scale_text": formatting.caps(
