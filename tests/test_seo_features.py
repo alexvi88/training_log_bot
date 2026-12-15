@@ -260,6 +260,22 @@ def test_hubs_footer_and_guides_link_the_new_pages():
             assert f'href="{seo_pages.url_for(seo_pages.Page("split_guide", slug), lang)}"' in guides
 
 
+def test_home_shows_future_and_physique_right_under_the_hero():
+    """«Ты через год» и «Оценка формы» — на главной сразу под шапкой, со
+    ссылкой на свою страницу и скрином; главная не обещает «в Telegram»
+    заголовком: главная кнопка — приложение."""
+    for lang in seo_pages.LANGS:
+        home = seo_pages.render(seo_pages.Page("home"), lang)
+        main = _main(home)
+        block = main.split("</h1>", 1)[1]
+        for fid, slug in (("future", "body-forecast"), ("physique", "physique-check")):
+            assert f'href="{seo_pages.url_for(seo_pages.Page("feature", slug), lang)}"' in block, (lang, slug)
+            assert seo_features.screen_url(fid, lang) in block
+            assert block.index(i18n.t_in(lang, f"seo.home.b.{fid}.h")) < block.index("class=bento-rest")
+        title = i18n.t_in(lang, "seo.home.title")
+        assert "Telegram" not in title and len(title) <= 70, (lang, title)
+
+
 def test_feature_pages_carry_faq_and_app_json_ld():
     for page in _pages("feature"):
         for lang in ("ru", "en"):

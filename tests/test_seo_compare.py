@@ -48,7 +48,8 @@ async def _get_many(paths):
 
 def _keys_used() -> set[str]:
     """Все ключи, которые зовут страницы сравнений, кроме уже живших до них."""
-    keys = {"seo.vs.tldr.h", "seo.vs.col.winner", "seo.vs.tally", "seo.vs.method_link", "seo.vs.asof", "seo.vs.us.best",
+    keys = {"seo.vs.tldr.h", "seo.vs.col.winner", "seo.vs.pick.us_h", "seo.vs.pick.rival_h", "seo.vs.pick.note",
+            "seo.vs.method_link", "seo.vs.asof", "seo.vs.us.best",
             "seo.vs.row.best", "seo.faq.vs_method.q", "seo.faq.vs_method.a_html"}
     keys |= {f"seo.vs.win.{w}" for w in ("tie", "you")}
     keys |= {f"seo.vs.cell.{c}" for c in seo_compare.SHARED}
@@ -58,7 +59,8 @@ def _keys_used() -> set[str]:
     for rival in seo_pages.COMPETITORS:
         keys |= set(seo_compare.rival_keys(rival))
         keys |= {f"seo.vs.{rival}.{k}" for k in ("name", "short", "card", "title", "description", "h1", "lead",
-                                                  "choose_html", "free_html", "price_html")}
+                                                  "pick_us_html", "pick_rival_html", "free_html",
+                                                  "price_html")}
         if rival not in seo_pages.IMPORT_SOURCES:
             keys.add(f"seo.vs.{rival}.move_html")
     for rival in seo_pages.ALTERNATIVES:
@@ -123,7 +125,7 @@ def test_rival_price_cells_match_the_price_table():
             assert "lifetime" not in text, rival
 
 
-async def test_vs_pages_have_groups_winners_tally_sources_and_faq():
+async def test_vs_pages_have_picks_groups_winners_sources_and_faq():
     paths = [seo_pages.url_for(Page("vs", r), lang) for r in seo_pages.COMPETITORS for lang in ("ru", "en")]
     responses = await _get_many(paths)
     for rival in seo_pages.COMPETITORS:
@@ -136,7 +138,13 @@ async def test_vs_pages_have_groups_winners_tally_sources_and_faq():
 
             score = seo_compare.tally(rival)
             assert sum(score.values()) == len(re.findall(r'<td class="win ', html))
-            assert i18n.t_in(lang, "seo.vs.tally", name=t(f"seo.vs.{rival}.name"), **score) in html.replace("&#x27;", "'")
+            # Сверху — «Выбирай меня, если» / «Бери <соперник>, если», до таблиц;
+            # счёта по строкам и чужих оценок в сторах в этой шапке нет.
+            picks = html.split("<section class='reveal vs-pick'>", 1)[1].split("</section>", 1)[0]
+            assert t(f"seo.vs.{rival}.pick_us_html") in picks and t(f"seo.vs.{rival}.pick_rival_html") in picks
+            assert t("seo.vs.pick.rival_h", name=t(f"seo.vs.{rival}.name")) in picks.replace("&#x27;", "'")
+            assert html.index("<section class='reveal vs-pick'>") < html.index("<section class='reveal vs-group'>")
+            assert t(f"seo.vs.{rival}.ratings_html") not in picks
             assert html.count("<th>" + t("seo.vs.col.winner") + "</th>") >= 4
             assert seo_compare.method_url(lang) in html
             assert seo_pages.url_for(Page("pricing"), lang) in html

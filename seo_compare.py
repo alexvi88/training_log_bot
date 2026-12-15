@@ -1,9 +1,14 @@
 """Публичный сайт: сравнения с приложениями (каркас — seo_pages.py).
 
-- `/vs/<приложение>` — шапка TL;DR (кому подойдёт, цена, бесплатная версия,
-  платформы, запись подхода) и пять групп строк — основа, работа в зале, AI и
-  программы, мотивация, доверие. У каждой строки колонка «Победитель»: я,
-  соперник, ничья или «зависит от тебя».
+- `/vs/<приложение>` — сверху два столбца «Выбирай меня, если» и «Бери
+  <соперник>, если» (`seo.vs.<соперник>.pick_us_html`/`pick_rival_html`, пункты
+  — из строк таблицы ниже, где сильнее каждый) и кнопка; дальше шапка TL;DR
+  (кому подойдёт, цена, бесплатная версия, платформы, запись подхода) и пять
+  групп строк — основа, работа в зале, AI и программы, мотивация, доверие. У
+  каждой строки колонка «Победитель»: я, соперник, ничья или «зависит от
+  тебя». Итогового счёта по строкам нет (решение владельца): «9 : 9»
+  читается как «разницы нет», а строки неравноценны. Число оценок соперника в
+  сторах — только строкой «доверие» в таблице, не в шапке.
 - `/compare/pricing` — цены всех приложений одной таблицей против нашего нуля.
 - «Как я сравниваю» — раздел страницы `/compare` (якорь `#method`), на него
   ссылается каждая `/vs/`.
@@ -258,6 +263,24 @@ def _group_tables(lang: str, rival: str, p: dict) -> str:
     return "".join(out)
 
 
+def _picks(lang: str, page: Page, rival: str, request) -> str:
+    """Шапка страницы: «Выбирай меня, если» и «Бери <соперник>, если» —
+    по два-три пункта из строк таблицы ниже, где каждый сильнее, и кнопка.
+    Счёта по строкам нет (решение владельца): «9 : 9» читается как «разницы
+    нет», а строки неравноценны."""
+    t = sp._t(lang)
+    col = "<div class='pick {cls}'><h2>{h}</h2><ul>{items}</ul></div>"
+    return (
+        "<section class='reveal vs-pick'><div class=pick-grid>"
+        + col.format(cls="us", h=sp._e(t("seo.vs.pick.us_h")), items=t(f"seo.vs.{rival}.pick_us_html"))
+        + col.format(cls="rival", h=sp._e(t("seo.vs.pick.rival_h", name=_name(lang, rival))),
+                     items=t(f"seo.vs.{rival}.pick_rival_html"))
+        + "</div>"
+        + f"<div class=hero-cta>{sp._cta_buttons(lang, page.block, sp.device_of(request))}</div>"
+        + f"<p class=muted>{sp._e(t('seo.vs.pick.note'))}</p></section>"
+    )
+
+
 def method_url(lang: str) -> str:
     return sp.url_for(Page("compare"), lang) + "#method"
 
@@ -271,7 +294,6 @@ def render_vs(lang: str, page: Page, request) -> str:
     rival = page.arg
     p = params(lang)
     rival_name = _name(lang, rival)
-    score = tally(rival)
     faq = sp._faq_items(lang, sp.FAQ[f"vs:{rival}"])
     move_href = sp.url_for(Page("import", rival if rival in sp.IMPORT_SOURCES else "csv"), lang)
     move = (t("seo.vs.move_html", href=move_href, name=sp._e(rival_name)) if rival in sp.IMPORT_SOURCES
@@ -286,11 +308,10 @@ def render_vs(lang: str, page: Page, request) -> str:
         f"<span class=eyebrow>{sp._e(t('seo.eyebrow.vs'))}</span>"
         f"<h1>{sp._e(t(f'seo.vs.{rival}.h1'))}</h1><p class=lead>{sp._e(t(f'seo.vs.{rival}.lead'))}</p>"
         f"<p class=muted>{sp._e(t('seo.vs.asof'))} <a href=\"{method_url(lang)}\">{sp._e(t('seo.vs.method_link'))}</a></p>"
-        f"<section class=reveal><h2>{sp._e(t('seo.vs.tldr.h'))}</h2>{_tldr_table(lang, ('us', rival), p)}"
-        f"<p>{sp._e(t('seo.vs.tally', name=rival_name, **score))}</p></section>"
+        + _picks(lang, page, rival, request)
+        + f"<section class=reveal><h2>{sp._e(t('seo.vs.tldr.h'))}</h2>{_tldr_table(lang, ('us', rival), p)}</section>"
         + _group_tables(lang, rival, p)
-        + f"<section class=reveal><h2>{sp._e(t('seo.vs.choose.h'))}</h2>{t(f'seo.vs.{rival}.choose_html')}</section>"
-        f"<section class=reveal><h2>{sp._e(t('seo.vs.move.h'))}</h2><p>{move}</p></section>"
+        + f"<section class=reveal><h2>{sp._e(t('seo.vs.move.h'))}</h2><p>{move}</p></section>"
         f"<section class='reveal sub'><h2>{sp._e(t('seo.lib.related'))}</h2><ul class=links>"
         + "".join(f'<li><a href="{href}">{sp._e(label)}</a></li>' for href, label in links) + "</ul></section>"
         + sp._faq_html(lang, faq)
