@@ -28,13 +28,15 @@ class Achievement:
     code: str
     emoji: str
 
+    # Род — по полу атлета контекста (i18n.current_gender): у атлетки
+    # «Втянулась», «Подняла 100кг…»; пол не выбран — прежние формы.
     @property
     def title(self) -> str:
-        return i18n.t(f"achievement.{self.code}.title")
+        return i18n.t(f"achievement.{self.code}.title", gender=i18n.gender_arg())
 
     @property
     def description(self) -> str:
-        return i18n.t(f"achievement.{self.code}.description")
+        return i18n.t(f"achievement.{self.code}.description", gender=i18n.gender_arg())
 
     @property
     def goal(self) -> str:

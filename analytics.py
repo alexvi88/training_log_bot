@@ -214,7 +214,8 @@ class Rank:
     """One rung of the rank ladder.
 
     `level` — идентификатор ступени, лежит в БД (`users.rank_level_seen`,
-    db.py) и не должен меняться никогда. `name` — то, что читает человек,
+    db.py) и не должен меняться никогда. Род имени у атлетки женский
+    («Втянулась»), идентичность та же. `name` — то, что читает человек,
     поэтому это НЕ поле, а свойство: RANKS собирается один раз на импорт
     модуля, а язык пользователя известен только в момент рендера (см.
     i18n.current_lang) — обычное строковое поле застыло бы на языке того, кто
@@ -228,7 +229,13 @@ class Rank:
 
     @property
     def name(self) -> str:
-        return i18n.t(f"rank.{self.level}.name")
+        """Имя на языке и в роде атлета контекста (i18n.current_gender):
+        у атлетки «Втянулась», «Легенда зала»; пол не выбран — прежние формы."""
+        return self.name_for(None)
+
+    def name_for(self, gender: Optional[str]) -> str:
+        """Имя в роде `gender` ("male"/"female"); None — пол контекста."""
+        return i18n.t(f"rank.{self.level}.name", gender=i18n.gender_arg(gender))
 
 
 # Линейная лестница: звание растёт и от накопленного (тренировки, тоннаж), и от

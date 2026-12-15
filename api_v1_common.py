@@ -305,6 +305,9 @@ async def authed_user_id(request: Request) -> int:
     # Единица и пол — для веса «для старта» (`start_weight`) в каждом объекте
     # упражнения, тем же «один раз на обработчик».
     exercise_start_weights.set_request_profile(user)
+    # Род званий, значков и подписей («Втянулась», «ТЫ ПОДНЯЛА») — тоже на
+    # весь обработчик, как язык.
+    i18n.set_gender(i18n.user_gender(user))
     return user_id
 
 

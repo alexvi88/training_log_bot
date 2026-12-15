@@ -196,6 +196,13 @@ effort `none`, машинные ответы — строгой JSON-схемо�
 через `i18n.t("ключ")`. Плюрализация — ветками ICU (`one/few/many/other` для
 русского, `one/other` для английского), а не `formatting.plural_ru`.
 
+Род атлета — тем же приёмом, что язык: ContextVar `i18n.current_gender`
+ставят middleware бота и `authed_user_id` из `users.gender`, фоновые задачи —
+`i18n.use_gender(...)`. Строка, что меняет род (звания `rank.N.name`, часть
+значков, «ТЫ ПОДНЯЛ»), — `{gender, select, female{…} other{…}}` во всех восьми
+каталогах (форма как у en, там ветки одинаковые), зовётся с
+`gender=i18n.gender_arg()`. Пол не выбран — `other`, прежние формы.
+
 **Что поймает за тебя тест** (проверено подсовыванием ошибок):
 
 - русский литерал в модуле из `i18n_coverage.LOCALIZED`;

@@ -137,6 +137,55 @@ def use_lang(lang: str):
         current_lang.reset(token)
 
 
+# Пол того, о ком текст, — для слов, которые по-русски (и по-испански,
+# по-французски…) меняют род: звание «Втянулся/Втянулась», «ТЫ ПОДНЯЛ/ПОДНЯЛА».
+# Ставится там же, где язык (middleware бота, api_v1_common.authed_user_id), и
+# так же через use_gender в фоновых задачах. Не выбран — ветка `other`,
+# то есть прежние (мужские) формы.
+GENDER_FEMALE = "female"
+GENDER_MALE = "male"
+current_gender: contextvars.ContextVar[str | None] = contextvars.ContextVar("current_gender", default=None)
+
+
+def _clean_gender(gender: Any) -> str | None:
+    return gender if gender in (GENDER_MALE, GENDER_FEMALE) else None
+
+
+def get_gender() -> str | None:
+    return current_gender.get()
+
+
+def set_gender(gender: Any) -> None:
+    current_gender.set(_clean_gender(gender))
+
+
+@contextlib.contextmanager
+def use_gender(gender: Any):
+    """Временно выставить пол — как use_lang, для фоновых задач."""
+    token = current_gender.set(_clean_gender(gender))
+    try:
+        yield
+    finally:
+        current_gender.reset(token)
+
+
+def gender_arg(gender: Any = None) -> str:
+    """Значение для `{gender, select, female{…} other{…}}`: явный пол или пол
+    контекста; не выбран — `other`."""
+    value = _clean_gender(gender) if gender is not None else get_gender()
+    return value or "other"
+
+
+def user_gender(user: Any) -> str | None:
+    """users.gender из строки (sqlite3.Row или dict) без KeyError на старой схеме."""
+    if user is None:
+        return None
+    try:
+        return _clean_gender(user["gender"])
+    except (KeyError, IndexError):
+        return None
+
+
 def reload() -> None:
     """Сбросить кэши каталогов/AST и список уже прозвучавших WARNING — для тестов."""
     _catalogs.clear()
