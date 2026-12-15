@@ -754,9 +754,9 @@ def _reps_row_basis(
 ) -> tuple[float, int] | None:
     """От чего отталкивается ряд «тот же вес, другие повторы»: (вес, повторы).
 
-    Сегодняшний последний подход, а если его ещё нет — ПЕРВЫЙ подход этого же
-    упражнения в прошлый раз. Иначе первый подход остаётся без кнопок ровно там,
-    где они полезнее всего: человек подошёл к снаряду и почти всегда начинает с
+    Сегодняшний последний подход, а если его ещё нет — рабочий подход этого же
+    упражнения в прошлый раз (`analytics.working_set`). Иначе первый подход
+    остаётся без кнопок ровно там, где они полезнее всего: человек подошёл к снаряду и почти всегда начинает с
     того же веса, что и в прошлый раз, — он и так уже показан строкой
     «💡 Прошлый раз».
 
@@ -775,8 +775,7 @@ def _reps_row_basis(
         # Первый подход с самым большим весом, а не просто первый: первым в
         # прошлый раз часто идёт разминка (60×5, потом 92.5×5 — ряд стоял на
         # 60). Без разминки это и есть первый подход: откатные подходы легче.
-        top = max(w for w, _r, _rpe in last_session)
-        weight, reps, _rpe = next(s for s in last_session if s[0] == top)
+        weight, reps, _rpe = analytics.working_set(last_session)
         return weight, reps
     return None
 
@@ -1779,14 +1778,13 @@ async def _reopen_exercises(
             last = current_sets[-1]
             last_by_exercise[ex_id] = (last["weight"], last["reps"])
         else:
-            # Первый подход прошлой тренировки, не последний — тем же правилом,
-            # что и ряд «тот же вес» (_reps_row_basis): последний подход прошлого
-            # раза уже скидка от усталости, предлагать её стартовым весом для
-            # bare-reps ввода («9» без веса) значило бы звать начать слабее, чем
-            # человек начал в прошлый раз.
-            prev_session = last_session_sets.get(ex_id)
-            if prev_session:
-                weight, reps, _rpe = prev_session[0]
+            # Рабочий подход прошлой тренировки (analytics.working_set) — тем же
+            # правилом, что и ряд «тот же вес» (_reps_row_basis): не последний
+            # (скидка от усталости) и не разминочный первый, иначе bare-reps
+            # ввод («9» без веса) звал бы начать слабее, чем человек работал.
+            top = analytics.working_set(last_session_sets.get(ex_id) or [])
+            if top is not None:
+                weight, reps, _rpe = top
                 last_by_exercise[ex_id] = (weight, reps)
     return open_exercises, open_blocks, last_session_sets, last_by_exercise, weight_steps
 
@@ -2777,14 +2775,16 @@ async def pick_longname_declined(callback: CallbackQuery, state: FSMContext):
 
 
 async def _seed_last_value(data: dict, ex_id: int) -> dict:
-    # Первый подход прошлой тренировки, не последний — та же причина, что и в
-    # _reopen_exercises и в _reps_row_basis: последний подход прошлого раза уже
-    # скидка от усталости, а bare-reps ввод («9» без веса) должен подхватывать
-    # рабочий вес, с которым подходят к снаряду, а не откатный.
+    # Рабочий подход прошлой тренировки (analytics.working_set: первый с самым
+    # большим весом) — то же правило, что в _reopen_exercises, _reps_row_basis,
+    # db.store_parsed_sets и у приложения. Не последний (скидка от усталости) и
+    # не первый (часто разминка: 40×8 перед 75×5) — bare-reps ввод («9» без
+    # веса) подхватывает вес, с которым работают, а не разогреваются.
     last_session, _step = await _exercise_history(ex_id)
     last_by = dict(data.get("last_by_exercise") or {})
-    if last_session:
-        weight, reps, _rpe = last_session[0]
+    top = analytics.working_set(last_session)
+    if top is not None:
+        weight, reps, _rpe = top
         last_by[ex_id] = (weight, reps)
     return last_by
 

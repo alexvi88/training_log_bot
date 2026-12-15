@@ -8773,19 +8773,25 @@ async def append_set(
         return set_id
 
 
-async def _last_session_first_weight(exercise_id: int, exclude_workout_id: int) -> float:
-    """Вес первого подхода упражнения в прошлой законченной тренировке (не
-    последнего: тот уже скидка от усталости), 0.0 — если истории нет."""
+async def _last_session_working_weight(exercise_id: int, exclude_workout_id: int) -> float:
+    """Рабочий вес упражнения в прошлой законченной тренировке
+    (`analytics.working_set`: первый подход с самым большим весом — не
+    разминка первым подходом и не откатный последний), 0.0 — истории нет."""
     cur = await conn().execute(
         "SELECT s.weight FROM sets s "
         "JOIN workout_blocks b ON b.id = s.block_id "
         "JOIN workouts w ON w.id = b.workout_id "
-        "WHERE s.exercise_id = ? AND w.status = 'finished' AND w.id != ? "
-        "ORDER BY w.started_at DESC, w.id DESC, s.id ASC LIMIT 1",
-        (exercise_id, exclude_workout_id),
+        "WHERE s.exercise_id = ? AND w.status = 'finished' AND w.id = ("
+        "  SELECT w2.id FROM sets s2 "
+        "  JOIN workout_blocks b2 ON b2.id = s2.block_id "
+        "  JOIN workouts w2 ON w2.id = b2.workout_id "
+        "  WHERE s2.exercise_id = ? AND w2.status = 'finished' AND w2.id != ? "
+        "  ORDER BY w2.started_at DESC, w2.id DESC LIMIT 1"
+        ") ORDER BY s.id",
+        (exercise_id, exercise_id, exclude_workout_id),
     )
-    row = await cur.fetchone()
-    return float(row["weight"]) if row and row["weight"] else 0.0
+    top = analytics.working_set(await cur.fetchall())
+    return float(top["weight"]) if top is not None and top["weight"] else 0.0
 
 
 async def store_parsed_sets(
@@ -8831,10 +8837,12 @@ async def store_parsed_sets(
         previous = await list_sets_for_workout_exercise(workout_id, exercise_id)
         prev_weight = previous[-1]["weight"] if previous else 0.0
         if not previous and any(omitted for omitted, *_ in items):
-            # Первый подход сегодня голыми повторами («8») — вес с прошлой
-            # тренировки, как у бота (handlers.workout._seed_last_value) и как
-            # приложение показывает над рядом повторов. Иначе ложился 0 кг × 8.
-            prev_weight = await _last_session_first_weight(exercise_id, workout_id)
+            # Первый подход сегодня голыми повторами («8») — рабочий вес прошлой
+            # тренировки (analytics.working_set), как у бота
+            # (handlers.workout._seed_last_value) и как приложение показывает
+            # над рядом повторов. Не первый подход: он часто разминка (40×8
+            # перед 75×5). Без истории ложился бы 0 кг × 8.
+            prev_weight = await _last_session_working_weight(exercise_id, workout_id)
         created_ids: list[int] = []
         workout_date = await _workout_date_of_block(block_id)
         for position, (weight_omitted, weight, reps, rpe) in enumerate(items):
