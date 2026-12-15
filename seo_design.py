@@ -230,6 +230,9 @@ a.card:hover .arrow { color: var(--accent2); transform: translateX(3px); }
 .tile .ic svg { width: 22px; height: 22px; }
 .tile.hot { background: linear-gradient(160deg, rgba(255,138,61,.14), rgba(255,236,220,.03) 60%); border-color: var(--line2); }
 .tile a.more { display: inline-flex; align-items: center; min-height: 44px; margin-top: var(--s2); font-weight: 600; text-decoration: none; }
+/* "new in the app" tiles: the App Store shot, top of the screen, under the text */
+.new-tile .shot { margin-top: var(--s4); aspect-ratio: 16/10; overflow: hidden; border-radius: 16px; border: 1px solid var(--line); background: #2a1d17; }
+.new-tile .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 
 /* set-in-one-line demo */
 .demo { margin-top: var(--s5); padding: var(--s4); border-radius: 18px; background: #f7f0ea; color: #2a1d17; box-shadow: 0 30px 60px -30px rgba(0,0,0,.8); }
@@ -679,6 +682,19 @@ body.embed .tool { margin-top: 0; }
 .vs td.win.rival { color: var(--fg); }
 .vs td.win.tie, .vs td.win.you { color: var(--muted); font-weight: 600; }
 .vs.pricing th.us, .vs.pricing td.us { background: rgba(255,138,61,.07); }
+/* vs: "pick me if" / "go with the rival if" above the tables */
+.pick-grid { display: grid; gap: var(--s3); }
+@media (min-width: 760px) { .pick-grid { grid-template-columns: 1fr 1fr; } }
+.pick { padding: var(--s5); border-radius: var(--r); background: var(--glass); border: 1px solid var(--line); }
+.pick.us { background: linear-gradient(160deg, rgba(255,138,61,.14), rgba(255,236,220,.03) 60%); border-color: var(--line2); }
+.pick h2 { font-size: 22px; margin: 0 0 var(--s3); }
+.pick.us h2 { color: var(--accent2); }
+.pick ul { list-style: none; margin: 0; padding: 0; }
+.pick li { position: relative; margin: 0 0 var(--s2); padding-left: 28px; }
+.pick li:last-child { margin-bottom: 0; }
+.pick li::before { content: "✓"; position: absolute; left: 0; top: 0; font-weight: 700; color: var(--ok); }
+.pick.rival li::before { content: "—"; color: var(--muted); }
+.vs-pick > .muted { margin-top: var(--s3); }
 #method { scroll-margin-top: 140px; }
 @media (max-width: 640px) { .vs td.win { white-space: normal; } }
 @media (max-width: 640px) {

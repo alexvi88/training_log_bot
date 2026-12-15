@@ -1455,6 +1455,32 @@ def _bento(lang: str) -> str:
     )
 
 
+def _new_in_app(lang: str) -> str:
+    """«Новое в приложении» сразу под шапкой: «Ты через год» и «Оценка формы»
+    — плитки со скрином витрины и ссылкой на страницу фичи (`seo_features`).
+    Обе есть только в приложении для iPhone — так и сказано в подзаголовке."""
+    import seo_features  # seo_features импортирует этот модуль
+
+    t = _t(lang)
+
+    def tile(fid: str, slug: str, ic: str) -> str:
+        title = t(f"seo.home.b.{fid}.h")
+        href = url_for(Page("feature", slug), lang)
+        alt = t(f"seo.feature.{fid}.shot_alt")
+        return (f'<div class="tile reveal b-half new-tile"><span class=ic>{seo_design.icon(ic)}</span>'
+                f"<h3>{_e(title)}</h3><p>{_e(t(f'seo.home.b.{fid}.p'))}</p>"
+                f'<a class=more href="{href}" aria-label="{_e(t("seo.home.more_about", what=title))}">'
+                f'{_e(t("seo.home.more"))} →</a>'
+                f'<div class=shot><img src="{seo_features.screen_url(fid, lang)}" '
+                f'alt="{_e(alt)}" width=800 height=1200 loading=lazy decoding=async></div></div>')
+
+    return ("<section><div class='sec-head reveal'>"
+            f"<span class=eyebrow>{_e(t('seo.home.new.eyebrow'))}</span>"
+            f"<h2>{_e(t('seo.home.new.h'))}</h2><p>{_e(t('seo.home.new.p'))}</p></div>"
+            "<div class=bento>" + tile("future", "body-forecast", "image") + tile("physique", "physique-check", "body")
+            + "</div></section>")
+
+
 def _story(lang: str) -> str:
     """«Одна тренировка»: шаги слева, телефон справа держится на месте и
     меняет экран под шаг (IntersectionObserver). Без скрипта и при «меньше
@@ -1591,6 +1617,7 @@ def _render_home(lang: str, page: Page, request) -> str:
 
     body = (
         _hero(lang, page, request)
+        + _new_in_app(lang)
         + f"<section>{head('features')}{_bento(lang)}</section>"
         + f"<section>{head('shots')}{_story(lang)}</section>"
         + _basement(lang)

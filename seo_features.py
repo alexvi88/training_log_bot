@@ -201,21 +201,21 @@ def page_images(page: Page, lang: str) -> list[str]:
     if page.kind == "feature":
         fid = _FEATURE_BY_SLUG[page.arg][0]
         if fid in _SCREENS:
-            return [_screen_url(fid, lang)]
+            return [screen_url(fid, lang)]
     return []
 
 
 # ---------- картинки шапки ----------
 
 
-def _screen_url(fid: str, lang: str) -> str:
+def screen_url(fid: str, lang: str) -> str:
     code = lang if lang in _SCREEN_LANGS else "en"
     return f"/v1/media/whats-new/{_SCREENS[fid]}.{code}.jpg"
 
 
 def _screen(fid: str, lang: str) -> str:
     alt = sp._t(lang)(f"seo.feature.{fid}.shot_alt")
-    return (f'<img src="{_screen_url(fid, lang)}" alt="{sp._e(alt)}" width=800 height=1200 fetchpriority=high '
+    return (f'<img src="{screen_url(fid, lang)}" alt="{sp._e(alt)}" width=800 height=1200 fetchpriority=high '
             'decoding=async style="width:100%;max-width:340px;height:auto;border-radius:24px">')
 
 
