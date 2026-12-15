@@ -156,7 +156,7 @@ OTHER_CATEGORY = "other"
 INVITE_OPEN_EVENT = "invite_open"
 INVITE_SHARE_EVENT = "invite_share"
 INVITE_COPY_EVENT = "invite_copy"
-INVITE_SOURCES = frozenset({"menu", "achievements"})
+INVITE_SOURCES = frozenset({"menu", "achievements", "finish"})
 
 # Откуда «Поделиться» картинкой тренировки (WorkoutCardSource в приложении).
 WORKOUT_CARD_SOURCES = frozenset({"finish", "history", "coach_program"})
