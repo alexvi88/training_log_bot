@@ -38,24 +38,42 @@ def test_lift_growth_is_the_score_progression():
     # последних двух недель (148) против лучшего 4–6 недель назад (142).
     bench = [(56, 139), (49, 143), (42, 139), (35, 142), (28, 140), (21, 145), (13, 148), (6, 121)]
     rows = _rows({1: bench})
-    [(lift, sets)] = _lifts(rows)
+    found = _lifts(rows)
+    assert found.since_start_weeks is None  # окно оценки — «4 недели»
+    [(lift, sets)] = found.lifts
     assert lift.change_pct == pytest.approx((148 / 142 - 1) * 100)
     assert sets == 3 * 5  # подходы за [D-41, D]: пять тренировок
     day_score = ps.score_day(rows, sorted({r.day for r in rows}), ps.first_weeks_from_rows(rows, dt.date.min), D)
     assert [(lift.exercise_id, lift.change_pct)] == [(x.exercise_id, x.change_pct) for x in day_score.lifts]
 
 
-def test_newcomer_has_no_strength_until_the_score_rates_lifts():
-    # Четыре недели истории: оценка пишет «мало данных», и сила молчит тоже.
-    rows = _rows({1: [(n, 70 + (28 - n) * 0.6) for n in range(28, -1, -3)]})
-    assert _lifts(rows) == []
-    assert analytics.strength_index([]) is None
+def test_newcomer_compares_with_the_first_two_weeks_while_the_score_waits():
+    # 29 дней истории: оценка пишет «мало данных» (числа нет), а сила сравнивает
+    # лучший последних 14 дней с лучшим первых 14 дней движения.
+    series = [(n, 70 + (29 - n) * 0.6) for n in range(29, -1, -3)]
+    rows = _rows({1: series})
+    days = sorted({r.day for r in rows})
+    assert all(not lift.rated for lift in ps.score_day(rows, days, ps.first_weeks_from_rows(rows, dt.date.min), D).lifts)
+    found = _lifts(rows)
+    [(lift, sets)] = found.lifts
+    first_best = max(e for n, e in series if n >= 29 - 13)
+    last_best = max(e for n, e in series if n <= 13)
+    assert (lift.baseline, lift.current) == (first_best, last_best)
+    assert lift.change_pct == pytest.approx((last_best / first_best - 1) * 100)
+    assert found.since_start_weeks == 4
+    assert sets == 3 * len(series)
+
+
+def test_first_two_weeks_must_end_before_the_current_ones():
+    # Три недели истории: первые две недели наезжают на последние — сравнивать не с чем.
+    rows = _rows({1: [(n, 100.0 + 21 - n) for n in range(21, -1, -3)]})
+    assert _lifts(rows).lifts == []
 
 
 def test_bodyweight_reps_lifts_stay_out_of_strength():
     rows = _rows({1: [(n, 100.0) for n in range(56, -1, -4)]})
     reps = [ps.SetRow(r.workout_id, r.day, 2, "Подтягивания", None, "Спина", 0, ps.METRIC_REPS, 10) for r in rows]
-    assert [lift.exercise_id for lift, _ in _lifts(rows + reps)] == [1]
+    assert [lift.exercise_id for lift, _ in _lifts(rows + reps).lifts] == [1]
 
 
 def test_dropping_lifts_pull_the_index_down():

@@ -562,23 +562,22 @@ def _capture_lifts_title(monkeypatch):
     return captured
 
 
-async def test_newcomer_gets_no_lift_tiles_until_the_score_rates_lifts(fresh_db, user_id, monkeypatch):
-    """Пять недель истории: «Оценка» ещё пишет «мало данных» (прогрессия у
-    новичка — с 42 дней), и плиток роста нет тоже — одно движение не бывает
-    «+20%» на сводке и «сравню позже» в оценке."""
+async def test_newcomer_tiles_count_from_the_first_two_weeks(fresh_db, user_id, monkeypatch):
+    """Пять недель истории: «Оценка» ещё не сравнивает (прогрессия у новичка —
+    с 42 дней), а плитки — от первых двух недель, срок в заголовке реальный."""
     db = fresh_db
     captured = _capture_lifts_title(monkeypatch)
     workout_handlers._heatmap_cache.pop(user_id, None)
     today = dt.date.today()
     bench = await _own(db, user_id, BENCH)
     await _session(db, user_id, today - dt.timedelta(weeks=5), [(bench, 100, 5, 3)])
-    for offset in (25, 20, 15, 5):
+    for offset in (20, 15, 5):
         await _session(db, user_id, today - dt.timedelta(days=offset), [(bench, 120, 5, 3)])
 
     await workout_handlers._menu_view(user_id)
 
-    assert captured["lift_tiles"] == []
-    assert captured["lifts_title"] == ""
+    assert [tile[0] for tile in captured["lift_tiles"]] == [BENCH.upper()]
+    assert captured["lifts_title"] == formatting.menu_lifts_title(5)
 
 
 async def test_lift_needs_four_sessions_in_the_window(fresh_db, user_id, monkeypatch):

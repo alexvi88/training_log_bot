@@ -309,32 +309,32 @@ async def lift_growth(
     (`collect`) и на «Прогресс клиента» у тренера (coach_service.client_progress):
     приложение рисует оба одним видом, и цифры не должны разъезжаться.
 
-    Рост каждого движения — тот же, что в «Прогрессии» оценки
-    (progress_score.strength_lifts): одни окна, одна база, тот же e1RM, та же
-    калибровка новичка. Плитки (и столбики под числом — приложение рисует их
-    по плиткам) — выросшие из тех же движений, «растут: N» — их же счёт. Иначе
-    жим был «+25%» на доске и «мало данных» в оценке.
+    Рост каждого движения — progress_score.strength_lifts: есть «Прогрессия»
+    у оценки — ровно её числа (лучший за 2 недели против лучшего 4–6 недель
+    назад, заголовок «4 недели»); её ещё нет («мало данных») — лучший за 2
+    недели против лучшего первых двух недель движения, заголовок — сколько
+    недель реально прошло. Плитки (и столбики под числом — приложение рисует
+    их по плиткам) — выросшие из тех же движений, «растут: N» — их же счёт.
 
     `dates` — местные дни законченных тренировок, `shown_name` — как показать
     имя упражнения: тренеру каталожное — на его языке. Роста нет —
     `([], "", None)`."""
     if not dates:
         return [], "", None
-    lifts = await progress_score.collect_strength(
+    found = await progress_score.collect_strength(
         user_id, user, today, exclude_workout_ids=exclude_workout_ids
     )
+    weeks = found.since_start_weeks or LIFT_WINDOW_WEEKS
     growth = [
         (shown_name(lift.name), lift.baseline, lift.current, lift.exercise_id)
-        for lift, _sets in lifts
+        for lift, _sets in found.lifts
         if lift.change_pct >= analytics.STRENGTH_FLAT_PCT
     ]
     tiles = formatting.menu_lift_tiles(growth, user["unit"])
     return (
         tiles,
-        formatting.menu_lifts_title(LIFT_WINDOW_WEEKS) if tiles else "",
-        strength_json(
-            analytics.strength_index((lift.change_pct, sets) for lift, sets in lifts), LIFT_WINDOW_WEEKS
-        ),
+        formatting.menu_lifts_title(weeks) if tiles else "",
+        strength_json(analytics.strength_index((lift.change_pct, sets) for lift, sets in found.lifts), weeks),
     )
 
 

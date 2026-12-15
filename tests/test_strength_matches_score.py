@@ -1,6 +1,10 @@
 """«Сила за 4 недели» в «Прогрессе» (GET /v1/dashboard → lifts) и «Прогрессия»
 в «Оценке» (GET /v1/progress/score → lifts) — один расчёт роста движения.
 
+Есть «Прогрессия» у оценки — доска берёт ровно её числа. Её ещё нет («мало
+данных», числа нет) — доска сравнивает лучший последних 2 недель с лучшим
+первых 2 недель движения и называет реальный срок.
+
 Было: у демо-атлета с четырьмя неделями истории доска писала «жим 70 → 88,
 +25%», а оценка про тот же жим — «мало данных — сравню позже»: доска брала
 лучший до окна против лучшего в окне (а «Силу» — половину тренировок против
@@ -109,18 +113,42 @@ def _assert_agree(dash, score):
     assert strength["down"] == sum(1 for lift in rated.values() if lift["change_pct"] <= -1.0)
 
 
-async def test_newcomer_board_and_score_agree_on_too_little_data(fresh_db, client_factory):
-    """Как демо: 29 дней истории, жим 70 → 88. Оценка не сравнивает — доска
-    не показывает «+25%» тоже."""
+async def test_newcomer_board_counts_from_the_first_two_weeks(fresh_db, client_factory):
+    """Как демо: 29 дней истории, жим 70 → 88. Оценка ещё не сравнивает и
+    числа не показывает; доска не пропадает — рост от первых двух недель."""
     client = await _client(fresh_db, client_factory)
     ids, _ = await _seed(111, 29)
+    user = await db.get_user(111)
+    today = timeutil.user_today(user)
 
     dash, score = await _both(client)
 
-    bench = next(lift for lift in score if lift["exercise_id"] == ids["bench"])
-    assert bench["rated"] is False
-    assert dash["tiles"] == [] and dash["strength"] is None
-    _assert_agree(dash, score)
+    assert all(not lift["rated"] and lift["change_pct"] is None for lift in score)
+    strength = dash["strength"]
+    assert strength is not None
+    assert "4" in strength["title"]  # 29 дней — четыре недели с начала
+    # Сверка руками: лучший e1RM последних 14 дней против лучшего первых 14.
+    first_day = today - dt.timedelta(days=29)
+    changes = {}
+    for ex_id in ids.values():
+        sessions = [
+            (dt.date.fromisoformat(r["day"]), float(r["e1rm"]))
+            for r in await db.progress_score_sets(111, first_day.isoformat(), today.isoformat(), user["e1rm_formula"])
+            if r["exercise_id"] == ex_id
+        ]
+        base = max(e for day, e in sessions if day <= first_day + dt.timedelta(days=13))
+        cur = max(e for day, e in sessions if day >= today - dt.timedelta(days=13))
+        changes[ex_id] = (cur / base - 1) * 100, base, cur
+    up = [ex for ex, (c, _, _) in changes.items() if c >= 1.0]
+    down = [ex for ex, (c, _, _) in changes.items() if c <= -1.0]
+    assert (strength["lifts"], strength["up"], strength["down"]) == (4, len(up), len(down))
+    assert set(up) == {ids["bench"], ids["squat"]}
+    tiles = {t["exercise_id"]: t for t in dash["tiles"]}
+    assert set(tiles) == set(up)
+    for ex_id, tile in tiles.items():
+        change, base, cur = changes[ex_id]
+        assert tile["growth"] == f"+{round(change)}%"
+        assert tile["detail"] == f"{cur:.0f}кг vs {base:.0f}кг"
 
 
 async def test_board_uses_the_score_progression_per_lift(fresh_db, client_factory):
