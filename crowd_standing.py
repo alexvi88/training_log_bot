@@ -1,5 +1,7 @@
 """«Место в зале» — где лучший подход атлета стоит среди других атлетов
-дневника: «топ-35%» в жиме лёжа, гистограмма зала и следующий шаг.
+дневника: «сильнее 65%» в жиме лёжа, гистограмма зала и следующий шаг.
+Показ — одна рамка везде (список, карточка, сторис, итоги, сайт): «сильнее
+N%», N = 100 − top; внутри и в JSON (`top`) математика та же, что ниже.
 
 **Что сравнивается.** Одно число на атлета и упражнение — лучшее за
 WINDOW_DAYS дней той же меркой, что «Оценка» (`progress_score.metric_of`):
@@ -24,7 +26,8 @@ e1RM у упражнений с весом — тот же, что в истор
 
 - Любая показанная цифра стоит минимум на config.STANDING_MIN_ATHLETES (20, как у цифр сайта) атлетах; «топ-1%» —
   только при TOP1_MIN_USERS, иначе потолок «топ-5%». Проценты — с шагом 5
-  и вверх (ceil): «топ-35%» значит «не ниже 35%», не приукрашивая.
+  и вверх (ceil): «топ-35%» значит «не ниже 35%», не приукрашивая; на
+  экране это «сильнее 65%», потолки — «сильнее 99%» / «сильнее 95%».
 - Ниже середины места нет вовсе (решение владельца: «че людей
   расстраивать»): упражнение недоступно с причиной `below_median`, в
   списке `/v1/standing` его нет, карточка упражнения блок не рисует.
@@ -520,10 +523,11 @@ def standing_json(
         label = i18n.t("standing.label.best")
         hint = i18n.t("standing.hint.best")
     else:
-        label = i18n.t("standing.label.top", top=placement.top)
+        # Одна рамка везде — «сильнее N%», как в сторис и в итогах (владелец).
+        label = i18n.t("standing.label.stronger", stronger=100 - placement.top)
         hint = None
         if placement.to_next is not None and placement.next_top is not None:
-            hint = i18n.t("standing.hint.next", top=placement.next_top,
+            hint = i18n.t("standing.hint.next", stronger=100 - placement.next_top,
                           delta=_delta_text(placement.to_next, metric, used_basis, unit, best, bw_kg))
     return {
         "available": True, "reason": None, "exercise_id": exercise_id, "name": name,
@@ -657,7 +661,7 @@ async def finish_standing_json(workout: Any, user: Any) -> Optional[dict[str, An
     _key, identity, best, after, gained = best_pick
     hint = None
     if after.to_next is not None and after.next_top is not None:
-        hint = i18n.t("standing.hint.next", top=after.next_top,
+        hint = i18n.t("standing.hint.next", stronger=100 - after.next_top,
                       delta=_delta_text(after.to_next, best.metric, "abs", unit, best, None))
     shown = set_text(best, unit)
     # Сильнейший в корзине: над толпой «№1 в дневнике», и строка под ней не

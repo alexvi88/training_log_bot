@@ -177,7 +177,8 @@ async def test_ru_and_en_athletes_share_one_bucket(fresh_db):
     ru = await _me(fresh_db, "ru")
     ex = await athlete(fresh_db, ME, BENCH, 120)
     body = (await ru.get(f"/exercises/{ex}/standing")).json()
-    assert body["available"] and body["above_median"] and body["top"] and body["label"].startswith("топ-")
+    assert body["available"] and body["above_median"] and body["top"]
+    assert body["label"] == f"сильнее {100 - body['top']}%"
     assert len(body["histogram"]) == 20 and 0 <= body["you_bin"] < 20
     en = await _me(fresh_db, "en", uid=222)
     ex_en = await athlete(fresh_db, 222, BENCH, 120, name="Barbell Bench Press", lang="en")
@@ -185,6 +186,33 @@ async def test_ru_and_en_athletes_share_one_bucket(fresh_db):
     assert body_en["available"] and body_en["top"] == body["top"]
     assert not [s for s in _strings(body_en) if CYRILLIC.search(s)]
     assert "athletes" not in body and "athletes" not in body_en
+
+
+@pytest.mark.parametrize("lang,label,hint", [
+    ("ru", "сильнее {s}%", "и будешь сильнее {n}%."),
+    ("en", "stronger than {s}%", "and you're stronger than {n}%."),
+])
+async def test_label_and_hint_speak_one_frame_stronger_than(fresh_db, lang, label, hint):
+    """Одна рамка везде (владелец): метка списка/карточки и подсказка — «сильнее
+    N%», N = 100 − top, как в сторис и итогах; «топ-» наружу не уходит."""
+    k = config.STANDING_MIN_ATHLETES
+    await crowd(fresh_db, BENCH, _spread(k * 2))
+    client = await _me(fresh_db, lang)
+    ex = await athlete(fresh_db, ME, BENCH, 105, name=seed_data.localized_exercise_name(BENCH, lang))
+    body = (await client.get(f"/exercises/{ex}/standing")).json()
+    assert body["available"] and not body["best"]
+    assert body["stronger_than"] == 100 - body["top"]
+    assert body["label"] == label.format(s=body["stronger_than"])
+    assert body["hint"] and body["hint"].endswith(hint.format(n=body["stronger_than"] + 5))
+    for text in (body["label"], body["hint"]):
+        assert "топ" not in text.lower() and "top" not in text.lower()
+
+
+def test_caps_read_as_stronger_than_99_and_95():
+    """Потолки «топ-1%» / «топ-5%» звучат как «сильнее 99%» / «сильнее 95%»."""
+    for top, shown in ((1, "сильнее 99%"), (5, "сильнее 95%")):
+        assert i18n.t_in("ru", "standing.label.stronger", stronger=100 - top) == shown
+    assert i18n.t_in("en", "standing.label.stronger", stronger=99) == "stronger than 99%"
 
 
 async def test_below_median_label_and_threshold(fresh_db):
