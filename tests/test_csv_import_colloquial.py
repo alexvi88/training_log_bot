@@ -283,7 +283,10 @@ async def test_notes_ru_then_en_do_not_split_history_in_the_bot(fresh_db, user_i
     assert await state.get_state() == ImportFlow.confirming
     await csv_import.import_save(_callback(user_id, "imp:save"), state)
     own = {r["name"]: r for r in await _own(db, user_id)}
-    assert set(own) == {"жим", "присед"}
+    # Узнанное в каталоге бот заводит под именем каталога (как приложение с
+    # catalog_names), «присед» из файла остаётся привязкой.
+    assert set(own) == {"жим", "Присед со штангой"}
+    own["присед"] = own["Присед со штангой"]
     assert own["присед"]["original_name"] == "Присед со штангой"
 
     state = await _bot_file(user_id, "date,exercise,weight,reps\n2026-12-08,bench,80,5\n2026-12-08,squat,100,5\n")

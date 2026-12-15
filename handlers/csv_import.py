@@ -1653,6 +1653,38 @@ def default_decisions(matches: dict[str, NameMatch]) -> dict[str, dict]:
     return out
 
 
+def name_by_catalog(decisions: dict[str, dict], lang: Optional[str] = None) -> dict[str, dict]:
+    """«Узнанные — по каталогу» (catalog_names у /v1, у бота — по умолчанию):
+    каждому решению «шаблон» — имя шаблона на языке атлета в display_name,
+    и materialize_decisions заведёт новое упражнение под ним, а имя из файла
+    оставит привязкой. Идентичность (original_name) та же; нераспознанные и
+    уже свои упражнения не трогаются. Возвращает копию — состояние не меняет."""
+    lang = lang or i18n.get_lang()
+    out: dict[str, dict] = {}
+    for name, decision in decisions.items():
+        if decision.get("kind") == "template":
+            decision = {**decision, "display_name": seed_data.localized_exercise_name(decision["template"], lang)}
+        out[name] = decision
+    return out
+
+
+async def catalog_renames(user_id: int, decisions: dict[str, dict]) -> dict[str, str]:
+    """Имя из файла → имя каталога, под которым импорт заведёт новое
+    упражнение (по решениям после name_by_catalog). Что уже есть у атлета той
+    же идентичностью, ляжет в его упражнение — переименования там нет."""
+    owners = await _identity_owners(user_id)
+    out: dict[str, str] = {}
+    for name, decision in decisions.items():
+        shown = decision.get("display_name")
+        if decision.get("kind") != "template" or not shown:
+            continue
+        if search_terms.fold(decision["template"]) in owners:
+            continue
+        if search_terms.fold(shown) != search_terms.fold(name):
+            out[name] = shown
+    return out
+
+
 def resolved_ids(decisions: dict[str, dict]) -> dict[str, int]:
     """Имя → id для уже существующих упражнений (остальные заведёт сохранение)."""
     return {n: d["id"] for n, d in decisions.items() if d.get("kind") == "existing"}
@@ -2278,6 +2310,12 @@ def _decisions_from_state(data: dict) -> dict[str, dict]:
     decisions = dict(data.get("imp_decisions") or {})
     for name, ex_id in (data.get("imp_resolved") or {}).items():
         decisions.setdefault(name, {"kind": "existing", "id": ex_id})
+    # Узнанное в каталоге — под именем каталога на языке атлета, как у
+    # приложения с включённым «Перевести названия» (catalog_names): иначе
+    # «Bench Press (Barbell)» встаёт в выборе рядом с «📋 Жим штанги лёжа».
+    # «Оставить имена из файла» на подтверждении — imp_file_names.
+    if not data.get("imp_file_names"):
+        decisions = name_by_catalog(decisions)
     return decisions
 
 
@@ -2333,10 +2371,17 @@ async def _render_confirmation_page(event, state: FSMContext, page: int) -> None
     total_pages = max(1, -(-len(order) // IMPORT_PAGE_SIZE))
     page = max(0, min(page, total_pages - 1))
     start = page * IMPORT_PAGE_SIZE
+    file_names = bool(data.get("imp_file_names"))
+    # Что узнано в каталоге и встанет под его именем — считается всегда, чтобы
+    # переключатель был виден и в режиме «имена из файла».
+    renames = await catalog_renames(
+        event.from_user.id, _decisions_from_state({**data, "imp_file_names": False}),
+    )
+    shown = {} if file_names else renames
     entries = [
         (
             dt.date.fromisoformat(workouts[i]["date"]),
-            [e["name"] for e in workouts[i]["entries"]],
+            [shown.get(e["name"], e["name"]) for e in workouts[i]["entries"]],
             i in dup,
             _session_label(workouts[i]),
         )
@@ -2351,17 +2396,43 @@ async def _render_confirmation_page(event, state: FSMContext, page: int) -> None
         extra = _report_lines(data.get("imp_view_stats") or {})
         if new_count == 0:
             extra.insert(0, i18n.t("import.all_already_there"))
+        elif renames:
+            extra.insert(0, _renames_block(renames, file_names))
         if extra:
             text += "\n\n" + "\n".join(extra)
     if new_count == 0:
         kb = keyboards.csv_import_all_duplicates_keyboard(page, total_pages)
     else:
-        kb = keyboards.csv_import_page_keyboard(page, total_pages, new_count, len(dup))
+        kb = keyboards.csv_import_page_keyboard(
+            page, total_pages, new_count, len(dup),
+            catalog_names=(not file_names) if renames else None,
+        )
     await state.update_data(imp_confirm_page=page)
     if isinstance(event, CallbackQuery):
         await ui.safe_edit(event, text, reply_markup=kb, parse_mode="HTML")
     else:
         await event.answer(text, reply_markup=kb, parse_mode="HTML")
+
+
+IMPORT_RENAMES_SHOWN = 6
+
+
+def _renames_block(renames: dict[str, str], file_names: bool) -> str:
+    """«Bench Press (Barbell) → Жим штанги лёжа» — под каким именем узнанное
+    встанет в дневник; в режиме «имена из файла» — одна строка об этом."""
+    if file_names:
+        return i18n.t("import.catalog_names_off")
+    pairs = list(renames.items())
+    lines = [i18n.t("import.catalog_names_header")]
+    lines.extend(
+        f"• {escape(src, quote=False)} → {escape(dst, quote=False)}"
+        for src, dst in pairs[:IMPORT_RENAMES_SHOWN]
+    )
+    rest = len(pairs) - IMPORT_RENAMES_SHOWN
+    if rest > 0:
+        lines.append(i18n.t("import.catalog_names_more", n=rest))
+    lines.append(i18n.t("import.catalog_names_hint"))
+    return "\n".join(lines) + "\n"
 
 
 async def _prepare(user_id: int, data: dict) -> tuple[list[dict], set[int], dict]:
@@ -2397,6 +2468,16 @@ async def show_confirmation(event, state: FSMContext) -> None:
 async def import_confirm_page(callback: CallbackQuery, state: FSMContext):
     page = int(callback.data.split(":")[2])
     await _render_confirmation_page(callback, state, page)
+    await callback.answer()
+
+
+@router.callback_query(StateFilter(ImportFlow.confirming), F.data == "imp:names")
+async def import_toggle_names(callback: CallbackQuery, state: FSMContext):
+    """«Оставить имена из файла» ⇄ «Назвать по каталогу» — как тумблер
+    «Перевести названия» в превью приложения; по умолчанию — по каталогу."""
+    data = await state.get_data()
+    await state.update_data(imp_file_names=not data.get("imp_file_names"))
+    await _render_confirmation_page(callback, state, data.get("imp_confirm_page") or 0)
     await callback.answer()
 
 
