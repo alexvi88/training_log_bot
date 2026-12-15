@@ -1420,6 +1420,19 @@ async def match_exercise_names(
                 exact_templates[n] = alias_rows[t]
     catalog = None
     plain: list[str] = []
+    # Свои упражнения БЕЗ идентичности каталога («жим», «присед», заведённые
+    # руками или прошлым импортом): межъязыковых синонимов у них нет, и без
+    # этого шага «bench» их не видел и молча заводился рядом (_SharedTemplates).
+    vague = None
+    if own:
+        templates = [t for t in await db.list_all_exercise_templates() if t["user_id"] is None]
+        catalog_folds = {search_terms.fold(t["name"]) for t in templates}
+        vague_rows = [r for r in own if search_terms.fold(r["original_name"] or "") not in catalog_folds]
+        if vague_rows:
+            vague = _SharedTemplates(templates, vague_rows)
+
+    def _vague_for(name: str, template_name: Optional[str] = None) -> list:
+        return vague.candidates_for(name, template_name) if vague is not None else []
 
     for name in remaining:
         groups = search_terms.query_groups(name)
@@ -1430,10 +1443,11 @@ async def match_exercise_names(
                 out[name] = NameMatch(exercise_id=owner, candidates=[owner], via="identity")
                 continue
             _, similar = _pick(name, groups, own, lambda r: own_texts[r["id"]]) if groups else (None, [])
-            if similar:
+            candidates = _merge_candidates(similar, _vague_for(name, template["name"]))
+            if candidates:
                 out[name] = NameMatch(
                     template_name=template["name"], needs_choice=True, via="similar",
-                    candidates=[r["id"] for r in similar[:MAX_MATCH_CANDIDATES]],
+                    candidates=candidates,
                 )
             else:
                 out[name] = NameMatch(template_name=template["name"], via="template")
@@ -1458,6 +1472,11 @@ async def match_exercise_names(
             out[name] = NameMatch(
                 template_name=template_name, candidates=candidates, needs_choice=True, via="similar",
             )
+        elif vague_candidates := _vague_for(name, template_name):
+            out[name] = NameMatch(
+                template_name=template_name, needs_choice=True, via="similar",
+                candidates=_merge_candidates([], vague_candidates),
+            )
         elif template_name is not None:
             out[name] = NameMatch(template_name=template_name, via="template")
         else:
@@ -1467,6 +1486,55 @@ async def match_exercise_names(
     if use_model and plain:
         await refine_with_model(user_id, out, plain, identity_owner, charge=charge)
     return {n: out[n] for n in unique}
+
+
+class _SharedTemplates:
+    """Своё упражнение без идентичности каталога — кандидат для имени из
+    файла, если оба указывают хотя бы на один общий шаблон каталога: словарём
+    имён (seed_data.import_catalog_identity: «присед» → «Присед со штангой»)
+    или словами — все слова имени есть в названии шаблона на одном из языков
+    («жим» и «bench» оба ⊂ «Жим штанги лёжа»/«Barbell Bench Press»). Так
+    старое своё «жим» спрашивается для «bench», а «присед» — для «squat».
+    Только кандидаты (needs_choice): решает человек, молча не сливается."""
+
+    def __init__(self, templates, rows):
+        self._texts = [
+            (t["name"], [search_terms.fold(x) for x in _template_texts(t)]) for t in templates
+        ]
+        self._rows = [
+            (r, self.templates_of([v for v in (r["display_name"], r["name"]) if v])) for r in rows
+        ]
+
+    def templates_of(self, names: list[str]) -> set[str]:
+        found: set[str] = set()
+        for name in names:
+            identity = seed_data.import_catalog_identity(name)
+            if identity:
+                found.add(identity)
+            groups = _profile(name)[1]
+            if not groups:
+                continue
+            for template, folded in self._texts:
+                if any(all(any(v in f for v in variants) for variants in groups) for f in folded):
+                    found.add(template)
+        return found
+
+    def candidates_for(self, name: str, template_name: Optional[str] = None) -> list:
+        """Имя из файла узнано шаблоном — сверяем только с ним («squat» →
+        «Присед со штангой», и своё «жим» из-за «Присед с жимом» не всплывает);
+        не узнано («bench» — штанга, гантели, наклонная) — со всеми шаблонами,
+        где есть все его слова; первыми — у кого общих шаблонов больше («жим» для
+        «bench» раньше «присед» из-за одного «Присед с гантелями на скамью»)."""
+        wanted = {template_name} if template_name else self.templates_of([name])
+        shared = [(len(templates & wanted), row) for row, templates in self._rows]
+        return [row for n, row in sorted(shared, key=lambda p: -p[0]) if n]
+
+
+def _merge_candidates(similar: list, extra: list) -> list[int]:
+    """id кандидатов без повторов: сначала похожие словами, потом свои без
+    идентичности с общим шаблоном (_SharedTemplates); не больше MAX_MATCH_CANDIDATES."""
+    ids = list(dict.fromkeys([r["id"] for r in similar] + [r["id"] for r in extra]))
+    return ids[:MAX_MATCH_CANDIDATES]
 
 
 async def _identity_owners(user_id: int) -> dict[str, int]:
