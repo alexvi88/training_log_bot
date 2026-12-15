@@ -2378,6 +2378,36 @@ async def pick_existing_exercise(callback: CallbackQuery, state: FSMContext):
 _NOT_A_COMMAND = ~F.text.startswith("/")
 
 
+async def park_set_until_exercise(message: Message, state: FSMContext, line: str) -> None:
+    """Подход, набранный, пока упражнение не открыто, — паркуем и пишем сразу
+    после выбора упражнения (`_log_pending_set_input`); подсказка и ввод
+    растворятся сами. Один путь у подбора упражнения, у экрана между
+    упражнениями (idle, в том числе «📋 План на сегодня») и у fallback, который
+    вернул потерянную тренировку на экран."""
+    await state.update_data(pending_set_input=line)
+    parsed = parse_sets_line(line)
+    if all(ps.weight_omitted for ps in parsed):
+        hint = i18n.t("workout.pick_exercise_first")
+    else:
+        hint = i18n.t("workout.set_waits_for_exercise", set=_set_preview(line))
+    await _reply_transient(message, hint)
+
+
+@router.message(
+    StateFilter(WorkoutFlow.idle), F.text, _NOT_A_COMMAND, F.text.func(lambda t: _looks_like_a_set(t.strip()))
+)
+async def idle_set_input(message: Message, state: FSMContext):
+    """«60 8» на экране между упражнениями: после «✅ Завершить упражнение» и
+    на «📋 План на сегодня» дня программы.
+
+    Тренировка идёт, а упражнение не открыто. Своего текстового обработчика у
+    idle не было, и подход проваливался в fallback — тот отвечал «Сначала
+    начни тренировку» посреди тренировки. Теперь — как в подборе упражнения:
+    подход ждёт выбора, а кнопки экрана (план, «как в прошлый раз», недавние,
+    «➕ Упражнение») его и запишут."""
+    await park_set_until_exercise(message, state, message.text.strip())
+
+
 @router.message(
     StateFilter(WorkoutFlow.picking_group, WorkoutFlow.picking_exercise), F.text, _NOT_A_COMMAND
 )
@@ -2390,15 +2420,8 @@ async def pick_exercise_search(message: Message, state: FSMContext):
         # Приветствие обещает «подход пишешь строкой — 100 8», а первое же
         # действие новичка приводит сюда, где упражнения ещё нет. Раньше «100 8»
         # уходило в поиск и возвращалось «ничего не нашлось» — инструкция
-        # выглядела враньём. Подход паркуем и пишем сразу после выбора
-        # упражнения (_log_pending_set_input); подсказка и ввод растворятся сами.
-        await state.update_data(pending_set_input=query)
-        parsed = parse_sets_line(query)
-        if all(ps.weight_omitted for ps in parsed):
-            hint = i18n.t("workout.pick_exercise_first")
-        else:
-            hint = i18n.t("workout.set_waits_for_exercise", set=_set_preview(query))
-        await _reply_transient(message, hint)
+        # выглядела враньём.
+        await park_set_until_exercise(message, state, query)
         return
     # «жим лёжа 100 8» — название и подход одной строкой: ищем по названию, а
     # подход записываем сразу после выбора. Иначе поиск по всей строке ничего
@@ -4117,6 +4140,9 @@ async def live_next_planned(callback: CallbackQuery, state: FSMContext):
         await callback.answer()
         return
     await callback.answer()
+    # Подход, написанный на экране между упражнениями (idle_set_input), — в
+    # упражнение, которое человек сейчас открыл.
+    await _log_pending_set_input(callback.bot, state, callback.from_user.id)
 
 
 # Тексты читаются из каталога при каждом вызове, а не застывают константой
@@ -4190,6 +4216,7 @@ async def live_plan_pick(callback: CallbackQuery, state: FSMContext):
         await callback.answer(i18n.t("workout.exercise_no_longer_planned"))
         return
     await callback.answer()
+    await _log_pending_set_input(callback.bot, state, callback.from_user.id)
 
 
 @router.callback_query(StateFilter(WorkoutFlow.idle), F.data == "live:plan:back")
@@ -4205,6 +4232,9 @@ async def live_plan_back(callback: CallbackQuery, state: FSMContext):
 
 @router.callback_query(StateFilter(WorkoutFlow.idle), F.data == "live:finish_workout")
 async def live_finish_workout(callback: CallbackQuery, state: FSMContext):
+    # Подход, припаркованный на экране между упражнениями, упражнения так и не
+    # дождался — человек закончил. Не должен лечь в следующую тренировку.
+    await state.update_data(pending_set_input=None)
     data = await state.get_data()
     workout_id = data["workout_id"]
     exercise_ids = await db.list_exercise_ids_for_workout(workout_id)

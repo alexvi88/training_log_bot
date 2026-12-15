@@ -930,6 +930,7 @@
   "fallback.media_unclear": "Didn't catch that 🤔 If it's about training, I can ask the coach — hit “{btn}”",
   "fallback.looks_like_set": "Looks like a set. Start a workout first — hit “{btn}” below.",
   "fallback.workout_recovered": "Your workout is right here — screen's back. Tap again.",
+  "fallback.set_workout_resumed": "Your workout's still on — screen's back. Check the exercise up top and send the set again, I'll log it.",
   "fallback.stale_button": "That button's done its job — opened the menu instead.",
   "feedback.cancel_alert": "Left feedback mode",
   "feedback.done_alert": "Thanks for the feedback!",

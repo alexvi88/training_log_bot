@@ -176,6 +176,22 @@ async def test_forwarded_post_reaches_factcheck_even_mid_ai_chat(dispatcher, mon
         await fsm.clear()
 
 
+async def test_set_on_the_screen_between_exercises_stays_in_the_workout(dispatcher):
+    """Регрессия: после «✅ Завершить упражнение» и на «📋 План на сегодня»
+    (оба — WorkoutFlow.idle) «60 8» уходило в fallback, и тот посреди
+    тренировки отвечал «Сначала начни тренировку»."""
+    from fsm import WorkoutFlow
+
+    fsm = _fsm(dispatcher)
+    await fsm.set_state(WorkoutFlow.idle)
+    try:
+        assert await _feed(dispatcher, "60 8") == ["handlers.workout.idle_set_input"]
+        # Не подход — прежняя дорога: обработчик ловит только подходы.
+        assert await _feed(dispatcher, "что дальше") == ["handlers.fallback.unhandled_text"]
+    finally:
+        await fsm.clear()
+
+
 @pytest.mark.filterwarnings("ignore::pytest.PytestWarning")
 def test_no_callback_can_fall_through_the_routers(dispatcher):
     """Регрессия на «бот залип»: перехватчик кнопок обязан существовать и обязан

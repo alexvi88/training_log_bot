@@ -28,7 +28,8 @@ import activity_log
 import ai_trainer
 import db
 import i18n
-from fsm import AITrainerFlow
+import ui
+from fsm import AITrainerFlow, WorkoutFlow
 
 # Функции, а не текстовые константы — см. комментарий над импортом
 # ai_trainer_handlers в handlers/persistent_menu.py: константа, взятая по
@@ -216,6 +217,33 @@ def _is_greeting(text: str) -> bool:
     return text.lower().replace("ё", "е").strip(_GREETING_STRIP) in _GREETINGS
 
 
+async def _resume_workout_for_set(message: Message, state: FSMContext, text: str) -> bool:
+    """Подход при живой тренировке, но без её состояния — вернуть трекер.
+
+    Сюда «60 8» доходит, когда экран тренировки уже не тот, что в FSM: ушёл в
+    меню, к настройкам, в историю, а тренировка в базе жива. Раньше ответом
+    было «Сначала начни тренировку» — посреди тренировки. Возвращаем экран тем
+    же `_enter_live`, что и «Продолжить тренировку». Упражнение не открыто —
+    подход ждёт выбора тем же путём, что в подборе (`park_set_until_exercise`).
+    Открыто — пишем не наугад: какое упражнение активно после потери состояния,
+    известно лишь по догадке из базы, поэтому просим повторить подход уже на
+    экране, где упражнение видно.
+    """
+    workout = await db.get_active_workout(message.from_user.id)
+    if workout is None:
+        return False
+    from handlers.workout import _enter_live, park_set_until_exercise
+
+    await _enter_live(
+        persistent_menu._MessageAsCallback(message), state, workout["id"], delete_message=False
+    )
+    if await state.get_state() == WorkoutFlow.idle.state:
+        await park_set_until_exercise(message, state, text)
+    else:
+        await ui.reply_transient(message, i18n.t("fallback.set_workout_resumed"))
+    return True
+
+
 @router.message()
 async def unhandled_text(message: Message, state: FSMContext) -> None:
     if message.content_type not in _HUMAN_CONTENT:
@@ -238,6 +266,8 @@ async def unhandled_text(message: Message, state: FSMContext) -> None:
         from handlers.workout import _looks_like_a_set
 
         if _looks_like_a_set(text):
+            if await _resume_workout_for_set(message, state, text):
+                return
             kb = InlineKeyboardMarkup(inline_keyboard=[[
                 InlineKeyboardButton(
                     text=i18n.t("btn.start_workout_caps"), callback_data="menu:start_workout"

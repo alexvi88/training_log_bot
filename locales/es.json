@@ -930,6 +930,7 @@
   "fallback.media_unclear": "No entendí 🤔 Si es sobre entrenamiento, puedo preguntarle al entrenador — toca “{btn}”",
   "fallback.looks_like_set": "Parece una serie. Empieza un entrenamiento primero — toca “{btn}” abajo.",
   "fallback.workout_recovered": "Tu entrenamiento está aquí — la pantalla volvió. Toca otra vez.",
+  "fallback.set_workout_resumed": "Tu entrenamiento sigue — la pantalla volvió. Revisa el ejercicio de arriba y manda la serie otra vez, la anoto.",
   "fallback.stale_button": "Ese botón ya hizo su trabajo — te abrí el menú.",
   "feedback.cancel_alert": "Saliste del modo comentarios",
   "feedback.done_alert": "¡Gracias por los comentarios!",

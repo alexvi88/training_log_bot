@@ -930,6 +930,7 @@
   "fallback.media_unclear": "Nicht verstanden 🤔 Wenn’s ums Training geht, kann ich den Coach fragen — drück „{btn}“",
   "fallback.looks_like_set": "Sieht nach einem Satz aus. Starte erst ein Training — drück unten „{btn}“.",
   "fallback.workout_recovered": "Dein Training ist noch da — ich hab den Bildschirm zurückgeholt. Tipp noch mal.",
+  "fallback.set_workout_resumed": "Dein Training läuft noch — ich hab den Bildschirm zurückgeholt. Check die Übung oben und schick den Satz noch mal, ich trag ihn ein.",
   "fallback.stale_button": "Der Button hat ausgedient — ich hab stattdessen das Menü geöffnet.",
   "feedback.cancel_alert": "Feedback-Modus verlassen",
   "feedback.done_alert": "Danke fürs Feedback!",

@@ -79,12 +79,37 @@ def _tokens(text: str) -> list[str]:
     return _WORD_RE.findall(search_terms.fold(text))
 
 
+# Обычные слова, которые целиком сидят в начале названия упражнения и потому
+# проходят по префиксу, хотя окончанием их хвост не назовёшь: «угол» наклона
+# скамьи — не «Уголок», «escala» (шкала) — не «Escalador», «pés paralelos» —
+# не брусья «Paralelas», «step by step» — не «Stepper». Сверка по словам
+# ответа: само название упражнения так никогда не пишется, а точное
+# совпадение (`a == b`) список не трогает. Растёт по фактам (прогон
+# текстов каталогов против коротких имён — см. тест), а не по догадке.
+_NOT_EXERCISE_WORDS = {
+    "угол", "escala", "paralelo", "paralelos", "prancheta", "step", "lauf", "sini",
+}
+
+# С чего может начинаться окончание, когда оба слова расходятся после общей
+# основы («тяга»/«тяги», «гантель»/«гантели», «flexión»/«flexiones»): гласная,
+# «й»/«ь» и «s» множественного числа. Расхождение на согласной — это уже
+# другой корень, а не другая форма: «бери»/«берпи», «burn»/«burpee»,
+# «скан»/«скакалка», «trace»/«tractions».
+_ENDING_STARTS = frozenset("aeiouyаеиоуыэюяйьъs")
+
+# Окончание длиннее трёх букв у разошедшихся слов не бывает («ями», «ами»,
+# «ing»): «button»/«butterfly», «abdomen»/«abdominal» — разные слова.
+_MAX_DIVERGENT_ENDING = 3
+
+
 def _same_word(a: str, b: str) -> bool:
     """Одно и то же слово с точностью до окончания — русского или английского:
     сравнение по общему префиксу не привязано к алфавиту, поэтому «squat»/
     «squats» проходят тем же путём, что и «тяга»/«тяги»."""
     if a == b:
         return True
+    if a in _NOT_EXERCISE_WORDS or b in _NOT_EXERCISE_WORDS:
+        return False
     shorter = min(len(a), len(b))
     if shorter < _MIN_STEM_WORD:
         return False
@@ -95,7 +120,19 @@ def _same_word(a: str, b: str) -> bool:
     # («тяга»/«тяги»): разреши две — и «плюс» сойдётся с «планкой» на общих
     # «пл», а «приём» с «приседом» на «при».
     max_ending = 1 if shorter <= _MIN_STEM_WORD + 1 else 2
-    return common >= shorter - max_ending
+    if common < shorter - max_ending:
+        return False
+    if common == shorter:
+        # Одно слово целиком сидит в начале другого: «присед»/«приседания».
+        return True
+    # Разошлись оба: хвосты обязаны быть окончаниями. Живой прогон поймал
+    # «бери гантели» → кнопка «Берпи»: общие «бер», а дальше «и» против «пи».
+    tail_a, tail_b = a[common:], b[common:]
+    return (
+        tail_a[0] in _ENDING_STARTS
+        and tail_b[0] in _ENDING_STARTS
+        and max(len(tail_a), len(tail_b)) <= _MAX_DIVERGENT_ENDING
+    )
 
 
 def _matches_at(haystack: list[str], start: int, needle: list[str]) -> bool:
