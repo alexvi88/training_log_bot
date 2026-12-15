@@ -1766,7 +1766,10 @@ async def _suspicious_line_answer(
     )
     today = await db.list_sets_for_workout_exercise(workout["id"], exercise_id)
     today_sets = [(r["weight"], r["reps"]) for r in today]
-    prev_weight = today[-1]["weight"] if today else (session[0]["weight"] if session else 0.0)
+    # Голые повторы первым подходом — рабочий вес прошлого раза, тем же
+    # правилом, что запишет db.store_parsed_sets (analytics.working_set).
+    working = analytics.working_set(session)
+    prev_weight = today[-1]["weight"] if today else (working["weight"] if working else 0.0)
     resolved = []
     for ps in parsed:
         weight = prev_weight if (ps.weight_omitted and prev_weight) else ps.weight
