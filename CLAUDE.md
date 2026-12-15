@@ -44,7 +44,7 @@ Telegram-бот — дневник тренировок с AI-тренером (
 Воронка по источникам — админская команда `/growth` (там же «кто приводит» за
 окно, `db.top_referrers`). Воронка приглашений — строки сводки `invite_*`
 (экран «Пригласить»: события `invite_open`/`invite_share`/`invite_copy`,
-`source` menu|achievements; просмотры `/i/ref_*` — счётчик сайта ключом
+`source` menu|achievements|finish — итоги первой тренировки; просмотры `/i/ref_*` — счётчик сайта ключом
 `/i/ref`, без id), а главное — реальные приходы: `referral_signups[_tg|_ios]`
 (бот `?start=ref_<id>` и приложение `POST /v1/me/referral`) и
 `referral_trained` (закончил тренировку у нас в `REFERRAL_TRAINED_DAYS`).
