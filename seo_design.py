@@ -586,10 +586,12 @@ body.embed .tool { margin-top: 0; }
     100% { transform: translateX(0) scaleX(-1); }
   }
 }
-.board { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, auto)); gap: var(--s3) var(--s5); padding: var(--s4) var(--s5); border-radius: 6px; background: #12201a; border: 6px solid #5a3a22; box-shadow: 0 12px 30px -10px rgba(0,0,0,.7); color: #e8f1e6; }
+.board { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3) 12px; padding: var(--s4) var(--s5); border-radius: 6px; background: #12201a; border: 6px solid #5a3a22; box-shadow: 0 12px 30px -10px rgba(0,0,0,.7); color: #e8f1e6; }
 .board-h { grid-column: 1 / -1; font: 10px/1.4 var(--pixel); letter-spacing: .05em; color: #ffd23f; }
-.board div { display: grid; gap: 4px; }
-.board-n { font: 22px/1 var(--pixel); color: #fff; }
+.board div { display: grid; gap: 4px; min-width: 0; }
+/* Pixel font is wide: on a phone "1327" and "539" at 22px ran together into "1327539".
+   Size follows the screen width; each number stays in its own cell, no wrapping. */
+.board-n { font: clamp(13px, 3.9vw, 22px)/1.1 var(--pixel); color: #fff; white-space: nowrap; }
 .board small { font-size: 13px; color: #b9cdb5; }
 .board-note { grid-column: 1 / -1; font-size: 12px !important; }
 /* feature pages: text left, visual right */
