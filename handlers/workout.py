@@ -1110,7 +1110,6 @@ def _try_claim_weight_confirm(user_id: int) -> bool:
 # комментарии (formatting.menu_lifts_title), и ломать их переездом незачем —
 # значение по-прежнему одно на обоих потребителей сводки, бота и REST.
 _LIFT_WINDOW_WEEKS = dashboard_data.LIFT_WINDOW_WEEKS
-_LIFT_FALLBACK_WINDOW_WEEKS = dashboard_data.LIFT_FALLBACK_WINDOW_WEEKS
 
 
 async def _menu_view(user_id: int) -> tuple[str, bytes | None]:

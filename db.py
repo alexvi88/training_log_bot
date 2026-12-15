@@ -7939,35 +7939,6 @@ async def exercise_e1rm_growth(
     return row["before_max"], row["window_max"]
 
 
-async def exercise_session_e1rms(
-    user_id: int,
-    exercise_id: int,
-    start_date: str,
-    end_date: str,
-    formula: str = "epley",
-    *,
-    tz_offset: Optional[int] = None,
-    exclude_workout_ids: Iterable[int] = (),
-) -> list[tuple[dt.date, float]]:
-    """(местный день, лучший e1RM) каждой законченной тренировки с упражнением
-    в окне (включительно), по времени — ряд для «Силы за N недель»
-    (analytics.strength_index): там сравниваются лучшие первых и последних
-    двух недель окна."""
-    day = _local_day("w.started_at", await _tz_offset_of(user_id, tz_offset))
-    without, without_params = _without_workouts(exclude_workout_ids)
-    cur = await conn().execute(
-        f"SELECT MAX({_e1rm_sql(formula)}) AS best, MIN({day}) AS day "
-        "FROM sets s "
-        "JOIN workout_blocks b ON b.id = s.block_id "
-        "JOIN workouts w ON w.id = b.workout_id "
-        "WHERE w.user_id = ? AND w.status = 'finished' "
-        f"AND s.exercise_id = ? AND s.reps > 0 AND {day} BETWEEN ? AND ?{without} "
-        "GROUP BY w.id ORDER BY MIN(w.started_at), w.id",
-        (user_id, exercise_id, start_date, end_date, *without_params),
-    )
-    return [(dt.date.fromisoformat(r["day"]), float(r["best"] or 0)) for r in await cur.fetchall()]
-
-
 def progress_score_sets_sql(tz_offset: int, formula: str = "epley") -> str:
     """SQL подходов «Оценки» — параметры (user_id, start_date, end_date).
     Отдельно от progress_score_sets, чтобы калибровочный скрипт
@@ -7990,8 +7961,9 @@ def progress_score_sets_sql(tz_offset: int, formula: str = "epley") -> str:
     )
 
 
-def exercise_first_two_weeks_sql(tz_offset: int, formula: str = "epley") -> str:
-    """SQL первых двух недель каждого упражнения — параметр (user_id)."""
+def exercise_first_two_weeks_sql(tz_offset: int, formula: str = "epley", without: str = "") -> str:
+    """SQL первых двух недель каждого упражнения — параметр (user_id), за ним
+    параметры `without` (_without_workouts), если он есть."""
     day = _local_day("w.started_at", tz_offset)
     return (
         "WITH x AS ("
@@ -7999,7 +7971,7 @@ def exercise_first_two_weeks_sql(tz_offset: int, formula: str = "epley") -> str:
         "  FROM sets s "
         "  JOIN workout_blocks b ON b.id = s.block_id "
         "  JOIN workouts w ON w.id = b.workout_id "
-        "  WHERE w.user_id = ? AND w.status = 'finished' AND s.reps > 0"
+        f"  WHERE w.user_id = ? AND w.status = 'finished' AND s.reps > 0{without}"
         "), f AS (SELECT ex, MIN(d) AS first_day FROM x GROUP BY ex) "
         "SELECT f.ex, f.first_day, MAX(x.e) AS best, MAX(x.r) AS best_reps, "
         "       e.original_name, e.bodyweight_load FROM f "
@@ -8010,29 +7982,34 @@ def exercise_first_two_weeks_sql(tz_offset: int, formula: str = "epley") -> str:
 
 
 async def progress_score_sets(
-    user_id: int, start_date: str, end_date: str, formula: str = "epley", *, tz_offset: Optional[int] = None
+    user_id: int, start_date: str, end_date: str, formula: str = "epley", *, tz_offset: Optional[int] = None,
+    exclude_workout_ids: Iterable[int] = (),
 ) -> list[aiosqlite.Row]:
     """Подходы законченных тренировок окна [start_date, end_date] (местные дни) —
     сырьё «Оценки» (progress_score). Строка на подход с повторами: местный
     день, повторы, упражнение (имя на показ, идентичность каталога, режим своего веса),
     группа — только встроенная (`group_name` NULL у своей группы атлета) и e1RM
     по формуле атлета (_e1rm_sql, тот же расчёт, что у рекордов и прогресса).
-    Перенесённые тренировки входят: это история атлета, а не опыт с нашим вводом."""
+    Перенесённые тренировки входят: это история атлета, а не опыт с нашим вводом.
+    `exclude_workout_ids` — как у сводки (тренировка ждёт окна «Вернуть»)."""
     sql = progress_score_sets_sql(await _tz_offset_of(user_id, tz_offset), formula)
     cur = await conn().execute(sql, (user_id, start_date, end_date))
-    return await cur.fetchall()
+    excluded = {int(i) for i in exclude_workout_ids}
+    return [r for r in await cur.fetchall() if r["workout_id"] not in excluded]
 
 
 async def exercise_first_two_weeks_e1rm(
-    user_id: int, formula: str = "epley", *, tz_offset: Optional[int] = None
+    user_id: int, formula: str = "epley", *, tz_offset: Optional[int] = None,
+    exclude_workout_ids: Iterable[int] = (),
 ) -> list[aiosqlite.Row]:
     """Строка на упражнение: `ex`, `first_day` (местный день первого подхода),
     `best` (лучший e1RM первых 14 дней его истории), `best_reps` (лучшие
     повторы в подходе за те же дни — база упражнений своим весом), `original_name` и
     `bodyweight_load` — по всем законченным тренировкам. Запасная база «Оценки»
     (progress_score), когда в окне 4–6 недель назад упражнения не было."""
-    sql = exercise_first_two_weeks_sql(await _tz_offset_of(user_id, tz_offset), formula)
-    cur = await conn().execute(sql, (user_id,))
+    without, without_params = _without_workouts(exclude_workout_ids)
+    sql = exercise_first_two_weeks_sql(await _tz_offset_of(user_id, tz_offset), formula, without)
+    cur = await conn().execute(sql, (user_id, *without_params))
     return await cur.fetchall()
 
 

@@ -23,20 +23,13 @@ import analytics
 import db
 import formatting
 import i18n
+import progress_score
 import seed_data
 import timeutil
 
-# Окно роста e1RM. У истории моложе восьми недель «рост за 8 недель» врёт: вся
-# история лежит внутри окна, базы ДО него нет, и плиток не бывает вовсе — не
-# потому что роста не было, а потому что не с чем сравнивать. Короткое окно даёт
-# свежим аккаунтам шанс увидеть плитку до восьмой недели.
-LIFT_WINDOW_WEEKS = 8
-LIFT_FALLBACK_WINDOW_WEEKS = 4
-# Кандидаты в плитки роста — все движения, сделанные хотя бы на стольких
-# тренировках окна, без потолка по числу: топ по частоте отрезал редкие, но
-# настоящие подъёмы. Порог отсекает шум: упражнение, попробованное раз-другой,
-# давало «+40%» с одного захода и вытесняло стабильный рост.
-LIFT_MIN_SESSIONS = 4
+# Окно роста e1RM — одно с «Прогрессией» оценки (progress_score.strength_lifts):
+# лучший за последние 2 недели против лучшего 4–6 недель назад.
+LIFT_WINDOW_WEEKS = analytics.STRENGTH_WEEKS
 
 # Фигура «ТЫ» в сцене зала приложения растёт по группам мышц от настоящего
 # объёма: среднее число рабочих подходов в неделю за последние BODY_VOLUME_WEEKS
@@ -104,7 +97,7 @@ async def collect(
         return None
     today = timeutil.user_today(user)
     # Смещение — из уже прочитанной строки: без него каждый из агрегатов ниже
-    # (а движений их — все, что прошли LIFT_MIN_SESSIONS) перечитывал бы users.tz_offset сам.
+    # (а их здесь десяток) перечитывал бы users.tz_offset сам.
     tz = timeutil.offset_hours(user)
     dates = [
         dt.date.fromisoformat(d)
@@ -311,52 +304,37 @@ async def lift_growth(
     exclude_workout_ids: Iterable[int] = (),
     shown_name: Callable[[str], str] = lambda name: name,
 ) -> tuple[list[tuple], str, Optional[dict[str, Any]]]:
-    """Плитки роста e1RM, их заголовок и «Сила за N недель» (strength_json) («РОСТ E1RM ЗА 8 НЕДЕЛЬ») — блок
+    """Плитки роста e1RM, их заголовок и «Сила за 4 недели» (strength_json) — блок
     «Прогресса» атлета под разбором тренера. Один расчёт на сводку атлета
     (`collect`) и на «Прогресс клиента» у тренера (coach_service.client_progress):
     приложение рисует оба одним видом, и цифры не должны разъезжаться.
 
-    `dates` — местные дни законченных тренировок (от них зависит, хватает ли
-    истории на восемь недель), `shown_name` — как показать имя упражнения:
-    тренеру каталожное — на его языке. Роста нет — `([], "", None)`; силы нет
-    (ни у одного движения не набралось двух тренировок с весом) — None третьим."""
+    Рост каждого движения — тот же, что в «Прогрессии» оценки
+    (progress_score.strength_lifts): одни окна, одна база, тот же e1RM, та же
+    калибровка новичка. Плитки (и столбики под числом — приложение рисует их
+    по плиткам) — выросшие из тех же движений, «растут: N» — их же счёт. Иначе
+    жим был «+25%» на доске и «мало данных» в оценке.
+
+    `dates` — местные дни законченных тренировок, `shown_name` — как показать
+    имя упражнения: тренеру каталожное — на его языке. Роста нет —
+    `([], "", None)`."""
     if not dates:
         return [], "", None
-    excluded = tuple(exclude_workout_ids)
-    tz = timeutil.offset_hours(user)
-    formula = user["e1rm_formula"]
-    # Движения — все, что были хотя бы на LIFT_MIN_SESSIONS тренировках окна. Не «базовые»: типа
-    # движения в базе нет, и выбирать жим/присед/тягу пришлось бы по каталожным
-    # именам, а у человека со своими названиями список оказался бы пустым.
-    history_age_weeks = (today - min(dates)).days / 7
-    lift_window_weeks = (
-        LIFT_FALLBACK_WINDOW_WEEKS if history_age_weeks < LIFT_WINDOW_WEEKS else LIFT_WINDOW_WEEKS
+    lifts = await progress_score.collect_strength(
+        user_id, user, today, exclude_workout_ids=exclude_workout_ids
     )
-    lift_start = today - dt.timedelta(weeks=lift_window_weeks)
-    growth: list[tuple[str, float, float, int]] = []
-    strength_rows: list[tuple[list[float], int]] = []
-    for row in await db.top_exercises_by_frequency(
-        user_id, lift_start.isoformat(), today.isoformat(), limit=None,
-        min_sessions=LIFT_MIN_SESSIONS, tz_offset=tz,
-        exclude_workout_ids=excluded,
-    ):
-        before_max, window_max = await db.exercise_e1rm_growth(
-            user_id, row["id"], lift_start.isoformat(), formula, tz_offset=tz,
-            exclude_workout_ids=excluded,
-        )
-        growth.append((shown_name(row["display_name"]), before_max, window_max, row["id"]))
-        strength_rows.append((
-            await db.exercise_session_e1rms(
-                user_id, row["id"], lift_start.isoformat(), today.isoformat(), formula,
-                tz_offset=tz, exclude_workout_ids=excluded,
-            ),
-            row["sets_count"],
-        ))
+    growth = [
+        (shown_name(lift.name), lift.baseline, lift.current, lift.exercise_id)
+        for lift, _sets in lifts
+        if lift.change_pct >= analytics.STRENGTH_FLAT_PCT
+    ]
     tiles = formatting.menu_lift_tiles(growth, user["unit"])
     return (
         tiles,
-        formatting.menu_lifts_title(lift_window_weeks) if tiles else "",
-        strength_json(analytics.strength_index(strength_rows), lift_window_weeks),
+        formatting.menu_lifts_title(LIFT_WINDOW_WEEKS) if tiles else "",
+        strength_json(
+            analytics.strength_index((lift.change_pct, sets) for lift, sets in lifts), LIFT_WINDOW_WEEKS
+        ),
     )
 
 

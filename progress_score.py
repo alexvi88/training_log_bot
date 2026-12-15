@@ -821,6 +821,62 @@ def first_weeks_from_db(raw: Iterable[Any]) -> FirstWeeks:
     return out
 
 
+def strength_lifts(
+    rows: list[SetRow], workout_days: list[dt.date], first_weeks: FirstWeeks, d: dt.date
+) -> list[tuple[LiftScore, int]]:
+    """Рост силы по движениям на день D — ровно то, что «Прогрессия» оценки
+    этого дня считает по e1RM (тот же score_day: окна, база, отсчёт после
+    перерыва, калибровка новичка), и рабочих подходов движения за окно
+    прогрессии [D-41, D] (не раньше начала отсчёта).
+
+    Отсюда же «Сила за 4 недели» и плитки роста в «Прогрессе»
+    (dashboard_data.lift_growth): одно движение не может быть «+25%» на доске
+    и «мало данных — сравню позже» в оценке. Движения своим весом (мера —
+    повторы) сюда не входят: доска — про силу, e1RM."""
+    s = score_day(rows, workout_days, first_weeks, d, full=False)
+    lifts = [lift for lift in s.lifts if lift.rated and lift.metric == METRIC_E1RM]
+    if not lifts:
+        return []
+    lo = d - dt.timedelta(days=BASELINE_FROM)
+    if s.phase is not None:
+        lo = max(lo, s.phase.start_day)
+    sets: dict[int, int] = {}
+    for r in rows:
+        if _in(r.day, lo, d):
+            sets[r.exercise_id] = sets.get(r.exercise_id, 0) + 1
+    return [(lift, sets.get(lift.exercise_id, 0)) for lift in lifts]
+
+
+async def collect_strength(
+    user_id: int, user: Any, d: dt.date, *, exclude_workout_ids: Iterable[int] = ()
+) -> list[tuple[LiftScore, int]]:
+    """strength_lifts на день D из базы. `exclude_workout_ids` — как у сводки:
+    тренировка, ждущая окна «Вернуть», уже не считается."""
+    import db
+    import timeutil
+
+    excluded = tuple(exclude_workout_ids)
+    tz = timeutil.offset_hours(user)
+    formula = user["e1rm_formula"]
+    workout_days = [
+        dt.date.fromisoformat(x)
+        for x in await db.list_finished_workout_dates(user_id, tz_offset=tz, exclude_workout_ids=excluded)
+    ]
+    phase = phase_at(workout_days, d)
+    if phase is None:
+        return []
+    start = d - dt.timedelta(days=LOOKBACK_DAYS)
+    if phase.returned:
+        start = min(start, phase.start_day)
+    raw = await db.progress_score_sets(
+        user_id, start.isoformat(), d.isoformat(), formula, tz_offset=tz, exclude_workout_ids=excluded
+    )
+    first = first_weeks_from_db(
+        await db.exercise_first_two_weeks_e1rm(user_id, formula, tz_offset=tz, exclude_workout_ids=excluded)
+    )
+    return strength_lifts(rows_from_db(raw), workout_days, first, d)
+
+
 async def collect(user_id: int, user: Any, d: dt.date, period_days: int = HISTORY_DAYS) -> ScoreReport:
     """Всё для оценки одним заходом в базу: дни всех тренировок, подходы за
     нужный отрезок (needed_from) и первые две недели каждого упражнения."""

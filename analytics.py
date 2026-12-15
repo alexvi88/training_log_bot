@@ -1758,13 +1758,13 @@ def client_lift_verdict(changes: list[LiftChange], has_record: bool) -> Optional
     return CLIENT_FLAT if changes else None
 
 
-# ---------- «Сила за N недель»: общий рост по всем движениям ----------
+# ---------- «Сила за 4 недели»: общий рост по всем движениям ----------
 
-#: Края окна, дни: лучший e1RM последних двух недель против лучшего первых
-#: двух. Лучший, а не последний и не медиана: лёгкая тренировка на технику
-#: (110×3 у жимущего 140) — не спад силы, и тянуть итог вниз не должна
-#: (владелец, 21.11.2026: «лучшее за последние 2 недели»).
-STRENGTH_EDGE_DAYS = 14
+#: Окно «Силы», недели — в заголовке доски. Рост движения считает «Прогрессия»
+#: оценки (progress_score.strength_lifts): лучший e1RM за последние 2 недели
+#: против лучшего 4–6 недель назад — между серединами окон четыре недели.
+#: Лучший, а не последний: лёгкая тренировка на технику — не спад силы.
+STRENGTH_WEEKS = 4
 #: Потолок веса одного движения: десять подходов жима из двадцати за окно не
 #: делают итог «ростом жима».
 STRENGTH_MAX_WEIGHT = 0.25
@@ -1782,47 +1782,16 @@ class StrengthIndex:
     down: int
 
 
-def lift_change_pct(sessions: list[tuple[dt.date, float]]) -> Optional[float]:
-    """Рост одного движения за окно, проценты: лучший e1RM за последние
-    STRENGTH_EDGE_DAYS дней (от последней тренировки) против лучшего за первые
-    STRENGTH_EDGE_DAYS дней (от первой). `sessions` — (местный день, лучший
-    e1RM тренировки) по времени.
+def strength_index(lifts: Iterable[tuple[float, int]]) -> Optional[StrengthIndex]:
+    """Общий рост силы по ВСЕМ оценённым движениям, а не по выросшим.
 
-    Края перекрылись бы (тренировки укладываются меньше чем в четыре недели) —
-    делим тренировки пополам: лучшая первой половины против лучшей второй.
-    None — меньше двух тренировок или нет веса в начале (вес тела без
-    отягощения)."""
-    n = len(sessions)
-    if n < 2:
-        return None
-    first_day, last_day = sessions[0][0], sessions[-1][0]
-    edge = dt.timedelta(days=STRENGTH_EDGE_DAYS - 1)
-    if last_day - edge > first_day + edge:
-        head = [e for day, e in sessions if day <= first_day + edge]
-        tail = [e for day, e in sessions if day >= last_day - edge]
-    else:
-        half = n // 2
-        head = [e for _day, e in sessions[:half]]
-        tail = [e for _day, e in sessions[n - half:]]
-    first, last = max(head), max(tail)
-    if first <= 0:
-        return None
-    return (last / first - 1) * 100
-
-
-def strength_index(lifts: Iterable[tuple[list[tuple[dt.date, float]], int]]) -> Optional[StrengthIndex]:
-    """Общий рост силы по ВСЕМ движениям окна, а не по выросшим.
-
-    `lifts` — ((день, лучший e1RM) каждой тренировки по порядку, рабочих
-    подходов в окне) на движение. Вес движения — его доля подходов, но не больше
-    STRENGTH_MAX_WEIGHT, затем веса нормируются: что человек делает больше,
-    то и весит больше, но одно движение не решает за всех. Просевшие входят
-    со своим минусом — среднее по одним выросшим врало бы вверх."""
-    changes: list[tuple[float, int]] = []
-    for e1rms, sets_count in lifts:
-        change = lift_change_pct(e1rms)
-        if change is not None and sets_count > 0:
-            changes.append((change, sets_count))
+    `lifts` — (рост движения в процентах, рабочих подходов в окне) — из
+    progress_score.strength_lifts, того же расчёта, что у «Оценки». Вес
+    движения — его доля подходов, но не больше STRENGTH_MAX_WEIGHT, затем веса
+    нормируются: что человек делает больше, то и весит больше, но одно
+    движение не решает за всех. Просевшие входят со своим минусом — среднее
+    по одним выросшим врало бы вверх."""
+    changes = [(change, sets) for change, sets in lifts if sets > 0]
     if not changes:
         return None
     total_sets = sum(sets for _, sets in changes)

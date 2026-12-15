@@ -149,10 +149,12 @@ async def test_lift_tiles_carry_the_exercise_id(fresh_db, client_factory):
     group_id = (await db.list_muscle_groups(None, global_only=True))[0]["id"]
     bench = await db.create_exercise(111, "Bench Press", group_id)
     squat = await db.create_exercise(111, "Squat", group_id)
-    # База 10 недель назад, рост — внутри 8-недельного окна; у приседа сильнее.
-    await _session(111, bench, 70, 100.0)
-    await _session(111, squat, 70, 100.0)
-    for days_ago in (40, 30, 20, 5):
+    # Восемь недель раз в неделю: база 4–6 недель назад — 100, последние две
+    # недели — выше; у приседа сильнее.
+    for days_ago in (56, 49, 42, 35, 28, 21):
+        await _session(111, bench, days_ago, 100.0)
+        await _session(111, squat, days_ago, 100.0)
+    for days_ago in (12, 5):
         await _session(111, bench, days_ago, 110.0)
         await _session(111, squat, days_ago, 130.0)
 
@@ -204,7 +206,7 @@ async def test_dashboard_rank_gap_matches_hall_of_fame(fresh_db, client_factory,
         assert bool(CYRILLIC.search(text)) == (lang == "ru"), text
 
 
-# «Сила за N недель» (analytics.strength_index): все движения окна, а не
+# «Сила за 4 недели» (analytics.strength_index): все оценённые движения, а не
 # только выросшие плитки — просевшие тянут итог вниз.
 @pytest.mark.asyncio
 @pytest.mark.parametrize("lang", ["ru", "en"])
@@ -214,9 +216,9 @@ async def test_dashboard_strength_counts_every_lift(fresh_db, client_factory, la
     bench = await db.create_exercise(111, "Bench Press", group_id)
     squat = await db.create_exercise(111, "Squat", group_id)
     curl = await db.create_exercise(111, "Curl", group_id)
-    # Тренировка 10 недель назад — база плиток и восьминедельное окно; сила
-    # считается только внутри окна.
-    for days_ago, b, s in ((70, 100, 100), (50, 100, 100), (40, 100, 100), (20, 110, 90), (5, 110, 90)):
+    # Шесть недель истории; база — 4–6 недель назад, текущее — две последние.
+    for days_ago, b, s in ((49, 100, 100), (42, 100, 100), (35, 100, 100), (28, 100, 100),
+                           (21, 105, 95), (14, 110, 90), (5, 110, 90)):
         await _session(111, bench, days_ago, b)
         await _session(111, squat, days_ago, s)
         await _session(111, curl, days_ago, 30)
