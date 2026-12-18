@@ -1766,10 +1766,10 @@ async def _suspicious_line_answer(
     )
     today = await db.list_sets_for_workout_exercise(workout["id"], exercise_id)
     today_sets = [(r["weight"], r["reps"]) for r in today]
-    # Голые повторы первым подходом — рабочий вес прошлого раза, тем же
-    # правилом, что запишет db.store_parsed_sets (analytics.working_set).
-    working = analytics.working_set(session)
-    prev_weight = today[-1]["weight"] if today else (working["weight"] if working else 0.0)
+    # Голые повторы первым подходом — вес первого подхода прошлого раза, тем же
+    # правилом, что запишет db.store_parsed_sets (analytics.first_set).
+    first = analytics.first_set(session)
+    prev_weight = today[-1]["weight"] if today else (first["weight"] if first else 0.0)
     resolved = []
     for ps in parsed:
         weight = prev_weight if (ps.weight_omitted and prev_weight) else ps.weight
@@ -1781,6 +1781,11 @@ async def _suspicious_line_answer(
     with i18n.use_lang(user["lang"] if user else "ru"):
         found = set_sanity.find_suspicion(last_session, resolved, user["unit"], today_sets)
         if found is None:
+            return None
+        # Вес, который подставили мы сами (голые повторы), — не повод спрашивать
+        # «10кг? в прошлый раз 75»: атлет его не писал, это его же первый подход
+        # прошлого раза.
+        if found.kind == set_sanity.KIND_WEIGHT and all(ps.weight_omitted for ps in parsed):
             return None
         question = f"{found.text}\n{i18n.t('workout.log_confirm_question')}"
 
