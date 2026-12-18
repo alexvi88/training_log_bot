@@ -46,11 +46,11 @@ def _by_id(feature_id: str) -> engagement.Feature:
 
 
 def test_used_and_promoted_features_are_skipped():
-    picked = engagement.pick_features(promoted={}, used=set(), telegram=True, ios=True, app_build=200)
+    picked = engagement.pick_features(today=TODAY, promoted={}, used=set(), telegram=True, ios=True, app_build=200)
     assert [f.id for f, _ in picked] == list(push_texts.FEATURE_IDS)
 
     picked = engagement.pick_features(
-        promoted={"feature_physique_check": "2026-10-01"}, used={"future_you"},
+        today=TODAY, promoted={"feature_physique_check": "2026-10-01"}, used={"future_you"},
         telegram=True, ios=True, app_build=200,
     )
     assert [f.id for f, _ in picked][:1] == ["video_review"]
@@ -59,7 +59,7 @@ def test_used_and_promoted_features_are_skipped():
 def test_app_only_feature_never_goes_to_telegram():
     picked = dict(
         (f.id, ch) for f, ch in engagement.pick_features(
-            promoted={}, used=set(), telegram=True, ios=False, app_build=None,
+            today=TODAY, promoted={}, used=set(), telegram=True, ios=False, app_build=None,
         )
     )
     for app_only in ("physique_check", "future_you", "standing"):
@@ -71,11 +71,11 @@ def test_app_only_feature_never_goes_to_telegram():
 def test_app_only_feature_needs_a_build_with_the_tile():
     old = engagement.FEATURE_MIN_APP_BUILD - 1
     ids = [f.id for f, _ in engagement.pick_features(
-        promoted={}, used=set(), telegram=False, ios=True, app_build=old,
+        today=TODAY, promoted={}, used=set(), telegram=False, ios=True, app_build=old,
     )]
     assert ids == ["video_review", "ai_program"]
     ids = [f.id for f, _ in engagement.pick_features(
-        promoted={}, used=set(), telegram=False, ios=True, app_build=None,
+        today=TODAY, promoted={}, used=set(), telegram=False, ios=True, app_build=None,
     )]
     assert "physique_check" not in ids
 
@@ -83,7 +83,7 @@ def test_app_only_feature_needs_a_build_with_the_tile():
 def test_voice_never_goes_as_an_ios_banner():
     picked = dict(
         (f.id, ch) for f, ch in engagement.pick_features(
-            promoted={}, used=set(), telegram=True, ios=True, app_build=200,
+            today=TODAY, promoted={}, used=set(), telegram=True, ios=True, app_build=200,
         )
     )
     assert picked["voice"] == {engagement.CHANNEL_TG}
@@ -92,9 +92,31 @@ def test_voice_never_goes_as_an_ios_banner():
 
 def test_disabled_feature_is_skipped():
     ids = [f.id for f, _ in engagement.pick_features(
-        promoted={}, used=set(), telegram=True, ios=False, app_build=None, available={"voice"},
+        today=TODAY, promoted={}, used=set(), telegram=True, ios=False, app_build=None, available={"voice"},
     )]
     assert ids == ["voice"]
+
+
+def test_same_feature_repeats_only_after_half_a_year():
+    repeat = engagement.FEATURE_REPEAT_DAYS
+    told = (TODAY - dt.timedelta(days=repeat - 1)).isoformat()
+    long_ago = (TODAY - dt.timedelta(days=repeat)).isoformat()
+
+    def ids(promoted):
+        return [f.id for f, _ in engagement.pick_features(
+            today=TODAY, promoted=promoted, used=set(), telegram=True, ios=False, app_build=None,
+            available={"video_review", "ai_program", "voice"},
+        )]
+
+    # Рассказал меньше полугода назад — молчу, дальше по очереди.
+    assert ids({"feature_video_review": told}) == ["ai_program", "voice"]
+    # Полгода прошло — можно снова, но после ещё не рассказанных.
+    assert ids({"feature_video_review": long_ago}) == ["ai_program", "voice", "video_review"]
+    # Всё рассказано давно — первым тот, про кого рассказывал раньше всех.
+    older = (TODAY - dt.timedelta(days=repeat + 30)).isoformat()
+    assert ids({"feature_video_review": long_ago, "feature_ai_program": long_ago, "feature_voice": older}) == [
+        "voice", "video_review", "ai_program",
+    ]
 
 
 def test_cadence():
@@ -228,7 +250,8 @@ async def test_used_feature_is_skipped_and_cadence_holds(fresh_db, monkeypatch, 
     assert await _categories(db) == ["feature_ai_program"]
     assert bot.photos[0]["reply_markup"].inline_keyboard[0][0].callback_data == "ann:buildprog"
 
-    # Через три дня — рано, через шесть — следующая фича (программу не повторяем).
+    # Через три дня — рано, через шесть — следующая фича (программу не
+    # повторяем: с её пуша не прошло полгода).
     await _run(monkeypatch, bot, "2026-10-23T19:05")
     assert await _categories(db) == ["feature_ai_program"]
     await _run(monkeypatch, bot, "2026-10-26T19:05")

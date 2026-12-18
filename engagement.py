@@ -1617,9 +1617,10 @@ async def _send_year_review_push(bot: Bot, telegram_id: int, user, local_date: d
 # - последняя тренировка у нас не старше FEATURE_ACTIVE_DAYS: ушедшего зовут
 #   пропуски и «возвращение», реклама фичи мёртвому аккаунту — спам;
 # - с прошлого пуша про фичу прошло не меньше FEATURE_PUSH_INTERVAL_DAYS;
-# - фичей атлет ещё не пользовался (db.used_features) и про неё ещё не
-#   говорили (каждая — один раз за жизнь аккаунта; строки этих категорий
-#   чистка pushes не трогает). Все рассказаны — категория молчит навсегда.
+# - фичей атлет ещё не пользовался (db.used_features), и про неё не говорили
+#   последние FEATURE_REPEAT_DAYS (полгода; строки этих категорий чистка
+#   pushes не трогает). Сначала — ещё не рассказанные, потом — рассказанные
+#   раньше всех.
 #
 # Каналы. Фичи только из приложения (оценка формы, «Ты через год», «Среди
 # атлетов») — только банером iOS и только тому, у кого есть токен и сборка не
@@ -1638,8 +1639,13 @@ FEATURE_MIN_ACCOUNT_DAYS = 7
 FEATURE_MIN_WORKOUTS = 2
 # Тренировался у нас за последние три недели — человек здесь.
 FEATURE_ACTIVE_DAYS = 21
-# Не чаще раза в шесть дней: реже недели не помнится, чаще — уже реклама.
+# Между пушами про разные фичи — не меньше шести дней: реже недели не
+# помнится, чаще — уже реклама.
 FEATURE_PUSH_INTERVAL_DAYS = 6
+# Про одну и ту же фичу — не чаще раза в полгода (решение владельца): не
+# попробовал после первого раза — напомню через полгода, не раньше. Память —
+# строки `feature_*` в `pushes`, чистка их не трогает.
+FEATURE_REPEAT_DAYS = 182
 # Сборка приложения, в которой есть плитки «Ты через год» и «Оценка формы»
 # (первая со сторис «Что нового» про них, whats_new.ANNOUNCEMENTS).
 FEATURE_MIN_APP_BUILD = 192
@@ -1706,6 +1712,7 @@ def feature_channels(feature: Feature, *, telegram: bool, ios: bool, app_build: 
 
 def pick_features(
     *,
+    today: dt.date,
     promoted: dict[str, str],
     used: set[str],
     telegram: bool,
@@ -1714,18 +1721,25 @@ def pick_features(
     available: Optional[set[str]] = None,
 ) -> list[tuple[Feature, frozenset[str]]]:
     """Фичи, о которых можно рассказать, по очереди FEATURES, с каналами.
-    Пропускаются: опробованные (`used`), уже рассказанные (`promoted`),
-    выключенные на сервере (нет в `available`, None — все есть) и те, которым
-    у человека некуда прийти."""
+    Сначала — о которых ещё не рассказывал, потом — рассказанные раньше всех.
+    Пропускаются: опробованные (`used`), рассказанные меньше FEATURE_REPEAT_DAYS
+    назад (`promoted`), выключенные на сервере (нет в `available`, None — все
+    есть) и те, которым у человека некуда прийти."""
     found = []
     for feature in FEATURES:
-        if feature.category in promoted or feature.id in used:
+        if feature.id in used:
+            continue
+        told = _parse_day(promoted.get(feature.category))
+        if feature.category in promoted and (told is None or (today - told).days < FEATURE_REPEAT_DAYS):
             continue
         if available is not None and feature.id not in available:
             continue
         channels = feature_channels(feature, telegram=telegram, ios=ios, app_build=app_build)
         if channels:
             found.append((feature, channels))
+    # Стабильная сортировка: порядок FEATURES внутри «не рассказанных» и
+    # «рассказанных в один день» сохраняется.
+    found.sort(key=lambda fc: _parse_day(promoted.get(fc[0].category)) or dt.date.min)
     return found
 
 
@@ -1776,6 +1790,7 @@ async def build_feature_push(telegram_id: int, user, today: dt.date) -> Optional
     if await _training_now(telegram_id):
         return None
     candidates = pick_features(
+        today=today,
         promoted=promoted,
         used=await db.used_features(telegram_id),
         telegram=bool(user["telegram_linked"]),
