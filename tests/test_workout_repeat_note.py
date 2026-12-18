@@ -653,13 +653,13 @@ def test_the_first_set_starts_from_the_first_set_of_last_time_not_the_last():
     assert workout._reps_row_basis([(32.0, 5)], last) == (32.0, 5)
 
 
-def test_the_first_set_skips_a_warmup_from_last_time():
-    """Разминка первым подходом (60×5, потом 92.5×5) — не рабочий вес: ряд
-    встаёт на первый подход с самым большим весом (снято в проходе: присед
-    стоял на 60 при цели 92.5×6)."""
+def test_the_first_set_starts_where_last_time_started():
+    """Ряд первого подхода встаёт на первый записанный подход прошлого раза
+    (analytics.first_set, решение владельца) — тот же вес запишут голые
+    повторы: записывал разминку — с неё и начнёт."""
     last = [(60.0, 5, None), (92.5, 5, None), (92.5, 5, None), (92.5, 4, None)]
 
-    assert workout._reps_row_basis([], last) == (92.5, 5)
+    assert workout._reps_row_basis([], last) == (60.0, 5)
 
 
 def test_reps_row_replaces_the_typed_line_instruction():

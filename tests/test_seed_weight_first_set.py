@@ -1,10 +1,9 @@
-"""Bare-reps input ("9" with no weight) on the first set of a new session must
-carry forward the WORKING set's weight from last time (analytics.working_set:
-the first set with the heaviest weight) — not the last (usually lighter,
-fatigue-discounted) one and not the first one when it was a warm-up (40×8
-before 75×5). Same rule as the "тот же вес" reps row
-(handlers.workout._reps_row_basis), /v1 and the iOS app. Regression for
-reports where typing "9" logged the last set's weight, and later the warm-up's."""
+"""Bare-reps input ("9" with no weight) on the first set of a new session
+carries forward the weight of the FIRST set recorded last time
+(analytics.first_set, owner's call): whoever logged a warm-up starts with it
+again, whoever didn't starts on the working weight. Not the last
+(fatigue-discounted) set. Same rule as the "тот же вес" reps row
+(handlers.workout._reps_row_basis), /v1 and the iOS app."""
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -75,7 +74,7 @@ async def _state(user_id: int) -> FSMContext:
     return state
 
 
-async def test_bare_reps_carries_working_weight_from_last_session(fresh_db, user_id):
+async def test_bare_reps_carries_first_set_weight_from_last_session(fresh_db, user_id):
     db = fresh_db
     group_id = await db.create_muscle_group(user_id, "Пресс")
     ex_id = await db.create_exercise(user_id, "abs - pull down block", group_id)
@@ -105,7 +104,7 @@ async def _prev_session(db, user_id: int, ex_id: int, sets: list[tuple[float, in
         await db.add_set(prev_block_id, ex_id, 0, 0, weight, reps, None)
 
 
-async def test_bare_reps_skips_warmup_first_set_of_last_session(fresh_db, user_id):
+async def test_bare_reps_repeats_warmup_first_set_of_last_session(fresh_db, user_id):
     db = fresh_db
     group_id = await db.create_muscle_group(user_id, "Грудь")
     ex_id = await db.create_exercise(user_id, "Жим лёжа", group_id)
@@ -118,13 +117,13 @@ async def test_bare_reps_skips_warmup_first_set_of_last_session(fresh_db, user_i
     await workout._on_exercise_chosen(_make_callback(user_id), state, ex_id)
     await workout.log_set_text(_make_message(user_id, "8"), state)
     sets = await db.list_sets_for_workout_exercise(new_workout_id, ex_id)
-    assert [(s["weight"], s["reps"]) for s in sets] == [(75.0, 8)]
+    assert [(s["weight"], s["reps"]) for s in sets] == [(40.0, 8)]
 
     # Следующие голые повторы — с прошлого подхода этой тренировки.
     await workout.log_set_text(_make_message(user_id, "72.5 6", message_id=56), state)
     await workout.log_set_text(_make_message(user_id, "6", message_id=57), state)
     sets = await db.list_sets_for_workout_exercise(new_workout_id, ex_id)
-    assert [(s["weight"], s["reps"]) for s in sets] == [(75.0, 8), (72.5, 6), (72.5, 6)]
+    assert [(s["weight"], s["reps"]) for s in sets] == [(40.0, 8), (72.5, 6), (72.5, 6)]
 
 
 async def test_bare_reps_bodyweight_exercise_unaffected(fresh_db, user_id):
@@ -143,10 +142,10 @@ async def test_bare_reps_bodyweight_exercise_unaffected(fresh_db, user_id):
     assert [(s["weight"], s["reps"]) for s in sets] == [(0.0, 10)]
 
 
-async def test_working_set_rule():
+async def test_first_set_rule():
     import analytics
 
-    assert analytics.working_set([]) is None
-    assert analytics.working_set([(40.0, 8, None), (70.0, 5, None), (75.0, 5, None)]) == (75.0, 5, None)
-    assert analytics.working_set([(34.3, 6, None), (34.3, 5, None), (32.0, 10, None)]) == (34.3, 6, None)
-    assert analytics.working_set([{"weight": 0.0}, {"weight": None}]) == {"weight": 0.0}
+    assert analytics.first_set([]) is None
+    assert analytics.first_set([(40.0, 8, None), (70.0, 5, None), (75.0, 5, None)]) == (40.0, 8, None)
+    assert analytics.first_set([(34.3, 6, None), (34.3, 5, None), (32.0, 10, None)]) == (34.3, 6, None)
+    assert analytics.first_set([{"weight": 0.0}, {"weight": None}]) == {"weight": 0.0}

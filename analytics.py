@@ -616,26 +616,16 @@ HEAVY_WEIGHT_THRESHOLD = {"kg": 200.0, "lb": 450.0}
 HEAVY_WEIGHT_STEP = {"kg": 5.0, "lb": 10.0}
 
 
-def working_set(session: Iterable[Any]) -> Optional[Any]:
-    """Рабочий подход прошлой тренировки: ПЕРВЫЙ с самым большим весом.
+def first_set(session: Iterable[Any]) -> Optional[Any]:
+    """Первый записанный подход прошлой тренировки — с него человек начинал.
 
-    `session` — подходы одной тренировки по порядку; вес — `s[0]` у кортежа или
-    `s["weight"]` у строки базы. Первый подход часто разминка (40×8, 70×5,
-    75×5 — рабочий 75), последний — скидка от усталости (34.3, 34.3, 32 —
-    рабочий 34.3). Одно правило на всё: ряд «тот же вес» в боте, голые повторы
-    («8») первым подходом у бота и у `/v1`, проверка «точно?» перед записью —
-    и `LastTimeBasis.workingSet` в приложении. None — подходов нет.
+    `session` — подходы одной тренировки по порядку. Записывал разминку —
+    начнёт с разминки и сегодня; не записывал — первый подход и есть рабочий.
+    Одно правило на всё (решение владельца): голые повторы («8») первым
+    подходом у бота и у `/v1`, ряд «тот же вес» в боте, проверка «точно?»
+    перед записью — и `LastTimeBasis` в приложении. None — подходов нет.
     """
-    rows = list(session)
-    if not rows:
-        return None
-
-    def weight_of(s: Any) -> float:
-        w = s[0] if isinstance(s, (tuple, list)) else s["weight"]
-        return float(w or 0.0)
-
-    top = max(weight_of(s) for s in rows)
-    return next(s for s in rows if weight_of(s) == top)
+    return next(iter(session), None)
 
 
 def infer_weight_step(history_weights: Iterable[float]) -> Optional[float]:
