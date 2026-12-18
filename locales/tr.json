@@ -6682,6 +6682,7 @@
   "exercises.new.cardio_hint": "💡 Koşu, bisiklet, kürek mi? «🏃 Kardiyo»ya dokun, ağırlık ve tekrar yerine süre ve mesafeyi kaydedeyim.",
   "api.error.measure_has_sets": "Bu egzersizin zaten setleri var, türünü değiştirmiyorum. İstediğin türde yeni bir egzersiz oluştur.",
   "api.error.bad_measure": "Egzersiz türünü anlamadım. Ağırlık ve tekrar ya da kardiyo seç.",
+  "api.error.app_update_required": "Bu kardiyo: onu süreyle kaydediyorum, uygulamanın bu sürümü bunu henüz yapamıyor. Uygulamayı App Store'dan güncelle, sonra dakikayı yaz.",
   "api.error.cardio_duration_required": "Kardiyoyu süreyle kaydediyorum. Dakikayı yaz, örneğin 25.",
   "api.error.duration_not_for_strength": "Bu egzersizi süreyle değil, ağırlık ve tekrarla kaydediyorum. Kardiyo yap ya da başka birini seç.",
   "api.error.bad_distance": "Mesafeyi anlamadım — sayıyı kontrol et.",

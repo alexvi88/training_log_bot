@@ -962,8 +962,28 @@ def cardio_set_fields(body: dict[str, Any], exercise) -> Optional[tuple[int, Opt
             )
         return None
     if not _present(body, "duration_sec"):
+        if _app_before_cardio():
+            # Сборка до кардио не знает, что упражнение кардио, и шлёт вес ×
+            # повторы. Записать это нечем, а «укажи минуты» ей не помочь —
+            # полей времени у неё нет: просим обновиться.
+            raise ApiError(400, "app_update_required", "this app build cannot log cardio; update the app")
         raise ApiError(400, "cardio_duration_required", "missing field: duration_sec")
     return cardio_duration(body["duration_sec"]), cardio_distance(body.get("distance_m"))
+
+
+# Первая сборка iOS с вводом кардио (время и дистанция, training_log_bot_ios#1116).
+CARDIO_MIN_APP_BUILD = 173
+_APP_BUILD = re.compile(r"\((\d+)\)")
+
+
+def _app_before_cardio() -> bool:
+    """Запрос из приложения сборки старше CARDIO_MIN_APP_BUILD (по `X-App-Version`
+    «1.0.14 (167)»). Сборку не разобрать — считаем новой: просьба «обнови»
+    свежей сборке была бы неправдой."""
+    if lifecycle_events.platform() != lifecycle_events.PLATFORM_IOS:
+        return False
+    match = _APP_BUILD.search(lifecycle_events.app_version() or "")
+    return bool(match) and int(match.group(1)) < CARDIO_MIN_APP_BUILD
 
 
 def set_rpe(value: Any, field: str = "rpe") -> Optional[float]:
