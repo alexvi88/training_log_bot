@@ -333,14 +333,15 @@ _MUSCLE_TEXT = (
 # рукой культуриста. Подтянутость и плотность, а не объём.
 _MUSCLE_TEXT_FEMALE = (
     "muscle size is the same as now",
-    "legs and glutes look a little firmer and more shaped; arms and shoulders "
-    "look the same thickness, only slightly more toned",
-    "legs and glutes are visibly firmer and more shaped, thighs toned; arms "
-    "and shoulders only slightly more toned, not thicker; still slim and "
-    "feminine",
-    "a fit, athletic woman: shaped glutes and firm, toned legs; shoulders and "
-    "arms lightly toned with modest definition but barely thicker than now; "
-    "slim and feminine, no bulky or bodybuilder muscles, no big biceps, no veins",
+    "legs and glutes have a little more muscle volume, slightly fuller and "
+    "rounder; arms and shoulders just slightly fuller",
+    "legs and glutes have clearly more muscle volume: fuller, rounder glutes "
+    "and thicker, toned thighs; arms and shoulders slightly fuller, less than "
+    "the legs; still slim and feminine",
+    "a fit, athletic woman: much fuller, rounder glutes and thicker, muscular "
+    "thighs, the legs change most; shoulders and arms a little thicker than "
+    "now with modest definition; feminine, no bodybuilder muscles, no big "
+    "biceps, no veins",
 )
 
 _FAT_TEXT = (

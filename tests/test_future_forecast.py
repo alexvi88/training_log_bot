@@ -200,7 +200,7 @@ def test_woman_grows_legs_and_glutes_not_arms():
     # Живой случай: у женщины на прогнозе выросли руки, а ноги нет.
     prompt = ff.photo_prompt(_p(gender="female", experience="lt1"))
     assert "legs and glutes" in prompt
-    assert "not thicker" in prompt or "barely thicker" in prompt
+    assert "muscle volume" in prompt and "slightly fuller" in prompt
     assert "never arms alone" in prompt
 
 
