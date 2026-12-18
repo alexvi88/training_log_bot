@@ -77,6 +77,7 @@ def tick(monkeypatch):
     monkeypatch.setattr(engagement.asyncio, "sleep", fake_sleep)
     monkeypatch.setattr(engagement, "_send_you_video_pushes", boom)
     monkeypatch.setattr(engagement, "_send_feedback_pushes", boom)
+    monkeypatch.setattr(engagement, "_send_feature_pushes", boom)
     monkeypatch.setattr(engagement, "_maybe_send_admin_funnel_digest", boom)
     return calls
 
@@ -159,7 +160,7 @@ def morning(monkeypatch):
     monkeypatch.setattr(engagement, "_deliver", deliver)
     monkeypatch.setattr(engagement.asyncio, "sleep", fake_sleep)
     for tail in ("_send_you_video_pushes", "_send_year_review_pushes", "_send_feedback_pushes",
-                 "_maybe_send_admin_funnel_digest"):
+                 "_send_feature_pushes", "_maybe_send_admin_funnel_digest"):
         monkeypatch.setattr(engagement, tail, nothing)
     return calls
 

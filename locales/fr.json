@@ -7121,5 +7121,20 @@
   "exercise.thruster.name": "Thruster à la barre",
   "exercise.stair_machine.name": "Simulateur d’escalier",
   "exercise.ski_erg.name": "Ski erg",
-  "exercise.battle_ropes.name": "Cordes ondulatoires"
+  "exercise.battle_ropes.name": "Cordes ondulatoires",
+  "push.feature.video_review": "SALUT ATHLÈTE ! Filme une série de travail de profil et envoie-moi la vidéo : j’analyse ta technique, où tu perds la position et quoi corriger. En dessous, je t’explique comment filmer pour que je voie tout.",
+  "push.cta.feature.video_review": "▶ Comment filmer la série",
+  "push.feature.ai_program": "SALUT ATHLÈTE ! Tu veux un plan pour les semaines à venir au lieu d’improviser à la salle ? Je te demande ton objectif et ton emploi du temps et je te monte un programme jour par jour.",
+  "push.cta.feature.ai_program": "▶ Monter un programme",
+  "push.feature.voice": "SALUT ATHLÈTE ! Les mains pleines de magnésie, pas besoin de taper. Pendant la séance, envoie-moi un vocal du genre \"cent pour huit\" et je note la série moi-même.",
+  "push.ios.feature.physique_check.title": "BILAN PHYSIQUE",
+  "push.ios.feature.physique_check.body": "SALUT ATHLÈTE ! Envoie-moi une photo : j’évalue ton physique, gras à l’œil, groupes forts, quoi travailler.",
+  "push.ios.feature.future_you.title": "TOI DANS UN AN",
+  "push.ios.feature.future_you.body": "SALUT ATHLÈTE ! Je te dessine après six mois, un an et deux ans d’entraînement bien fait. Va dans Outils.",
+  "push.ios.feature.video_review.title": "ANALYSE TECHNIQUE",
+  "push.ios.feature.video_review.body": "SALUT ATHLÈTE ! Filme une série de profil et envoie-la-moi dans le chat : je te dis quoi corriger.",
+  "push.ios.feature.standing.title": "PARMI LES ATHLÈTES",
+  "push.ios.feature.standing.body": "SALUT ATHLÈTE ! J’ai comparé tes charges aux autres athlètes : sur certaines, tu es déjà au-dessus du milieu.",
+  "push.ios.feature.ai_program.title": "UN PROGRAMME POUR TOI",
+  "push.ios.feature.ai_program.body": "SALUT ATHLÈTE ! Donne-moi ton objectif et ton planning, je te monte un programme. Je t’attends dans le chat."
 }

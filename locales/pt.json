@@ -7121,5 +7121,20 @@
   "exercise.thruster.name": "Thruster com barra",
   "exercise.stair_machine.name": "Escada ergométrica",
   "exercise.ski_erg.name": "Ski erg",
-  "exercise.battle_ropes.name": "Cordas navais"
+  "exercise.battle_ropes.name": "Cordas navais",
+  "push.feature.video_review": "OLÁ ATLETA! Grave uma série de trabalho de lado e me mande o vídeo: analiso sua técnica, onde você perde a posição e o que corrigir. Embaixo te mostro como gravar para eu ver tudo.",
+  "push.cta.feature.video_review": "▶ Como gravar a série",
+  "push.feature.ai_program": "OLÁ ATLETA! Quer um plano para as próximas semanas em vez de improvisar na academia? Pergunto seu objetivo e sua rotina e monto um programa dia a dia para você.",
+  "push.cta.feature.ai_program": "▶ Montar um programa",
+  "push.feature.voice": "OLÁ ATLETA! Mão com magnésio não precisa digitar. No treino, me mande um áudio tipo \"cem por oito\" e eu anoto a série.",
+  "push.ios.feature.physique_check.title": "AVALIAÇÃO DO FÍSICO",
+  "push.ios.feature.physique_check.body": "OLÁ ATLETA! Me mande uma foto: avalio seu físico, gordura no olho, grupos fortes e o que melhorar.",
+  "push.ios.feature.future_you.title": "VOCÊ EM 1 ANO",
+  "push.ios.feature.future_you.body": "OLÁ ATLETA! Desenho você depois de seis meses, um ano e dois anos de treino bem feito. Veja em Ferramentas.",
+  "push.ios.feature.video_review.title": "ANÁLISE DE TÉCNICA",
+  "push.ios.feature.video_review.body": "OLÁ ATLETA! Grave uma série de lado e me mande no chat: analiso a técnica e digo o que corrigir.",
+  "push.ios.feature.standing.title": "ENTRE ATLETAS",
+  "push.ios.feature.standing.body": "OLÁ ATLETA! Comparei suas cargas com outros atletas: em alguns você já está acima da média. Veja onde.",
+  "push.ios.feature.ai_program.title": "UM PROGRAMA PARA VOCÊ",
+  "push.ios.feature.ai_program.body": "OLÁ ATLETA! Pergunto seu objetivo e sua rotina e monto um programa dia a dia. Te espero no chat."
 }

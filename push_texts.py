@@ -72,6 +72,17 @@ YOU_VIDEO = "you_video"
 # «Итоги года» — раз в год, в первую неделю декабря: альбом итога в
 # Telegram и баннер iOS с маршрутом на экран года (engagement._send_year_review_pushes).
 YEAR_REVIEW = "year_review"
+# Пуши про фичи, которыми атлет ещё не пользовался (engagement.FEATURES,
+# _send_feature_pushes): самый низкий приоритет дня, вне ротации — у каждой
+# фичи один текст (push.feature.<фича>, push.ios.feature.<фича>.title|body,
+# кнопка push.cta.feature.<фича>). Категория на фичу — своя: так в сводке
+# видно pushes_sent:/push_opens: по каждой, и так же помнится, о какой фиче
+# уже говорили (строки этих категорий чистка pushes не трогает).
+FEATURE_PREFIX = "feature_"
+FEATURE_IDS: tuple[str, ...] = (
+    "physique_check", "future_you", "video_review", "standing", "ai_program", "voice",
+)
+FEATURE_CATEGORIES: tuple[str, ...] = tuple(FEATURE_PREFIX + f for f in FEATURE_IDS)
 
 SKIP_MILESTONE_DAYS = (3, 5, 7, 10, 14)
 SKIP_CATEGORY_BY_DAY: dict[int, str] = {
@@ -151,6 +162,12 @@ CATEGORY_LABELS: dict[str, str] = {
     FEEDBACK_ASK: "Запрос отзыва (iOS)",
     YOU_VIDEO: "Веха: видео «как ты рос» (iOS)",
     YEAR_REVIEW: "Итоги года",
+    FEATURE_PREFIX + "physique_check": "Фича: оценка формы (iOS)",
+    FEATURE_PREFIX + "future_you": "Фича: ты через год (iOS)",
+    FEATURE_PREFIX + "video_review": "Фича: разбор техники по видео",
+    FEATURE_PREFIX + "standing": "Фича: среди атлетов (iOS)",
+    FEATURE_PREFIX + "ai_program": "Фича: программа от AI-тренера",
+    FEATURE_PREFIX + "voice": "Фича: подход голосом (Telegram)",
 }
 
 

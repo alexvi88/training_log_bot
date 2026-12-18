@@ -7121,5 +7121,20 @@
   "exercise.thruster.name": "Halter ile Thruster",
   "exercise.stair_machine.name": "Merdiven Makinesi",
   "exercise.ski_erg.name": "Kayak Ergometresi",
-  "exercise.battle_ropes.name": "Savaş Halatları"
+  "exercise.battle_ropes.name": "Savaş Halatları",
+  "push.feature.video_review": "SELAM ATLET! Bir çalışma setini telefonla yandan çek ve videoyu bana gönder — tekniğini incelerim: pozisyonu nerede kaybediyorsun, neyi düzeltmelisin. Her şeyi görebilmem için nasıl çekeceğini aşağıda anlatıyorum.",
+  "push.cta.feature.video_review": "▶ Set nasıl çekilir",
+  "push.feature.ai_program": "SELAM ATLET! Salonda doğaçlama yapmak yerine önümüzdeki haftalar için bir plan ister misin? Hedefini ve programını sorarım, sana gün gün bir program kurarım.",
+  "push.cta.feature.ai_program": "▶ Program kur",
+  "push.feature.voice": "SELAM ATLET! Ellerin magnezyumluysa yazmana gerek yok. Antrenmanda bana \"yüz kiloya sekiz\" gibi bir sesli mesaj at, seti ben kaydederim.",
+  "push.ios.feature.physique_check.title": "FİZİK DEĞERLENDİRMESİ",
+  "push.ios.feature.physique_check.body": "SELAM ATLET! Bana bir fotoğraf gönder — fiziğini değerlendiririm: göz kararı yağ, güçlü gruplar, eksikler.",
+  "push.ios.feature.future_you.title": "1 YIL SONRA SEN",
+  "push.ios.feature.future_you.body": "SELAM ATLET! Seni altı ay, bir yıl ve iki yıl düzgün antrenmandan sonra çizerim. Araçlar’a bir bak.",
+  "push.ios.feature.video_review.title": "TEKNİK ANALİZİ",
+  "push.ios.feature.video_review.body": "SELAM ATLET! Bir seti yandan çek ve sohbette bana gönder — tekniğini inceler, neyi düzelteceğini söylerim.",
+  "push.ios.feature.standing.title": "SPORCULAR ARASINDA",
+  "push.ios.feature.standing.body": "SELAM ATLET! Ağırlıklarını diğer sporcularla karşılaştırdım — bazılarında şimdiden ortalamanın üstündesin.",
+  "push.ios.feature.ai_program.title": "SANA ÖZEL PROGRAM",
+  "push.ios.feature.ai_program.body": "SELAM ATLET! Hedefini ve programını sorarım, sana gün gün bir program kurarım. Sohbette bekliyorum."
 }
