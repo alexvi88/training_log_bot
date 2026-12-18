@@ -278,3 +278,23 @@ async def test_progress_of_cardio_exercise(fresh_db):
     assert strength["metric"] == "e1rm"
     assert strength["points"][0]["duration_sec"] is None
     await client.aclose()
+
+
+async def test_app_build_before_cardio_is_asked_to_update(fresh_db):
+    """Сборка до кардио (тренировка 3841: 1.0.14 (167)) шлёт к кардио вес ×
+    повторы. «Укажи минуты» ей не помочь — полей времени нет: просим обновиться.
+    Свежая сборка и запрос без версии получают прежнюю ошибку."""
+    client = await _client(fresh_db, 507)
+    run = (await client.post("/exercises", json={"name": "Ходьба в гору", "measure": "cardio"})).json()
+    wid = (await client.post("/workouts/active", json={})).json()["id"]
+    body = {"exercise_id": run["id"], "weight": 0, "reps": 10}
+
+    old = await client.post(f"/workouts/{wid}/sets", json=body, headers={"X-App-Version": "1.0.14 (167)"})
+    assert old.status_code == 400
+    assert old.json()["error"] == "app_update_required"
+    assert "Обнови приложение" in old.json()["message"]
+
+    for headers in ({"X-App-Version": "1.0.16 (207)"}, {}):
+        resp = await client.post(f"/workouts/{wid}/sets", json=body, headers=headers)
+        assert resp.json()["error"] == "cardio_duration_required"
+    await client.aclose()

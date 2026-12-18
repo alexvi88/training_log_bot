@@ -6682,6 +6682,7 @@
   "exercises.new.cardio_hint": "💡 Course, vélo, rameur ? Touche « 🏃 Cardio » et je note le temps et la distance au lieu du poids et des répétitions.",
   "api.error.measure_has_sets": "Cet exercice a déjà des séries, donc je garde son type. Crée un nouvel exercice avec le type qu’il te faut.",
   "api.error.bad_measure": "Je n’ai pas compris le type d’exercice. Choisis poids et répétitions ou cardio.",
+  "api.error.app_update_required": "C'est du cardio : je le note au temps, et ta version de l'app ne sait pas encore le faire. Mets l'app à jour dans l'App Store, puis indique les minutes.",
   "api.error.cardio_duration_required": "Le cardio, je le note au temps. Indique les minutes, par exemple 25.",
   "api.error.duration_not_for_strength": "Cet exercice, je le note en poids et répétitions, pas en temps. Passe-le en cardio ou choisis-en un autre.",
   "api.error.bad_distance": "Je n’ai pas compris la distance — vérifie le nombre.",

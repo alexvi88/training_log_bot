@@ -135,6 +135,7 @@
   "api.error.food_gone": "O diário alimentar já não existe — tirei-o. Tudo o que anotaste antes continua lá, na exportação completa do diário.",
   "api.error.ai_consent_required": "Não passo os teus dados à IA sem o teu OK — por isso ainda não posso responder. Toca em “Concordo” no ecrã do treinador ou ativa nas Definições.",
   "api.error.ai_model_gone": "Já não há troca de modelo do treinador — respondo com um só modelo, não há nada para trocar.",
+  "api.error.app_update_required": "Isto é cardio: anoto-o pelo tempo, e a tua versão da app ainda não sabe fazer isso. Atualiza a app na App Store e põe os minutos.",
   "api.error.bad_request": "Não consegui ler este pedido — atualiza a app e tenta outra vez.",
   "api.error.not_found": "Não encontro isto — o ecrã está desatualizado. Volta atrás e abre outra vez",
   "api.error.guide_not_found": "Não encontro esse guia. Volta à lista de guias e abre-o outra vez",

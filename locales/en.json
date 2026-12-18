@@ -6682,6 +6682,7 @@
   "exercises.new.cardio_hint": "💡 Running, bike, rowing? Tap \"🏃 Cardio\" and I'll log time and distance instead of weight and reps.",
   "api.error.measure_has_sets": "This exercise already has sets, so I'm keeping its type. Create a new exercise with the type you need.",
   "api.error.bad_measure": "Didn't get the exercise type. Pick weight and reps or cardio.",
+  "api.error.app_update_required": "This is cardio: I log it by time, and your version of the app can't do that yet. Update the app in the App Store, then add the minutes.",
   "api.error.cardio_duration_required": "I log cardio by time. Add the minutes, like 25.",
   "api.error.duration_not_for_strength": "I log this exercise by weight and reps, not time. Make it cardio or pick another one.",
   "api.error.bad_distance": "Didn't get the distance — check the number.",

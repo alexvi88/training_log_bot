@@ -6682,6 +6682,7 @@
   "exercises.new.cardio_hint": "💡 Laufen, Rad, Rudern? Tipp auf „🏃 Cardio“, dann trage ich Zeit und Strecke ein statt Gewicht und Wiederholungen.",
   "api.error.measure_has_sets": "Diese Übung hat schon Sätze, deshalb ändere ich den Typ nicht. Leg eine neue Übung mit dem passenden Typ an.",
   "api.error.bad_measure": "Übungstyp nicht verstanden. Wähl Gewicht und Wiederholungen oder Cardio.",
+  "api.error.app_update_required": "Das ist Cardio: Das trage ich nach Zeit ein, und deine App-Version kann das noch nicht. Aktualisiere die App im App Store und gib dann die Minuten an.",
   "api.error.cardio_duration_required": "Cardio trage ich nach Zeit ein. Gib die Minuten an, z. B. 25.",
   "api.error.duration_not_for_strength": "Diese Übung trage ich mit Gewicht und Wiederholungen ein, nicht mit Zeit. Mach sie zu Cardio oder wähl eine andere.",
   "api.error.bad_distance": "Strecke nicht verstanden — prüf die Zahl.",
