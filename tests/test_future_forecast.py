@@ -196,6 +196,22 @@ def test_woman_gets_half_of_male_muscle_and_toned_not_bulky_picture():
     assert "clearly bigger and firmer" in ff.photo_prompt(_p())
 
 
+def test_woman_grows_legs_and_glutes_not_arms():
+    # Живой случай: у женщины на прогнозе выросли руки, а ноги нет.
+    prompt = ff.photo_prompt(_p(gender="female", experience="lt1"))
+    assert "legs and glutes" in prompt
+    assert "not thicker" in prompt or "barely thicker" in prompt
+    assert "never arms alone" in prompt
+
+
+def test_photo_keeps_clothes_and_skin_exactly():
+    # Живой случай: одежда сменилась на майку, кожа посветлела.
+    prompt = ff.photo_prompt(_p(gender="female"))
+    assert "same garments in every panel" in prompt
+    assert "never shorten sleeves" in prompt
+    assert "white balance" in prompt and "retouch the skin" in prompt
+
+
 def test_face_gets_leaner_with_fat_loss_but_stays_the_same_person():
     cut = _p(goal=ff.GOAL_FAT_LOSS, build="soft", experience="1to3")
     prompt = ff.photo_prompt(cut)
