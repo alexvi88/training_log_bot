@@ -333,13 +333,15 @@ _MUSCLE_TEXT = (
 # рукой культуриста. Подтянутость и плотность, а не объём.
 _MUSCLE_TEXT_FEMALE = (
     "muscle size is the same as now",
-    "arms and shoulders look a little firmer and more toned; the same slim "
-    "proportions, arms are not thicker",
-    "arms, shoulders and back look toned and firm with a hint of muscle "
-    "definition; still slim and feminine, arm thickness almost unchanged",
-    "a fit, athletic woman: toned shoulders and arms with modest definition, "
-    "firmer glutes and legs; slim and feminine, arms barely thicker than now, "
-    "no bulky or bodybuilder muscles, no big biceps, no veins",
+    "legs and glutes have a little more muscle volume, slightly fuller and "
+    "rounder; arms and shoulders just slightly fuller",
+    "legs and glutes have clearly more muscle volume: fuller, rounder glutes "
+    "and thicker, toned thighs; arms and shoulders slightly fuller, less than "
+    "the legs; still slim and feminine",
+    "a fit, athletic woman: much fuller, rounder glutes and thicker, muscular "
+    "thighs, the legs change most; shoulders and arms a little thicker than "
+    "now with modest definition; feminine, no bodybuilder muscles, no big "
+    "biceps, no veins",
 )
 
 _FAT_TEXT = (
@@ -465,7 +467,8 @@ def _panels(result: Plan, first: str) -> str:
         f"Bottom-left: {_change(result, by_months[12])}\n"
         f"Bottom-right: {_change(result, by_months[24])}\n"
         "The change grows gradually from panel to panel: a regular person who "
-        "trains, never a fitness model."
+        "trains, never a fitness model. The whole body changes in proportion: "
+        "legs and glutes as much as the upper body, never arms alone."
         + (
             " She is a woman: women build muscle slowly, so the change reads as "
             "firmer and more toned, never bigger or bulkier."
@@ -487,13 +490,21 @@ def photo_prompt(result: Plan) -> str:
         f"{_GRID} Every panel shows the same person from the attached photo, in "
         "the same pose, clothing, background, camera angle and framing.\n\n"
         + _panels(result, "the person exactly as in the photo, unchanged.")
+        + "\n\nThe clothes are exactly the same garments in every panel: same "
+        "cut, same sleeves, neckline and length, same color and fabric; never "
+        "shorten sleeves, never reveal more skin and never swap the outfit to "
+        "show muscle; the change shows only through the body shape under the "
+        "same clothes."
         + "\n\nIt must stay clearly the same recognizable person: keep the "
         "facial features (eyes, nose, mouth, brows), facial expression, glasses "
         "and facial hair; the face may only get leaner as the body loses fat, "
         "as described per panel. In all four panels keep identical: "
         "hairstyle, body hair, tattoos and marks, skin tone and color grading "
         "(exactly as in the original photo, no added tan), clothing, background "
-        "and lighting. Do not zoom, crop or move the person inside a panel. "
+        "and lighting. Skin color, brightness, white balance and contrast are "
+        "identical in all four panels; copy them from the original photo; do "
+        "not lighten, warm up, smooth or retouch the skin or the scene. Do not zoom, "
+        "crop or move the person inside a panel. "
         "Photorealistic."
     )
 
