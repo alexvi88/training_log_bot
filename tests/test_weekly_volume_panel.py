@@ -87,6 +87,14 @@ def test_an_empty_week_draws_no_panel_at_all():
     assert formatting.weekly_volume_panel({1: 0, 2: 0}, PANEL_GROUPS) == ("", [])
 
 
+def test_cardio_is_not_on_the_volume_panel():
+    # Владелец: дорожка — не подходы на мышцу, строки «Кардио 0» быть не должно.
+    groups = [{"id": 1, "name": "Грудь"}, {"id": 9, "name": "Кардио"}]
+    title, rows = formatting.weekly_volume_panel({1: 8, 9: 5}, groups)
+    assert len(rows) == 1 and rows[0][1] == 8
+    assert formatting.weekly_volume_panel({9: 5}, groups) == ("", [])
+
+
 def test_sets_without_a_muscle_group_are_not_silently_dropped():
     """У упражнения группы может не быть вовсе. Подходы сделаны — значит они в
     сумме, иначе итог в заголовке не сойдётся с полосами."""
