@@ -7956,6 +7956,8 @@ def progress_score_sets_sql(tz_offset: int, formula: str = "epley") -> str:
         "JOIN exercises e ON e.id = s.exercise_id "
         "LEFT JOIN muscle_groups g ON g.id = e.primary_group_id "
         "WHERE w.user_id = ? AND w.status = 'finished' AND s.reps > 0 "
+        # Кардио в «Оценку» не идёт (владелец): ни силой, ни объёмом.
+        f"AND COALESCE(e.measure, '') != '{MEASURE_CARDIO}' "
         f"AND {day} BETWEEN ? AND ? "
         "ORDER BY w.started_at, s.id"
     )
